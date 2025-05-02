@@ -14,9 +14,29 @@ import {
   Select,
   MenuItem,
   TextField,
+  Card,
+  CardContent,
+  CardHeader,
+  Avatar,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  Stack,
   type SelectChangeEvent,
 } from "@mui/material"
-import { Download as DownloadIcon } from "@mui/icons-material"
+import {
+  Download as DownloadIcon,
+  LocalShipping as ShippingIcon,
+  Person as PersonIcon,
+  Inventory as InventoryIcon,
+  History as HistoryIcon,
+  Update as UpdateIcon,
+  Payment as PaymentIcon,
+  Add as AddIcon,
+} from "@mui/icons-material"
 import type { Order, OrderStatus, PaymentStatus, ShipperAdvice, StatusHistory, ShipperAdviceHistory } from "@/types"
 import { formatCurrency, formatDate, generatePDF } from "@/lib/utils"
 
@@ -51,6 +71,7 @@ export default function OrderSummary({
     status: false,
     payment: false,
     advice: false,
+    pdf: false,
   })
 
   const handleStatusChange = async () => {
@@ -93,18 +114,21 @@ export default function OrderSummary({
   }
 
   const handleDownloadPDF = async () => {
+    setLoading({ ...loading, pdf: true })
     try {
       const pdfBlob = await generatePDF(order)
       const url = URL.createObjectURL(pdfBlob)
       const a = document.createElement("a")
       a.href = url
-      a.download = `order-${order.id}.pdf`
+      a.download = `order-${order.id.substring(0, 8)}.pdf`
       document.body.appendChild(a)
       a.click()
       document.body.removeChild(a)
       URL.revokeObjectURL(url)
     } catch (error) {
       console.error("Error generating PDF:", error)
+    } finally {
+      setLoading({ ...loading, pdf: false })
     }
   }
 
@@ -121,286 +145,489 @@ export default function OrderSummary({
     }
   }
 
+  const getStatusIcon = (status: string) => {
+    switch (status) {
+      case "In Process":
+        return <Chip icon={<UpdateIcon />} label="In Process" color="primary" size="small" />
+      case "Delivered":
+        return <Chip icon={<ShippingIcon />} label="Delivered" color="success" size="small" />
+      case "Return":
+        return <Chip icon={<HistoryIcon />} label="Return" color="error" size="small" />
+      default:
+        return <Chip label={status} size="small" />
+    }
+  }
+
   return (
-    <Paper sx={{ p: 3 }}>
-      <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 3 }}>
-        <Typography variant="h5" component="h1">
-          Order Summary
-        </Typography>
-        <Button variant="outlined" startIcon={<DownloadIcon />} onClick={handleDownloadPDF}>
-          Download PDF
-        </Button>
-      </Box>
+    <Box sx={{ mb: 6 }}>
+      {/* Header */}
+      <Paper
+        elevation={0}
+        sx={{
+          p: 3,
+          mb: 3,
+          borderRadius: 2,
+          background: "linear-gradient(135deg, #1976d2 0%, #1565c0 100%)",
+          color: "white",
+        }}
+      >
+        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <Box>
+            <Typography variant="h4" component="h1" gutterBottom fontWeight="bold">
+              Order Summary
+            </Typography>
+            <Typography variant="subtitle1">
+              Order ID: <strong>{order.id.substring(0, 8)}...</strong>
+            </Typography>
+          </Box>
+          <Button
+            variant="contained"
+            color="secondary"
+            startIcon={<DownloadIcon />}
+            onClick={handleDownloadPDF}
+            disabled={loading.pdf}
+            sx={{ bgcolor: "white", color: "#1976d2", "&:hover": { bgcolor: "#f5f5f5" } }}
+          >
+            {loading.pdf ? "Generating..." : "Download PDF"}
+          </Button>
+        </Box>
+      </Paper>
 
       <Grid container spacing={3}>
-        <Grid item xs={12} md={6}>
-          <Typography variant="h6" gutterBottom>
-            Order Information
-          </Typography>
-          <Box sx={{ mb: 2 }}>
-            <Typography variant="body2" color="text.secondary">
-              Order ID
-            </Typography>
-            <Typography variant="body1">{order.id}</Typography>
-          </Box>
-          <Box sx={{ mb: 2 }}>
-            <Typography variant="body2" color="text.secondary">
-              Booking Date
-            </Typography>
-            <Typography variant="body1">{formatDate(order.booking_date)}</Typography>
-          </Box>
-          <Box sx={{ mb: 2 }}>
-            <Typography variant="body2" color="text.secondary">
-              COD Amount
-            </Typography>
-            <Typography variant="body1">{formatCurrency(order.cod_amount)}</Typography>
-          </Box>
-          <Box sx={{ mb: 2 }}>
-            <Typography variant="body2" color="text.secondary">
-              Total Weight
-            </Typography>
-            <Typography variant="body1">{order.total_weight} kg</Typography>
-          </Box>
-        </Grid>
-
-        <Grid item xs={12} md={6}>
-          <Typography variant="h6" gutterBottom>
-            Consignee Information
-          </Typography>
-          <Box sx={{ mb: 2 }}>
-            <Typography variant="body2" color="text.secondary">
-              Name
-            </Typography>
-            <Typography variant="body1">{order.consignee_name}</Typography>
-          </Box>
-          <Box sx={{ mb: 2 }}>
-            <Typography variant="body2" color="text.secondary">
-              Phone
-            </Typography>
-            <Typography variant="body1">{order.consignee_phone}</Typography>
-          </Box>
-          <Box sx={{ mb: 2 }}>
-            <Typography variant="body2" color="text.secondary">
-              Address
-            </Typography>
-            <Typography variant="body1">{order.consignee_address}</Typography>
-          </Box>
-          <Box sx={{ mb: 2 }}>
-            <Typography variant="body2" color="text.secondary">
-              City
-            </Typography>
-            <Typography variant="body1">{order.consignee_city}</Typography>
-          </Box>
-        </Grid>
-
-        <Grid item xs={12}>
-          <Divider sx={{ my: 2 }} />
-          <Typography variant="h6" gutterBottom>
-            Order Items
-          </Typography>
-          <Paper variant="outlined" sx={{ p: 2 }}>
-            <Grid container spacing={2} sx={{ fontWeight: "bold", mb: 1 }}>
-              <Grid item xs={6}>
-                Product Description
-              </Grid>
-              <Grid item xs={3}>
-                Quantity
-              </Grid>
-              <Grid item xs={3}>
-                Weight
-              </Grid>
-            </Grid>
+        {/* Order Information */}
+        <Grid size={{xs:12,md:4,sm:6}}>
+          <Card elevation={2} sx={{ height: "100%", borderRadius: 2 }}>
+            <CardHeader
+              avatar={
+                <Avatar sx={{ bgcolor: "#1976d2" }}>
+                  <ShippingIcon />
+                </Avatar>
+              }
+              title="Order Information"
+              titleTypographyProps={{ variant: "h6", fontWeight: "bold" }}
+            />
             <Divider />
-            {order.items && order.items.length > 0 ? (
-              order.items.map((item) => (
-                <Grid container spacing={2} key={item.id} sx={{ mt: 1 }}>
-                  <Grid item xs={6}>
-                    {item.product_description}
-                  </Grid>
-                  <Grid item xs={3}>
-                    {item.quantity}
-                  </Grid>
-                  <Grid item xs={3}>
-                    {item.weight} kg
-                  </Grid>
+            <CardContent>
+              <Grid container spacing={2}>
+                <Grid size={{xs:12,md:6}}>
+                  <Typography variant="body2" color="text.secondary">
+                    Booking Date
+                  </Typography>
+                  <Typography variant="body1" fontWeight="medium">
+                    {formatDate(order.booking_date)}
+                  </Typography>
                 </Grid>
-              ))
-            ) : (
-              <Typography variant="body2" sx={{ my: 2, fontStyle: "italic" }}>
-                No items found for this order.
-              </Typography>
-            )}
-          </Paper>
-        </Grid>
-
-        <Grid item xs={12}>
-          <Divider sx={{ my: 2 }} />
-          <Typography variant="h6" gutterBottom>
-            Update Order Status
-          </Typography>
-          <Grid container spacing={2} alignItems="center">
-            <Grid item xs={12} sm={4}>
-              <FormControl fullWidth>
-                <InputLabel>Status</InputLabel>
-                <Select
-                  value={status}
-                  label="Status"
-                  onChange={(e: SelectChangeEvent<string>) => setStatus(e.target.value as OrderStatus)}
-                >
-                  <MenuItem value="In Process">In Process</MenuItem>
-                  <MenuItem value="Delivered">Delivered</MenuItem>
-                  <MenuItem value="Return">Return</MenuItem>
-                </Select>
-              </FormControl>
-            </Grid>
-            <Grid item xs={12} sm={2}>
-              <Button
-                variant="contained"
-                onClick={handleStatusChange}
-                disabled={status === order.status || loading.status}
-                fullWidth
-              >
-                {loading.status ? "Updating..." : "Update"}
-              </Button>
-            </Grid>
-          </Grid>
-        </Grid>
-
-        <Grid item xs={12}>
-          <Typography variant="h6" gutterBottom>
-            Update Payment Status
-          </Typography>
-          <Grid container spacing={2} alignItems="center">
-            <Grid item xs={12} sm={3}>
-              <FormControl fullWidth>
-                <InputLabel>Payment Status</InputLabel>
-                <Select
-                  value={paymentStatus}
-                  label="Payment Status"
-                  onChange={(e: SelectChangeEvent<string>) => setPaymentStatus(e.target.value as PaymentStatus)}
-                >
-                  <MenuItem value="Yes">Yes</MenuItem>
-                  <MenuItem value="No">No</MenuItem>
-                </Select>
-              </FormControl>
-            </Grid>
-            <Grid item xs={12} sm={3}>
-              <TextField
-                label="Invoice Number"
-                fullWidth
-                value={invoiceNumber}
-                onChange={(e) => setInvoiceNumber(e.target.value)}
-                disabled={paymentStatus === "No"}
-              />
-            </Grid>
-            <Grid item xs={12} sm={3}>
-              <TextField
-                label="Payment ID"
-                fullWidth
-                value={paymentId}
-                onChange={(e) => setPaymentId(e.target.value)}
-                disabled={paymentStatus === "No"}
-              />
-            </Grid>
-            <Grid item xs={12} sm={3}>
-              <Button
-                variant="contained"
-                onClick={handlePaymentStatusChange}
-                disabled={
-                  (paymentStatus === order.payment_status &&
-                    invoiceNumber === order.invoice_number &&
-                    paymentId === order.payment_id) ||
-                  loading.payment
-                }
-                fullWidth
-              >
-                {loading.payment ? "Updating..." : "Update"}
-              </Button>
-            </Grid>
-          </Grid>
-        </Grid>
-
-        <Grid item xs={12}>
-          <Typography variant="h6" gutterBottom>
-            Add Shipper Advice
-          </Typography>
-          <Grid container spacing={2} alignItems="center">
-            <Grid item xs={12} sm={10}>
-              <FormControl fullWidth>
-                <InputLabel>Shipper Advice</InputLabel>
-                <Select
-                  value={shipperAdvice}
-                  label="Shipper Advice"
-                  onChange={(e: SelectChangeEvent<string>) => setShipperAdvice(e.target.value as ShipperAdvice)}
-                >
-                  <MenuItem value="Reattempt">Reattempt</MenuItem>
-                  <MenuItem value="Fake Reason">Fake Reason</MenuItem>
-                  <MenuItem value="Return Accepted">Return Accepted</MenuItem>
-                  <MenuItem value="Reattempt with change address">Reattempt with change address</MenuItem>
-                </Select>
-              </FormControl>
-            </Grid>
-            <Grid item xs={12} sm={2}>
-              <Button
-                variant="contained"
-                onClick={handleShipperAdviceChange}
-                disabled={!shipperAdvice || loading.advice}
-                fullWidth
-              >
-                {loading.advice ? "Adding..." : "Add"}
-              </Button>
-            </Grid>
-          </Grid>
-        </Grid>
-
-        <Grid item xs={12} md={6}>
-          <Typography variant="h6" gutterBottom>
-            Status History
-          </Typography>
-          <Paper variant="outlined" sx={{ p: 2, maxHeight: 300, overflow: "auto" }}>
-            {statusHistory.length > 0 ? (
-              statusHistory.map((history) => (
-                <Box key={history.id} sx={{ mb: 2 }}>
-                  <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <Chip label={history.status} color={getStatusColor(history.status)} size="small" />
-                    <Typography variant="caption" color="text.secondary">
-                      {formatDate(history.created_at)}
+                <Grid size={{xs:12,md:6}}>
+                  <Typography variant="body2" color="text.secondary">
+                    Status
+                  </Typography>
+                  <Typography variant="body1">{getStatusIcon(order.status)}</Typography>
+                </Grid>
+                <Grid size={{xs:12,md:6}}>
+                  <Typography variant="body2" color="text.secondary">
+                    COD Amount
+                  </Typography>
+                  <Typography variant="body1" fontWeight="medium">
+                    {formatCurrency(order.cod_amount)}
+                  </Typography>
+                </Grid>
+                <Grid size={{xs:12,md:6}}>
+                  <Typography variant="body2" color="text.secondary">
+                    Payment Status
+                  </Typography>
+                  <Typography variant="body1">
+                    <Chip
+                      label={order.payment_status}
+                      color={order.payment_status === "Yes" ? "success" : "warning"}
+                      size="small"
+                    />
+                  </Typography>
+                </Grid>
+                <Grid size={{xs:12,md:6}}>
+                  <Typography variant="body2" color="text.secondary">
+                    Total Weight
+                  </Typography>
+                  <Typography variant="body1" fontWeight="medium">
+                    {order.total_weight} kg
+                  </Typography>
+                </Grid>
+                {order.invoice_number && (
+                  <Grid size={{xs:12,md:6}}>
+                    <Typography variant="body2" color="text.secondary">
+                      Invoice Number
                     </Typography>
-                  </Box>
-                </Box>
-              ))
-            ) : (
-              <Typography variant="body2" sx={{ fontStyle: "italic" }}>
-                No status history available.
-              </Typography>
-            )}
-          </Paper>
+                    <Typography variant="body1" fontWeight="medium">
+                      {order.invoice_number}
+                    </Typography>
+                  </Grid>
+                )}
+                {order.payment_id && (
+                  <Grid size={{xs:12,md:6}}>
+                    <Typography variant="body2" color="text.secondary">
+                      Payment ID
+                    </Typography>
+                    <Typography variant="body1" fontWeight="medium">
+                      {order.payment_id}
+                    </Typography>
+                  </Grid>
+                )}
+              </Grid>
+            </CardContent>
+          </Card>
         </Grid>
 
-        <Grid item xs={12} md={6}>
-          <Typography variant="h6" gutterBottom>
-            Shipper Advice History
-          </Typography>
-          <Paper variant="outlined" sx={{ p: 2, maxHeight: 300, overflow: "auto" }}>
-            {shipperAdviceHistory.length > 0 ? (
-              shipperAdviceHistory.map((history) => (
-                <Box key={history.id} sx={{ mb: 2 }}>
-                  <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                    <Typography variant="body2">{history.advice}</Typography>
-                    <Typography variant="caption" color="text.secondary">
-                      {formatDate(history.created_at)}
-                    </Typography>
-                  </Box>
-                </Box>
-              ))
-            ) : (
-              <Typography variant="body2" sx={{ fontStyle: "italic" }}>
-                No shipper advice history available.
-              </Typography>
-            )}
-          </Paper>
+        {/* Consignee Information */}
+        <Grid size={{xs:12,md:4,sm:6}}>
+          <Card elevation={2} sx={{ height: "100%", borderRadius: 2 }}>
+            <CardHeader
+              avatar={
+                <Avatar sx={{ bgcolor: "#2e7d32" }}>
+                  <PersonIcon />
+                </Avatar>
+              }
+              title="Consignee Information"
+              titleTypographyProps={{ variant: "h6", fontWeight: "bold" }}
+            />
+            <Divider />
+            <CardContent>
+              <Grid container spacing={2}>
+                <Grid size={{xs:12,md:6}}>
+                  <Typography variant="body2" color="text.secondary">
+                    Name
+                  </Typography>
+                  <Typography variant="body1" fontWeight="medium">
+                    {order.consignee_name}
+                  </Typography>
+                </Grid>
+                <Grid size={{xs:12,md:6}}>
+                  <Typography variant="body2" color="text.secondary">
+                    Phone
+                  </Typography>
+                  <Typography variant="body1" fontWeight="medium">
+                    {order.consignee_phone}
+                  </Typography>
+                </Grid>
+                <Grid size={{xs:12,md:6}}>
+                  <Typography variant="body2" color="text.secondary">
+                    Address
+                  </Typography>
+                  <Typography variant="body1" fontWeight="medium">
+                    {order.consignee_address}
+                  </Typography>
+                </Grid>
+                <Grid size={{xs:12,md:6}}>
+                  <Typography variant="body2" color="text.secondary">
+                    City
+                  </Typography>
+                  <Typography variant="body1" fontWeight="medium">
+                    {order.consignee_city}
+                  </Typography>
+                </Grid>
+              </Grid>
+            </CardContent>
+          </Card>
         </Grid>
+        <Grid size={{xs:12,md:4,sm:6}}>
+          <Card elevation={2} sx={{ borderRadius: 2 }}>
+            <CardHeader
+              avatar={
+                <Avatar sx={{ bgcolor: "#0288d1" }}>
+                  <HistoryIcon />
+                </Avatar>
+              }
+              title="Status History"
+              titleTypographyProps={{ variant: "h6", fontWeight: "bold" }}
+            />
+            <Divider />
+            <CardContent sx={{ maxHeight: 300, overflow: "auto" }}>
+              {statusHistory.length > 0 ? (
+                <Stack spacing={2}>
+                  {statusHistory.map((history) => (
+                    <Box
+                      key={history.id}
+                      sx={{
+                        p: 2,
+                        borderRadius: 1,
+                        bgcolor: "#f5f5f5",
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                      }}
+                    >
+                      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>{getStatusIcon(history.status)}</Box>
+                      <Typography variant="caption" color="text.secondary">
+                        {formatDate(history.created_at)}
+                      </Typography>
+                    </Box>
+                  ))}
+                </Stack>
+              ) : (
+                <Box sx={{ p: 3, textAlign: "center" }}>
+                  <Typography variant="body2" sx={{ fontStyle: "italic", color: "text.secondary" }}>
+                    No status history available.
+                  </Typography>
+                </Box>
+              )}
+            </CardContent>
+          </Card>
+        </Grid>
+
+        {/* Order Items */}
+        <Grid size={{xs:12}}>
+          <Card elevation={2} sx={{ borderRadius: 2 }}>
+            <CardHeader
+              avatar={
+                <Avatar sx={{ bgcolor: "#ed6c02" }}>
+                  <InventoryIcon />
+                </Avatar>
+              }
+              title="Order Items"
+              titleTypographyProps={{ variant: "h6", fontWeight: "bold" }}
+            />
+            <Divider />
+            <CardContent>
+              <TableContainer>
+                <Table aria-label="order items table">
+                  <TableHead>
+                    <TableRow sx={{ backgroundColor: "#f5f5f5" }}>
+                      <TableCell sx={{ fontWeight: "bold" }}>Product Description</TableCell>
+                      <TableCell sx={{ fontWeight: "bold" }}>Quantity</TableCell>
+                      <TableCell sx={{ fontWeight: "bold" }}>Weight</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {order.items && order.items.length > 0 ? (
+                      order.items.map((item) => (
+                        <TableRow key={item.id} hover>
+                          <TableCell>{item.product_description}</TableCell>
+                          <TableCell>{item.quantity}</TableCell>
+                          <TableCell>{item.weight} kg</TableCell>
+                        </TableRow>
+                      ))
+                    ) : (
+                      <TableRow>
+                        <TableCell colSpan={3} align="center" sx={{ py: 3 }}>
+                          <Typography variant="body2" sx={{ fontStyle: "italic" }}>
+                            No items found for this order.
+                          </Typography>
+                        </TableCell>
+                      </TableRow>
+                    )}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            </CardContent>
+          </Card>
+        </Grid>
+
+        {/* Update Order Status */}
+        <Grid size={{xs:12,md:6,sm:6}}>
+          <Card elevation={2} sx={{ borderRadius: 2 }}>
+            <CardHeader
+              avatar={
+                <Avatar sx={{ bgcolor: "#0288d1" }}>
+                  <UpdateIcon />
+                </Avatar>
+              }
+              title="Update Order Status"
+              titleTypographyProps={{ variant: "h6", fontWeight: "bold" }}
+            />
+            <Divider />
+            <CardContent>
+              <Grid container spacing={2} alignItems="center">
+                <Grid size={{xs:12,md:8}}>
+                  <FormControl fullWidth>
+                    <InputLabel>Status</InputLabel>
+                    <Select
+                      value={status}
+                      label="Status"
+                      disabled={order.status === "Delivered"}
+                      onChange={(e: SelectChangeEvent<string>) => setStatus(e.target.value as OrderStatus)}
+                    >
+                      <MenuItem value="In Process">In Process</MenuItem>
+                      <MenuItem value="Delivered">Delivered</MenuItem>
+                      <MenuItem value="Return">Return</MenuItem>
+                    </Select>
+                  </FormControl>
+                </Grid>
+                <Grid size={{xs:12,md:4}}>
+                  <Button
+                    variant="contained"
+                    onClick={handleStatusChange}
+                    disabled={status === order.status || loading.status ||status==="Delivered" }
+                    fullWidth
+                    sx={{ height: "56px" }}
+                  >
+                    {loading.status ? "Updating..." : "Update"}
+                  </Button>
+                </Grid>
+              </Grid>
+            </CardContent>
+          </Card>
+        </Grid>
+
+        {/* Update Payment Status */}
+        <Grid size={{xs:12,md:6,sm:6}}>
+          <Card elevation={2} sx={{ borderRadius: 2 }}>
+            <CardHeader
+              avatar={
+                <Avatar sx={{ bgcolor: "#2e7d32" }}>
+                  <PaymentIcon />
+                </Avatar>
+              }
+              title="Update Payment Status"
+              titleTypographyProps={{ variant: "h6", fontWeight: "bold" }}
+            />
+            <Divider />
+            <CardContent>
+              <Grid container spacing={2} alignItems="center">
+                <Grid size={{xs:12,md:6}}>
+                  <FormControl fullWidth>
+                    <InputLabel>Payment Status</InputLabel>
+                    <Select
+                      value={paymentStatus}
+                      label="Payment Status"
+                      disabled={order.payment_status === "Yes"}
+                      onChange={(e: SelectChangeEvent<string>) => setPaymentStatus(e.target.value as PaymentStatus)}
+                    >
+                      <MenuItem value="Yes">Yes</MenuItem>
+                      <MenuItem value="No">No</MenuItem>
+                    </Select>
+                  </FormControl>
+                </Grid>
+                <Grid size={{xs:12,md:3}}>
+                  <TextField
+                    label="Invoice Number"
+                    fullWidth
+                    value={invoiceNumber}
+                    
+                    onChange={(e) => setInvoiceNumber(e.target.value)}
+                    disabled={paymentStatus === "Yes"}
+                  />
+                </Grid>
+                <Grid size={{xs:12,md:3}}>
+                  <TextField
+                    label="Payment ID"
+                    fullWidth
+                    value={paymentId}
+                    onChange={(e) => setPaymentId(e.target.value)}
+                    disabled={paymentStatus === "Yes"}
+                  />
+                </Grid>
+                <Grid size={{xs:12,md:3}}>
+                  <Button
+                    variant="contained"
+                    onClick={handlePaymentStatusChange}
+                    disabled={
+                      (paymentStatus === order.payment_status &&
+                        invoiceNumber === order.invoice_number &&
+                        paymentId === order.payment_id) ||
+                      loading.payment
+                    }
+                    fullWidth
+                    sx={{ height: "56px" }}
+                  >
+                    {loading.payment ? "Updating..." : "Update"}
+                  </Button>
+                </Grid>
+              </Grid>
+            </CardContent>
+          </Card>
+        </Grid>
+
+        {/* Add Shipper Advice */}
+        <Grid size={{xs:12,md:6,sm:6}}>
+          <Card elevation={2} sx={{ borderRadius: 2 }}>
+            <CardHeader
+              avatar={
+                <Avatar sx={{ bgcolor: "#d32f2f" }}>
+                  <AddIcon />
+                </Avatar>
+              }
+              title="Add Shipper Advice"
+              titleTypographyProps={{ variant: "h6", fontWeight: "bold" }}
+            />
+            <Divider />
+            <CardContent>
+              <Grid container spacing={2} alignItems="center">
+                <Grid size={{xs:12,md:8}}>
+                  <FormControl fullWidth>
+                    <InputLabel>Shipper Advice</InputLabel>
+                    <Select
+                      value={shipperAdvice}
+                      label="Shipper Advice"
+                      disabled={paymentStatus === "Yes"}
+                      onChange={(e: SelectChangeEvent<string>) => setShipperAdvice(e.target.value as ShipperAdvice)}
+                    >
+                      <MenuItem value="Reattempt">Reattempt</MenuItem>
+                      <MenuItem value="Fake Reason">Fake Reason</MenuItem>
+                      <MenuItem value="Return Accepted">Return Accepted</MenuItem>
+                      <MenuItem value="Reattempt with change address">Reattempt with change address</MenuItem>
+                    </Select>
+                  </FormControl>
+                </Grid>
+                <Grid size={{xs:12,md:4}}>
+                  <Button
+                    variant="contained"
+                    onClick={handleShipperAdviceChange}
+                    disabled={!shipperAdvice || loading.advice || paymentStatus === "Yes"}
+                    fullWidth
+                    sx={{ height: "56px" }}
+                  >
+                    {loading.advice ? "Adding..." : "Add Advice"}
+                  </Button>
+                </Grid>
+              </Grid>
+            </CardContent>
+          </Card>
+        </Grid>
+        <Grid size={{xs:12,md:6,sm:6}}>
+          <Card elevation={2} sx={{ borderRadius: 2 }}>
+            <CardHeader
+              avatar={
+                <Avatar sx={{ bgcolor: "#d32f2f" }}>
+                  <HistoryIcon />
+                </Avatar>
+              }
+              title="Shipper Advice History"
+              titleTypographyProps={{ variant: "h6", fontWeight: "bold" }}
+            />
+            <Divider />
+            <CardContent sx={{ maxHeight: 300, overflow: "auto" }}>
+              {shipperAdviceHistory.length > 0 ? (
+                <Stack spacing={2}>
+                  {shipperAdviceHistory.map((history) => (
+                    <Box
+                      key={history.id}
+                      sx={{
+                        p: 2,
+                        borderRadius: 1,
+                        bgcolor: "#f5f5f5",
+                        display: "flex",
+                        justifyContent: "space-between",
+                        alignItems: "center",
+                      }}
+                    >
+                      <Typography variant="body2" fontWeight="medium">
+                        {history.advice}
+                      </Typography>
+                      <Typography variant="caption" color="text.secondary">
+                        {formatDate(history.created_at)}
+                      </Typography>
+                    </Box>
+                  ))}
+                </Stack>
+              ) : (
+                <Box sx={{ p: 3, textAlign: "center" }}>
+                  <Typography variant="body2" sx={{ fontStyle: "italic", color: "text.secondary" }}>
+                    No shipper advice history available.
+                  </Typography>
+                </Box>
+              )}
+            </CardContent>
+          </Card>
+        </Grid>       
       </Grid>
-    </Paper>
+    </Box>
   )
 }

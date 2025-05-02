@@ -28,6 +28,7 @@ interface CreateOrderDialogProps {
 export default function CreateOrderDialog({ open, onClose, onSubmit }: CreateOrderDialogProps) {
   const [loading, setLoading] = useState(false)
   const [order, setOrder] = useState<Partial<Order>>({
+    order_id: "",
     booking_date: new Date().toISOString().split("T")[0],
     consignee_name: "",
     consignee_address: "",
@@ -109,6 +110,7 @@ export default function CreateOrderDialog({ open, onClose, onSubmit }: CreateOrd
 
       const newOrder: Order = {
         id: orderId,
+        order_id: order.order_id || orderId,
         booking_date: order.booking_date || now,
         consignee_name: order.consignee_name || "",
         consignee_address: order.consignee_address || "",
@@ -184,7 +186,16 @@ export default function CreateOrderDialog({ open, onClose, onSubmit }: CreateOrd
               Consignee Information
             </Typography>
           </Grid>
-
+          <Grid item xs={12} sm={6}>
+          <TextField
+              name="order_id"
+              label="Order ID"
+              fullWidth
+              value={order.order_id}
+              onChange={handleOrderChange}
+              required
+            />
+          </Grid>
           <Grid item xs={12} sm={6}>
             <TextField
               name="booking_date"

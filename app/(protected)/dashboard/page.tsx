@@ -136,7 +136,7 @@ export default function DashboardPage() {
 
   return (
     <Container maxWidth="xl">
-      <Box sx={{ my: 1 }}>
+      <Box sx={{ my: 4 }}>
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 4 }}>
           <Typography variant="h4" component="h1" gutterBottom>
             Dashboard

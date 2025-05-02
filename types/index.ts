@@ -22,6 +22,7 @@ export type OrderItem = {
 
 export type Order = {
   id: string
+  order_id: string
   booking_date: string
   consignee_name: string
   consignee_address: string
