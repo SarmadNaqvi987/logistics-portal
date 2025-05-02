@@ -1,0 +1,278 @@
+"use client"
+
+import type React from "react"
+
+import { useState } from "react"
+import {
+  Box,
+  Container,
+  Typography,
+  TextField,
+  Button,
+  Grid,
+  Paper,
+  CircularProgress,
+  Chip,
+  Fade,
+  Alert,
+} from "@mui/material"
+import { LocalShipping, Search } from "@mui/icons-material"
+import { supabase } from "@/lib/supabase"
+import { formatDate } from "@/lib/utils"
+import type { Order } from "@/types"
+
+export default function HeroSection() {
+  const [trackingId, setTrackingId] = useState("")
+  const [loading, setLoading] = useState(false)
+  const [order, setOrder] = useState<Order | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const [searched, setSearched] = useState(false)
+
+  const handleTrackShipment = async (e: React.FormEvent) => {
+    e.preventDefault()
+
+    if (!trackingId.trim()) {
+      setError("Please enter a tracking ID")
+      return
+    }
+
+    setLoading(true)
+    setError(null)
+    setOrder(null)
+    setSearched(true)
+
+    try {
+      // Search for the order by ID
+      const { data, error: searchError } = await supabase.from("orders").select("*").eq("order_id", trackingId).maybeSingle()
+      console.log(searchError,data,trackingId)
+      if (searchError) {
+        throw searchError
+      }
+
+      if (!data) {
+        setError("No shipment found with this tracking ID")
+        return
+      }
+
+      setOrder(data as Order)
+    } catch (err) {
+      console.error("Error tracking shipment:", err)
+      setError("No shipment found with this tracking ID")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case "In Process":
+        return "primary"
+      case "Delivered":
+        return "success"
+      case "Return":
+        return "error"
+      default:
+        return "default"
+    }
+  }
+
+  return (
+    <Box
+      sx={{
+        background: "linear-gradient(135deg, #1976d2 0%, #1565c0 100%)",
+        color: "white",
+        py: { xs: 8, md: 12 },
+        position: "relative",
+        overflow: "hidden",
+      }}
+    >
+      {/* Background elements */}
+      <Box
+        sx={{
+          position: "absolute",
+          top: -100,
+          right: -100,
+          width: 300,
+          height: 300,
+          borderRadius: "50%",
+          background: "rgba(255, 255, 255, 0.1)",
+        }}
+      />
+      <Box
+        sx={{
+          position: "absolute",
+          bottom: -150,
+          left: -150,
+          width: 400,
+          height: 400,
+          borderRadius: "50%",
+          background: "rgba(255, 255, 255, 0.05)",
+        }}
+      />
+
+      <Container maxWidth="lg">
+        <Grid container spacing={4} alignItems="center">
+          <Grid size={{xs:12,sm:6,md:6}}>
+            <Typography
+              variant="h2"
+              component="h1"
+              fontWeight="bold"
+              gutterBottom
+              sx={{ fontSize: { xs: "2.5rem", md: "3.5rem" } }}
+            >
+              Fast & Reliable Logistics Solutions
+            </Typography>
+            <Typography variant="h5" paragraph sx={{ mb: 4, opacity: 0.9 }}>
+              Track your shipments in real-time and experience seamless delivery services with ANJ Logistics.
+            </Typography>
+            <Box
+              component="form"
+              onSubmit={handleTrackShipment}
+              sx={{
+                display: "flex",
+                flexDirection: { xs: "column", sm: "row" },
+                gap: 1,
+                maxWidth: 500,
+              }}
+            >
+              <TextField
+                fullWidth
+                variant="outlined"
+                placeholder="Enter your tracking ID"
+                value={trackingId}
+                onChange={(e) => setTrackingId(e.target.value)}
+                InputProps={{
+                  startAdornment: <Search sx={{ mr: 1, color: "action.active" }} />,
+                  sx: { bgcolor: "white", borderRadius: 2 },
+                }}
+              />
+              <Button
+                type="submit"
+                variant="contained"
+                color="secondary"
+                size="large"
+                disabled={loading}
+                sx={{
+                  px: 4,
+                  whiteSpace: "nowrap",
+                  borderRadius: 2,
+                  bgcolor: "white",
+                  color: "primary.main",
+                  "&:hover": {
+                    bgcolor: "#f5f5f5",
+                  },
+                }}
+              >
+                {loading ? <CircularProgress size={24} color="inherit" /> : "Track"}
+              </Button>
+            </Box>
+          </Grid>
+          <Grid size={{xs:12,sm:6,md:6}} sx={{ mt: { xs: 4, md: 0 } }}>
+            <Fade in={searched}>
+              <Box>
+                {loading ? (
+                  <Paper
+                    elevation={3}
+                    sx={{
+                      p: 4,
+                      borderRadius: 4,
+                      display: "flex",
+                      justifyContent: "center",
+                      alignItems: "center",
+                      height: 300,
+                    }}
+                  >
+                    <CircularProgress />
+                  </Paper>
+                ) : error ? (
+                  <Paper
+                    elevation={3}
+                    sx={{
+                      p: 4,
+                      borderRadius: 4,
+                      display: "flex",
+                      justifyContent: "center",
+                      alignItems: "center",
+                      height: 300,
+                    }}
+                  >
+                    <Alert severity="error" sx={{ width: "100%" }}>
+                      {error}
+                    </Alert>
+                  </Paper>
+                ) : order ? (
+                  <Paper elevation={3} sx={{ p: 4, borderRadius: 4 }}>
+                    <Box sx={{ display: "flex", alignItems: "center", mb: 3 }}>
+                      <LocalShipping sx={{ fontSize: 40, color: "primary.main", mr: 2 }} />
+                      <Typography variant="h5" fontWeight="bold">
+                        Shipment Details
+                      </Typography>
+                    </Box>
+                    <Grid container spacing={2}>
+                      <Grid size={{xs:6}} >
+                        <Typography variant="body2" color="text.secondary">
+                          Tracking ID
+                        </Typography>
+                        <Typography variant="body1" fontWeight="medium">
+                          {order.order_id}...
+                        </Typography>
+                      </Grid>
+                      <Grid size={{xs:6}} >
+                        <Typography variant="body2" color="text.secondary">
+                          Status
+                        </Typography>
+                        <Chip label={order.status} color={getStatusColor(order.status)} size="small" />
+                      </Grid>
+                      <Grid size={{xs:6}} >
+                        <Typography variant="body2" color="text.secondary">
+                          Booking Date
+                        </Typography>
+                        <Typography variant="body1">{formatDate(order.booking_date)}</Typography>
+                      </Grid>
+                      <Grid size={{xs:6}} >
+                        <Typography variant="body2" color="text.secondary">
+                          Consignee
+                        </Typography>
+                        <Typography variant="body1">{order.consignee_name}</Typography>
+                      </Grid>
+                      <Grid size={{xs:6}} >
+                        <Typography variant="body2" color="text.secondary">
+                          Delivery Address
+                        </Typography>
+                        <Typography variant="body1">
+                          {order.consignee_address}, {order.consignee_city}
+                        </Typography>
+                      </Grid>
+                      <Grid size={{xs:6}} >
+                        <Box
+                          sx={{
+                            mt: 2,
+                            p: 2,
+                            bgcolor: "rgba(25, 118, 210, 0.1)",
+                            borderRadius: 2,
+                            display: "flex",
+                            alignItems: "center",
+                            justifyContent: "space-between",
+                          }}
+                        >
+                          <Typography variant="body2">Estimated delivery time</Typography>
+                          <Typography variant="body1" fontWeight="bold">
+                            {order.status === "Delivered"
+                              ? "Delivered"
+                              : order.status === "Return"
+                                ? "Returned"
+                                : "1-3 business days"}
+                          </Typography>
+                        </Box>
+                      </Grid>
+                    </Grid>
+                  </Paper>
+                ) : null}
+              </Box>
+            </Fade>
+          </Grid>
+        </Grid>
+      </Container>
+    </Box>
+  )
+}

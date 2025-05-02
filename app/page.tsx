@@ -1,64 +1,38 @@
 "use client"
-
-import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
-import { Box, CircularProgress, Typography, Button, Container, Alert } from "@mui/material"
+import { Box } from "@mui/material"
+import LandingHeader from "@/components/landing/landing-header"
+import HeroSection from "@/components/landing/hero-section"
+import AboutSection from "@/components/landing/about-section"
+import ServicesSection from "@/components/landing/services-section"
+import ValuePropositionSection from "@/components/landing/value-proposition-section"
+import HowItWorksSection from "@/components/landing/how-it-works-section"
+import TestimonialsSection from "@/components/landing/testimonials-section"
+import ContactSection from "@/components/landing/contact-section"
+import Footer from "@/components/landing/footer"
 import { useAuth } from "@/components/auth-provider"
 
-export default function HomePage() {
-  const { user, loading } = useAuth()
+export default function LandingPage() {
+  const { user } = useAuth()
   const router = useRouter()
-  const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => {
-    // Check if Supabase environment variables are defined
-    if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
-      setError("Supabase configuration is missing. Please check your environment variables.")
-      return
-    }
-
-    if (!loading) {
-      if (user) {
-        router.push("/dashboard")
-      } else {
-        router.push("/login")
-      }
-    }
-  }, [user, loading, router])
-
-  if (error) {
-    return (
-      <Container maxWidth="sm">
-        <Box
-          sx={{
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-            justifyContent: "center",
-            height: "100vh",
-          }}
-        >
-          <Alert severity="error" sx={{ mb: 3, width: "100%" }}>
-            {error}
-          </Alert>
-          <Typography variant="body1" sx={{ mb: 2 }}>
-            Please make sure you have set up the required environment variables:
-          </Typography>
-          <ul>
-            <li>NEXT_PUBLIC_SUPABASE_URL</li>
-            <li>NEXT_PUBLIC_SUPABASE_ANON_KEY</li>
-          </ul>
-          <Button variant="contained" color="primary" sx={{ mt: 2 }} onClick={() => window.location.reload()}>
-            Retry
-          </Button>
-        </Box>
-      </Container>
-    )
+  // If user is logged in, redirect to dashboard
+  if (user) {
+    router.push("/dashboard")
+    return null
   }
 
   return (
-    <Box sx={{ display: "flex", justifyContent: "center", alignItems: "center", height: "100vh" }}>
-      <CircularProgress />
+    <Box sx={{ bgcolor: "#f8f9fa" }}>
+      <LandingHeader />
+      <HeroSection />
+      <AboutSection />
+      <ServicesSection />
+      <ValuePropositionSection />
+      <HowItWorksSection />
+      <TestimonialsSection />
+      <ContactSection />
+      <Footer />
     </Box>
   )
 }

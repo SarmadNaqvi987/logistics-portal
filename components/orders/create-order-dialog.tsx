@@ -181,12 +181,12 @@ export default function CreateOrderDialog({ open, onClose, onSubmit }: CreateOrd
       </DialogTitle>
       <DialogContent dividers>
         <Grid container spacing={2}>
-          <Grid item xs={12}>
+          <Grid size={{xs:12}}>
             <Typography variant="subtitle1" gutterBottom>
               Consignee Information
             </Typography>
           </Grid>
-          <Grid item xs={12} sm={6}>
+          <Grid size={{xs:12,sm:6}}>
           <TextField
               name="order_id"
               label="Order ID"
@@ -196,7 +196,7 @@ export default function CreateOrderDialog({ open, onClose, onSubmit }: CreateOrd
               required
             />
           </Grid>
-          <Grid item xs={12} sm={6}>
+          <Grid size={{xs:12,sm:6}}>
             <TextField
               name="booking_date"
               label="Booking Date"
@@ -208,7 +208,7 @@ export default function CreateOrderDialog({ open, onClose, onSubmit }: CreateOrd
             />
           </Grid>
 
-          <Grid item xs={12} sm={6}>
+          <Grid size={{xs:12,sm:6}}>
             <TextField
               name="consignee_name"
               label="Consignee Name"
@@ -219,7 +219,7 @@ export default function CreateOrderDialog({ open, onClose, onSubmit }: CreateOrd
             />
           </Grid>
 
-          <Grid item xs={12}>
+          <Grid size={{xs:12}}>
             <TextField
               name="consignee_address"
               label="Address"
@@ -230,7 +230,7 @@ export default function CreateOrderDialog({ open, onClose, onSubmit }: CreateOrd
             />
           </Grid>
 
-          <Grid item xs={12} sm={6}>
+          <Grid size={{xs:12,sm:6}}>
             <TextField
               name="consignee_phone"
               label="Phone Number"
@@ -241,7 +241,7 @@ export default function CreateOrderDialog({ open, onClose, onSubmit }: CreateOrd
             />
           </Grid>
 
-          <Grid item xs={12} sm={6}>
+          <Grid size={{xs:12,sm:6}}>
             <TextField
               name="consignee_city"
               label="City"
@@ -252,7 +252,7 @@ export default function CreateOrderDialog({ open, onClose, onSubmit }: CreateOrd
             />
           </Grid>
 
-          <Grid item xs={12} sm={6}>
+          <Grid size={{xs:12,sm:6}}>
             <TextField
               name="cod_amount"
               label="COD Amount"
@@ -265,7 +265,7 @@ export default function CreateOrderDialog({ open, onClose, onSubmit }: CreateOrd
             />
           </Grid>
 
-          <Grid item xs={12} sm={6}>
+          <Grid size={{xs:12,sm:6}}>
             <TextField
               name="total_weight"
               label="Total Weight"
@@ -277,7 +277,7 @@ export default function CreateOrderDialog({ open, onClose, onSubmit }: CreateOrd
             />
           </Grid>
 
-          <Grid item xs={12}>
+          <Grid size={{xs:12}}>
             <Divider sx={{ my: 2 }} />
             <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 2 }}>
               <Typography variant="subtitle1">Order Items</Typography>
@@ -288,10 +288,10 @@ export default function CreateOrderDialog({ open, onClose, onSubmit }: CreateOrd
           </Grid>
 
           {items.map((item, index) => (
-            <Grid item xs={12} key={index}>
+            <Grid size={{xs:12}} key={index}>
               <Box sx={{ p: 2, border: "1px solid #e0e0e0", borderRadius: 1, mb: 2 }}>
                 <Grid container spacing={2}>
-                  <Grid item xs={12}>
+                  <Grid size={{xs:12,sm:4}}>
                     <TextField
                       name="product_description"
                       label="Product Description"
@@ -302,7 +302,7 @@ export default function CreateOrderDialog({ open, onClose, onSubmit }: CreateOrd
                     />
                   </Grid>
 
-                  <Grid item xs={12} sm={5}>
+                  <Grid size={{xs:12,sm:2}}>
                     <TextField
                       name="quantity"
                       label="Quantity"
@@ -315,7 +315,7 @@ export default function CreateOrderDialog({ open, onClose, onSubmit }: CreateOrd
                     />
                   </Grid>
 
-                  <Grid item xs={12} sm={5}>
+                  <Grid size={{xs:12,sm:4}}>
                     <TextField
                       name="weight"
                       label="Weight"
@@ -328,7 +328,7 @@ export default function CreateOrderDialog({ open, onClose, onSubmit }: CreateOrd
                     />
                   </Grid>
 
-                  <Grid item xs={12} sm={2} sx={{ display: "flex", alignItems: "center" }}>
+                  <Grid size={{xs:12,sm:2}} sx={{ display: "flex", alignItems: "center" }}>
                     <IconButton color="error" onClick={() => removeItem(index)} disabled={items.length === 1}>
                       <DeleteIcon />
                     </IconButton>

@@ -20,10 +20,10 @@ interface SummaryCardsProps {
 export default function SummaryCards({ summary }: SummaryCardsProps) {
   return (
     <Grid container spacing={3}>
-      <Grid item xs={12} sm={6} md={4}>
+      <Grid size={{xs:12,sm:6,md:4}} >
         <SummaryCard title="Total Orders" value={summary.totalOrders} icon={<InventoryIcon />} color="#1976d2" />
       </Grid>
-      <Grid item xs={12} sm={6} md={4}>
+      <Grid size={{xs:12,sm:6,md:4}} >
         <SummaryCard
           title="Total Amount"
           value={formatCurrency(summary.totalAmount)}
@@ -31,7 +31,7 @@ export default function SummaryCards({ summary }: SummaryCardsProps) {
           color="#2e7d32"
         />
       </Grid>
-      <Grid item xs={12} sm={6} md={4}>
+      <Grid size={{xs:12,sm:6,md:4}} >
         <SummaryCard
           title="Pending Amount"
           value={formatCurrency(summary.pendingAmount)}
@@ -39,7 +39,7 @@ export default function SummaryCards({ summary }: SummaryCardsProps) {
           color="#ed6c02"
         />
       </Grid>
-      <Grid item xs={12} sm={6} md={4}>
+      <Grid size={{xs:12,sm:6,md:4}} >
         <SummaryCard
           title="In Progress Orders"
           value={summary.inProgressOrders}
@@ -47,10 +47,10 @@ export default function SummaryCards({ summary }: SummaryCardsProps) {
           color="#0288d1"
         />
       </Grid>
-      <Grid item xs={12} sm={6} md={4}>
+      <Grid size={{xs:12,sm:6,md:4}} >
         <SummaryCard title="Return Orders" value={summary.returnOrders} icon={<ReturnIcon />} color="#d32f2f" />
       </Grid>
-      <Grid item xs={12} sm={6} md={4}>
+      <Grid size={{xs:12,sm:6,md:4}} >
         <SummaryCard
           title="Delivered Orders"
           value={summary.deliveredOrders}

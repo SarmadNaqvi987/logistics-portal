@@ -177,7 +177,7 @@ export default function OrderSummary({
               Order Summary
             </Typography>
             <Typography variant="subtitle1">
-              Order ID: <strong>{order.id.substring(0, 8)}...</strong>
+              Order ID: <strong>{order.order_id}</strong>
             </Typography>
           </Box>
           <Button
@@ -481,7 +481,7 @@ export default function OrderSummary({
             <Divider />
             <CardContent>
               <Grid container spacing={2} alignItems="center">
-                <Grid size={{xs:12,md:6}}>
+                <Grid size={{xs:12,sm:6}}>
                   <FormControl fullWidth>
                     <InputLabel>Payment Status</InputLabel>
                     <Select
@@ -495,7 +495,7 @@ export default function OrderSummary({
                     </Select>
                   </FormControl>
                 </Grid>
-                <Grid size={{xs:12,md:3}}>
+                <Grid size={{xs:12,sm:6}}>
                   <TextField
                     label="Invoice Number"
                     fullWidth
@@ -505,7 +505,7 @@ export default function OrderSummary({
                     disabled={paymentStatus === "Yes"}
                   />
                 </Grid>
-                <Grid size={{xs:12,md:3}}>
+                <Grid size={{xs:12,sm:6}}>
                   <TextField
                     label="Payment ID"
                     fullWidth
@@ -514,7 +514,8 @@ export default function OrderSummary({
                     disabled={paymentStatus === "Yes"}
                   />
                 </Grid>
-                <Grid size={{xs:12,md:3}}>
+                <Grid size={{xs:12,sm:4}}></Grid>
+                <Grid size={{xs:12,sm:2}}>
                   <Button
                     variant="contained"
                     onClick={handlePaymentStatusChange}

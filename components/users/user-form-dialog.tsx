@@ -135,7 +135,7 @@ export default function UserFormDialog({ open, onClose, onSubmit, user, isEdit =
       </DialogTitle>
       <DialogContent>
         <Grid container spacing={2} sx={{ mt: 1 }}>
-          <Grid item xs={12}>
+          <Grid size={{xs:12}} >
             <TextField
               name="name"
               label="Name"
@@ -148,7 +148,7 @@ export default function UserFormDialog({ open, onClose, onSubmit, user, isEdit =
             />
           </Grid>
 
-          <Grid item xs={12}>
+          <Grid size={{xs:12}}>
             <TextField
               name="email"
               label="Email"
@@ -164,7 +164,7 @@ export default function UserFormDialog({ open, onClose, onSubmit, user, isEdit =
           </Grid>
 
           {!isEdit && (
-            <Grid item xs={12}>
+            <Grid size={{xs:12}}>
               <TextField
                 name="password"
                 label="Password"
@@ -180,7 +180,7 @@ export default function UserFormDialog({ open, onClose, onSubmit, user, isEdit =
           )}
 
           {isEdit && (
-            <Grid item xs={12}>
+            <Grid size={{xs:12}}>
               <TextField
                 name="password"
                 label="New Password (leave blank to keep current)"
@@ -194,7 +194,7 @@ export default function UserFormDialog({ open, onClose, onSubmit, user, isEdit =
             </Grid>
           )}
 
-          <Grid item xs={12}>
+          <Grid size={{xs:12}}>
             <FormControl fullWidth>
               <InputLabel>Role</InputLabel>
               <Select value={formData.role} label="Role" onChange={handleRoleChange}>
@@ -204,7 +204,7 @@ export default function UserFormDialog({ open, onClose, onSubmit, user, isEdit =
             </FormControl>
           </Grid>
 
-          <Grid item xs={12}>
+          <Grid size={{xs:12}}>
             <FormControlLabel
               control={<Switch checked={formData.active} onChange={handleSwitchChange} name="active" color="primary" />}
               label="Active"

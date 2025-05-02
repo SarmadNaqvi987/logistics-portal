@@ -20,6 +20,7 @@ import {
   ChevronLeft as ChevronLeftIcon,
 } from "@mui/icons-material"
 import { useAuth } from "../auth-provider"
+import { ContactIcon } from "lucide-react"
 
 const drawerWidth = 240
 
@@ -40,6 +41,7 @@ export default function Sidebar({ mobileOpen, handleDrawerToggle }: SidebarProps
   // Only show user management for admins
   if (user?.role === "admin") {
     menuItems.push({ text: "User Management", icon: <UsersIcon />, href: "/users" })
+    menuItems.push({ text: "Contact Submissions", icon: <ContactIcon />, href: "/contact-submissions" })
   }
 
   const drawer = (

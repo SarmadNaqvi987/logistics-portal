@@ -62,3 +62,17 @@ export type DashboardSummary = {
   returnOrders: number
   deliveredOrders: number
 }
+
+export type ContactSubmissionStatus = "New" | "In Progress" | "Completed"
+
+export type ContactSubmission = {
+  id: string
+  name: string
+  email: string
+  phone?: string
+  message: string
+  status: ContactSubmissionStatus
+  notes?: string
+  created_at: string
+  updated_at: string
+}
