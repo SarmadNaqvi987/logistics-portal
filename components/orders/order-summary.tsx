@@ -307,7 +307,7 @@ export default function OrderSummary({
                     {order.consignee_phone}
                   </Typography>
                 </Grid>
-                <Grid size={{xs:12,md:6}}>
+                <Grid size={{xs:12}}>
                   <Typography variant="body2" color="text.secondary">
                     Address
                   </Typography>
