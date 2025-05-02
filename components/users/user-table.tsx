@@ -1,0 +1,156 @@
+"use client"
+
+import type React from "react"
+
+import { useState } from "react"
+import {
+  Paper,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  TablePagination,
+  Chip,
+  IconButton,
+  Tooltip,
+} from "@mui/material"
+import { Edit as EditIcon, Key as KeyIcon } from "@mui/icons-material"
+import type { User } from "@/types"
+import { formatDate } from "@/lib/utils"
+import UserFormDialog from "./user-form-dialog"
+
+interface UserTableProps {
+  users: User[]
+  onEditUser: (user: Partial<User>, password?: string) => Promise<void>
+  onResetPassword: (userId: string) => Promise<void>
+}
+
+export default function UserTable({ users, onEditUser, onResetPassword }: UserTableProps) {
+  const [page, setPage] = useState(0)
+  const [rowsPerPage, setRowsPerPage] = useState(10)
+  const [editDialogOpen, setEditDialogOpen] = useState(false)
+  const [selectedUser, setSelectedUser] = useState<User | null>(null)
+  const [loading, setLoading] = useState(false)
+
+  const handleChangePage = (event: unknown, newPage: number) => {
+    setPage(newPage)
+  }
+
+  const handleChangeRowsPerPage = (event: React.ChangeEvent<HTMLInputElement>) => {
+    setRowsPerPage(Number.parseInt(event.target.value, 10))
+    setPage(0)
+  }
+
+  const handleEditClick = (user: User) => {
+    setSelectedUser(user)
+    setEditDialogOpen(true)
+  }
+
+  const handleResetPassword = async (userId: string) => {
+    setLoading(true)
+    try {
+      await onResetPassword(userId)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleEditSubmit = async (userData: Partial<User>, password?: string) => {
+    if (!selectedUser) return
+
+    await onEditUser(
+      {
+        ...userData,
+        id: selectedUser.id,
+      },
+      password,
+    )
+
+    setEditDialogOpen(false)
+    setSelectedUser(null)
+  }
+
+  // Apply pagination
+  const displayedUsers = users.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage)
+
+  return (
+    <>
+      <Paper sx={{ width: "100%", overflow: "hidden" }}>
+        <TableContainer sx={{ maxHeight: 440 }}>
+          <Table stickyHeader aria-label="users table">
+            <TableHead>
+              <TableRow>
+                <TableCell>Name</TableCell>
+                <TableCell>Email</TableCell>
+                <TableCell>Role</TableCell>
+                <TableCell>Status</TableCell>
+                <TableCell>Created At</TableCell>
+                <TableCell>Actions</TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>
+              {displayedUsers.map((user) => (
+                <TableRow hover key={user.id}>
+                  <TableCell>{user.name}</TableCell>
+                  <TableCell>{user.email}</TableCell>
+                  <TableCell>
+                    <Chip label={user.role} color={user.role === "admin" ? "secondary" : "default"} size="small" />
+                  </TableCell>
+                  <TableCell>
+                    <Chip
+                      label={user.active ? "Active" : "Inactive"}
+                      color={user.active ? "success" : "error"}
+                      size="small"
+                    />
+                  </TableCell>
+                  <TableCell>{formatDate(user.created_at)}</TableCell>
+                  <TableCell>
+                    <Tooltip title="Edit User">
+                      <IconButton size="small" onClick={() => handleEditClick(user)} color="primary">
+                        <EditIcon fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
+                    <Tooltip title="Reset Password">
+                      <IconButton
+                        size="small"
+                        onClick={() => handleResetPassword(user.id)}
+                        color="secondary"
+                        disabled={loading}
+                      >
+                        <KeyIcon fontSize="small" />
+                      </IconButton>
+                    </Tooltip>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </TableContainer>
+        <TablePagination
+          rowsPerPageOptions={[5, 10, 25]}
+          component="div"
+          count={users.length}
+          rowsPerPage={rowsPerPage}
+          page={page}
+          onPageChange={handleChangePage}
+          onRowsPerPageChange={handleChangeRowsPerPage}
+        />
+      </Paper>
+
+      {selectedUser && (
+        <UserFormDialog
+          open={editDialogOpen}
+          onClose={() => {
+            setEditDialogOpen(false)
+            setSelectedUser(null)
+          }}
+          onSubmit={handleEditSubmit}
+          user={selectedUser}
+          isEdit
+        />
+      )}
+    </>
+  )
+}

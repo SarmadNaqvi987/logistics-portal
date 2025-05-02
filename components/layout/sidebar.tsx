@@ -1,0 +1,97 @@
+"use client"
+import { usePathname } from "next/navigation"
+import Link from "next/link"
+import {
+  Box,
+  Drawer,
+  List,
+  ListItem,
+  ListItemButton,
+  ListItemIcon,
+  ListItemText,
+  Toolbar,
+  Divider,
+  IconButton,
+} from "@mui/material"
+import {
+  Dashboard as DashboardIcon,
+  LocalShipping as OrdersIcon,
+  People as UsersIcon,
+  ChevronLeft as ChevronLeftIcon,
+} from "@mui/icons-material"
+import { useAuth } from "../auth-provider"
+
+const drawerWidth = 240
+
+interface SidebarProps {
+  mobileOpen: boolean
+  handleDrawerToggle: () => void
+}
+
+export default function Sidebar({ mobileOpen, handleDrawerToggle }: SidebarProps) {
+  const pathname = usePathname()
+  const { user } = useAuth()
+
+  const menuItems = [
+    { text: "Dashboard", icon: <DashboardIcon />, href: "/dashboard" },
+    { text: "Orders", icon: <OrdersIcon />, href: "/orders" },
+  ]
+
+  // Only show user management for admins
+  if (user?.role === "admin") {
+    menuItems.push({ text: "User Management", icon: <UsersIcon />, href: "/users" })
+  }
+
+  const drawer = (
+    <div>
+      <Toolbar sx={{ display: "flex", alignItems: "center", justifyContent: "flex-end", px: [1] }}>
+        <IconButton onClick={handleDrawerToggle}>
+          <ChevronLeftIcon />
+        </IconButton>
+      </Toolbar>
+      <Divider />
+      <List>
+        {menuItems.map((item) => (
+          <ListItem key={item.text} disablePadding>
+            <ListItemButton component={Link} href={item.href} selected={pathname === item.href}>
+              <ListItemIcon>{item.icon}</ListItemIcon>
+              <ListItemText primary={item.text} />
+            </ListItemButton>
+          </ListItem>
+        ))}
+      </List>
+    </div>
+  )
+
+  return (
+    <Box component="nav" sx={{ width: { sm: drawerWidth }, flexShrink: { sm: 0 } }}>
+      {/* Mobile drawer */}
+      <Drawer
+        variant="temporary"
+        open={mobileOpen}
+        onClose={handleDrawerToggle}
+        ModalProps={{
+          keepMounted: true, // Better open performance on mobile
+        }}
+        sx={{
+          display: { xs: "block", sm: "none" },
+          "& .MuiDrawer-paper": { boxSizing: "border-box", width: drawerWidth },
+        }}
+      >
+        {drawer}
+      </Drawer>
+
+      {/* Desktop drawer */}
+      <Drawer
+        variant="permanent"
+        sx={{
+          display: { xs: "none", sm: "block" },
+          "& .MuiDrawer-paper": { boxSizing: "border-box", width: drawerWidth },
+        }}
+        open
+      >
+        {drawer}
+      </Drawer>
+    </Box>
+  )
+}
