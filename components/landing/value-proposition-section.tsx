@@ -45,7 +45,7 @@ export default function ValuePropositionSection() {
               Delivering Excellence in Logistics
             </Typography>
             <Typography variant="body1" color="text.secondary" paragraph>
-              At ANJ Logistics, we understand the importance of reliable and efficient logistics services for your
+              At AJN Logistics, we understand the importance of reliable and efficient logistics services for your
               business. Our commitment to excellence sets us apart from the competition.
             </Typography>
 

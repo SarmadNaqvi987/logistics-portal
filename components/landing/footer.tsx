@@ -8,7 +8,7 @@ export default function Footer() {
         <Grid container spacing={4}>
           <Grid size={{xs:12,md:4}} >
             <Typography variant="h6" fontWeight="bold" gutterBottom>
-              ANJ LOGISTICS
+              AJN LOGISTICS
             </Typography>
             <Typography variant="body2" sx={{ mb: 2, opacity: 0.8 }}>
               Your trusted partner for reliable logistics solutions. We specialize in Cash on Delivery services,
@@ -123,7 +123,7 @@ export default function Footer() {
                 +1 (123) 456-7890
               </Box>
               <Box component="li" sx={{ mb: 1, opacity: 0.8 }}>
-                info@anjlogistics.com
+                info@AJNlogistics.com
               </Box>
               <Box component="li" sx={{ mb: 1, opacity: 0.8 }}>
                 123 Logistics Way, Business District, City
@@ -144,7 +144,7 @@ export default function Footer() {
           }}
         >
           <Typography variant="body2" sx={{ opacity: 0.8 }}>
-            © {new Date().getFullYear()} ANJ Logistics. All rights reserved.
+            © {new Date().getFullYear()} AJN Logistics. All rights reserved.
           </Typography>
           <Box sx={{ display: "flex", gap: 3, mt: { xs: 2, sm: 0 } }}>
             <Link href="#" color="inherit" underline="hover" sx={{ opacity: 0.8 }}>

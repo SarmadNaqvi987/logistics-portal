@@ -92,7 +92,7 @@ export default function ContactSection() {
             Get In Touch
           </Typography>
           <Typography variant="body1" color="text.secondary" sx={{ maxWidth: 700, mx: "auto" }}>
-            Have questions or ready to start shipping with ANJ Logistics? Contact us today.
+            Have questions or ready to start shipping with AJN Logistics? Contact us today.
           </Typography>
         </Box>
 
@@ -150,7 +150,7 @@ export default function ContactSection() {
                   <Typography variant="body2" color="text.secondary">
                     Email
                   </Typography>
-                  <Typography variant="body1">info@anjlogistics.com</Typography>
+                  <Typography variant="body1">info@AJNlogistics.com</Typography>
                 </Box>
               </Box>
 

@@ -127,7 +127,7 @@ export default function HeroSection() {
               Fast & Reliable Logistics Solutions
             </Typography>
             <Typography variant="h5" paragraph sx={{ mb: 4, opacity: 0.9 }}>
-              Track your shipments in real-time and experience seamless delivery services with ANJ Logistics.
+              Track your shipments in real-time and experience seamless delivery services with AJN Logistics.
             </Typography>
             <Box
               component="form"

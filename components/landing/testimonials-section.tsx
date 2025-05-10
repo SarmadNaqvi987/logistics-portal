@@ -16,7 +16,7 @@ export default function TestimonialsSection() {
       position: "E-commerce Manager",
       company: "Fashion Trends Inc.",
       rating: 5,
-      text: "ANJ Logistics has transformed our delivery process. Their COD service is reliable, and the tracking system gives our customers peace of mind. Highly recommended!",
+      text: "AJN Logistics has transformed our delivery process. Their COD service is reliable, and the tracking system gives our customers peace of mind. Highly recommended!",
       avatar: "/placeholder.svg?height=100&width=100",
     },
     {
@@ -24,7 +24,7 @@ export default function TestimonialsSection() {
       position: "Operations Director",
       company: "Tech Gadgets Ltd.",
       rating: 5,
-      text: "We've been using ANJ Logistics for over a year now, and their service has been exceptional. The payment remittance is quick, and their customer support is outstanding.",
+      text: "We've been using AJN Logistics for over a year now, and their service has been exceptional. The payment remittance is quick, and their customer support is outstanding.",
       avatar: "/placeholder.svg?height=100&width=100",
     },
     {
@@ -32,7 +32,7 @@ export default function TestimonialsSection() {
       position: "CEO",
       company: "Home Essentials Co.",
       rating: 4,
-      text: "ANJ Logistics has helped us expand our business to new regions with their reliable delivery network. Their warehousing solutions have also reduced our operational costs significantly.",
+      text: "AJN Logistics has helped us expand our business to new regions with their reliable delivery network. Their warehousing solutions have also reduced our operational costs significantly.",
       avatar: "/placeholder.svg?height=100&width=100",
     },
     {
@@ -40,7 +40,7 @@ export default function TestimonialsSection() {
       position: "Logistics Manager",
       company: "Global Retail Solutions",
       rating: 5,
-      text: "The API integration with our e-commerce platform was seamless. ANJ Logistics has streamlined our shipping process and improved our customer satisfaction rates.",
+      text: "The API integration with our e-commerce platform was seamless. AJN Logistics has streamlined our shipping process and improved our customer satisfaction rates.",
       avatar: "/placeholder.svg?height=100&width=100",
     },
   ]

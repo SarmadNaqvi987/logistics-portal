@@ -22,7 +22,7 @@ export default function AboutSection() {
             Your Trusted Logistics Partner
           </Typography>
           <Typography variant="body1" color="text.secondary" sx={{ maxWidth: 700, mx: "auto" }}>
-            ANJ Logistics is a premier logistics company specializing in Cash on Delivery (COD) shipments. With years of
+            AJN Logistics is a premier logistics company specializing in Cash on Delivery (COD) shipments. With years of
             experience and a commitment to excellence, we provide reliable and efficient logistics solutions to
             businesses of all sizes.
           </Typography>
@@ -147,7 +147,7 @@ export default function AboutSection() {
               </Typography>
               <Typography variant="body1" color="text.secondary">
                 Integrity, excellence, innovation, and customer satisfaction are the core values that drive everything
-                we do at ANJ Logistics.
+                we do at AJN Logistics.
               </Typography>
             </Paper>
           </Grid>
