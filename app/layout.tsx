@@ -5,6 +5,7 @@ import "./globals.css"
 import ThemeRegistry from "@/components/theme-registry"
 import { AuthProvider } from "@/components/auth-provider"
 import { Analytics } from "@vercel/analytics/next"
+import { SpeedInsights } from '@vercel/speed-insights/next';
 const inter = Inter({ subsets: ["latin"] })
 
 export const metadata: Metadata = {
@@ -24,6 +25,7 @@ export default function RootLayout({
         <ThemeRegistry>
           <AuthProvider>{children}</AuthProvider>
           <Analytics />
+          <SpeedInsights/>
         </ThemeRegistry>
       </body>
     </html>
