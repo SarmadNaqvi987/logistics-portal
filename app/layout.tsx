@@ -4,7 +4,7 @@ import { Inter } from "next/font/google"
 import "./globals.css"
 import ThemeRegistry from "@/components/theme-registry"
 import { AuthProvider } from "@/components/auth-provider"
-
+import { Analytics } from "@vercel/analytics/next"
 const inter = Inter({ subsets: ["latin"] })
 
 export const metadata: Metadata = {
@@ -23,6 +23,7 @@ export default function RootLayout({
       <body className={inter.className}>
         <ThemeRegistry>
           <AuthProvider>{children}</AuthProvider>
+          <Analytics />
         </ThemeRegistry>
       </body>
     </html>
