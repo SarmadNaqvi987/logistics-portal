@@ -167,7 +167,7 @@ export default function OrderSummary({
           p: 3,
           mb: 3,
           borderRadius: 2,
-          background: "linear-gradient(135deg, #1976d2 0%, #1565c0 100%)",
+          background: "linear-gradient(135deg,rgb(44, 44, 44) 0%, rgb(44, 44, 44) 100%)",
           color: "white",
         }}
       >
@@ -182,11 +182,11 @@ export default function OrderSummary({
           </Box>
           <Button
             variant="contained"
-            color="secondary"
+            color="primary"
             startIcon={<DownloadIcon />}
             onClick={handleDownloadPDF}
             disabled={loading.pdf}
-            sx={{ bgcolor: "white", color: "#1976d2", "&:hover": { bgcolor: "#f5f5f5" } }}
+            // sx={{ bgcolor: "white", color: "#1976d2", "&:hover": { bgcolor: "#f5f5f5" } }}
           >
             {loading.pdf ? "Generating..." : "Download PDF"}
           </Button>

@@ -31,6 +31,7 @@ export default function Header({ handleDrawerToggle }: HeaderProps) {
   return (
     <AppBar
       position="fixed"
+      color="secondary"
       sx={{
         zIndex: (theme) => theme.zIndex.drawer + 1,
       }}
@@ -46,7 +47,7 @@ export default function Header({ handleDrawerToggle }: HeaderProps) {
           <MenuIcon />
         </IconButton>
         <Typography variant="h6" noWrap component="div" sx={{ flexGrow: 1 }}>
-          Logistics Portal
+          Welcom To AJN LOGISTICS
         </Typography>
 
         {user && (

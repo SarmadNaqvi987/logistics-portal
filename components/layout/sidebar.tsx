@@ -55,7 +55,7 @@ export default function Sidebar({ mobileOpen, handleDrawerToggle }: SidebarProps
       <List>
         {menuItems.map((item) => (
           <ListItem key={item.text} disablePadding>
-            <ListItemButton component={Link} href={item.href} selected={pathname === item.href}>
+            <ListItemButton  component={Link} href={item.href} selected={pathname === item.href}>
               <ListItemIcon>{item.icon}</ListItemIcon>
               <ListItemText primary={item.text} />
             </ListItemButton>

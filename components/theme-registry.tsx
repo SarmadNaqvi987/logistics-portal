@@ -9,10 +9,10 @@ import { NextAppDirEmotionCacheProvider } from "./emotion-cache"
 const theme = createTheme({
   palette: {
     primary: {
-      main: "#1976d2",
+      main: "#e90100",
     },
     secondary: {
-      main: "#dc004e",
+      main: "#2c2c2c",
     },
   },
   components: {
