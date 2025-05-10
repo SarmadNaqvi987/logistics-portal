@@ -10,7 +10,7 @@ export default function AboutSection() {
             variant="h6"
             component="span"
             sx={{
-              color: "primary.main",
+              color: "#e90100",
               fontWeight: "bold",
               textTransform: "uppercase",
               letterSpacing: 1,
@@ -18,7 +18,7 @@ export default function AboutSection() {
           >
             About Us
           </Typography>
-          <Typography variant="h3" component="h2" fontWeight="bold" sx={{ mt: 1, mb: 2 }}>
+          <Typography variant="h3" component="h2" fontWeight="bold" sx={{ mt: 1, mb: 2, color: "#2c2c2c" }}>
             Your Trusted Logistics Partner
           </Typography>
           <Typography variant="body1" color="text.secondary" sx={{ maxWidth: 700, mx: "auto" }}>
@@ -29,7 +29,7 @@ export default function AboutSection() {
         </Box>
 
         <Grid container spacing={4}>
-          <Grid size={{xs:12,sm:6,md:4}} >
+          <Grid size={{xs:12,md:4}}>
             <Paper
               elevation={0}
               sx={{
@@ -46,7 +46,7 @@ export default function AboutSection() {
             >
               <Box
                 sx={{
-                  bgcolor: "primary.main",
+                  bgcolor: "#e90100",
                   color: "white",
                   width: 70,
                   height: 70,
@@ -60,7 +60,7 @@ export default function AboutSection() {
               >
                 <Security sx={{ fontSize: 36 }} />
               </Box>
-              <Typography variant="h5" component="h3" fontWeight="bold" gutterBottom>
+              <Typography variant="h5" component="h3" fontWeight="bold" gutterBottom color="#2c2c2c">
                 Our Mission
               </Typography>
               <Typography variant="body1" color="text.secondary">
@@ -70,7 +70,7 @@ export default function AboutSection() {
             </Paper>
           </Grid>
 
-          <Grid size={{xs:12,sm:6,md:4}}>
+          <Grid size={{xs:12,md:4}}>
             <Paper
               elevation={0}
               sx={{
@@ -87,7 +87,7 @@ export default function AboutSection() {
             >
               <Box
                 sx={{
-                  bgcolor: "primary.main",
+                  bgcolor: "#e90100",
                   color: "white",
                   width: 70,
                   height: 70,
@@ -101,7 +101,7 @@ export default function AboutSection() {
               >
                 <Speed sx={{ fontSize: 36 }} />
               </Box>
-              <Typography variant="h5" component="h3" fontWeight="bold" gutterBottom>
+              <Typography variant="h5" component="h3" fontWeight="bold" gutterBottom color="#2c2c2c">
                 Our Vision
               </Typography>
               <Typography variant="body1" color="text.secondary">
@@ -111,7 +111,7 @@ export default function AboutSection() {
             </Paper>
           </Grid>
 
-          <Grid size={{xs:12,sm:6,md:4}}>
+          <Grid size={{xs:12,md:4}}>
             <Paper
               elevation={0}
               sx={{
@@ -128,7 +128,7 @@ export default function AboutSection() {
             >
               <Box
                 sx={{
-                  bgcolor: "primary.main",
+                  bgcolor: "#e90100",
                   color: "white",
                   width: 70,
                   height: 70,
@@ -142,7 +142,7 @@ export default function AboutSection() {
               >
                 <Support sx={{ fontSize: 36 }} />
               </Box>
-              <Typography variant="h5" component="h3" fontWeight="bold" gutterBottom>
+              <Typography variant="h5" component="h3" fontWeight="bold" gutterBottom color="#2c2c2c">
                 Our Values
               </Typography>
               <Typography variant="body1" color="text.secondary">

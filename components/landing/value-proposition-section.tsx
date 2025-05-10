@@ -18,7 +18,7 @@ export default function ValuePropositionSection() {
           <Grid size={{xs:12,sm:6}}>
             <Box
               component="img"
-              src="/placeholder.svg?height=400&width=600"
+              src="/image.png?height=400&width=600"
               alt="Logistics operations"
               sx={{
                 width: "100%",
@@ -33,7 +33,7 @@ export default function ValuePropositionSection() {
               variant="h6"
               component="span"
               sx={{
-                color: "primary.main",
+                color: "#e90100",
                 fontWeight: "bold",
                 textTransform: "uppercase",
                 letterSpacing: 1,
@@ -52,8 +52,8 @@ export default function ValuePropositionSection() {
             <List disablePadding>
               {benefits.map((benefit, index) => (
                 <ListItem key={index} disableGutters sx={{ py: 1 }}>
-                  <ListItemIcon sx={{ minWidth: 40 }}>
-                    <CheckCircle color="primary" />
+                  <ListItemIcon sx={{ minWidth: 40, color: "#e90100" }}>
+                    <CheckCircle color='error' />
                   </ListItemIcon>
                   <ListItemText primary={benefit} />
                 </ListItem>

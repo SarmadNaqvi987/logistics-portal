@@ -44,7 +44,7 @@ export default function HeroSection() {
     try {
       // Search for the order by ID
       const { data, error: searchError } = await supabase.from("orders").select("*").eq("order_id", trackingId).maybeSingle()
-      console.log(searchError,data,trackingId)
+
       if (searchError) {
         throw searchError
       }
@@ -79,9 +79,13 @@ export default function HeroSection() {
   return (
     <Box
       sx={{
-        background: "linear-gradient(135deg, #1976d2 0%, #1565c0 100%)",
+        background:
+          "linear-gradient(rgba(44, 44, 44, 0.65), rgba(44, 44, 44, 0.65)), url('/hero.webp?height=1080&width=1920')",
+        backgroundSize: "cover",
+        backgroundPosition: "center",
         color: "white",
         py: { xs: 8, md: 12 },
+        height: { xs: "auto", md: "80vh" },
         position: "relative",
         overflow: "hidden",
       }}
@@ -95,7 +99,7 @@ export default function HeroSection() {
           width: 300,
           height: 300,
           borderRadius: "50%",
-          background: "rgba(255, 255, 255, 0.1)",
+          background: "rgba(233, 1, 0, 0.1)",
         }}
       />
       <Box
@@ -106,13 +110,13 @@ export default function HeroSection() {
           width: 400,
           height: 400,
           borderRadius: "50%",
-          background: "rgba(255, 255, 255, 0.05)",
+          background: "rgba(233, 1, 0, 0.05)",
         }}
       />
 
-      <Container maxWidth="lg">
+      <Container maxWidth="lg" sx={{mt: { xs: 0, md: 10 }, position: "relative", zIndex: 1 }}>
         <Grid container spacing={4} alignItems="center">
-          <Grid size={{xs:12,sm:6,md:6}}>
+          <Grid size={{xs:12,md:6}}>
             <Typography
               variant="h2"
               component="h1"
@@ -149,17 +153,16 @@ export default function HeroSection() {
               <Button
                 type="submit"
                 variant="contained"
-                color="secondary"
+                color="primary"
                 size="large"
                 disabled={loading}
                 sx={{
                   px: 4,
                   whiteSpace: "nowrap",
                   borderRadius: 2,
-                  bgcolor: "white",
-                  color: "primary.main",
+                  bgcolor: "#e90100",
                   "&:hover": {
-                    bgcolor: "#f5f5f5",
+                    bgcolor: "#c50000",
                   },
                 }}
               >
@@ -167,7 +170,7 @@ export default function HeroSection() {
               </Button>
             </Box>
           </Grid>
-          <Grid size={{xs:12,sm:6,md:6}} sx={{ mt: { xs: 4, md: 0 } }}>
+          <Grid size={{xs:12,md:6}} sx={{ mt: { xs: 4, md: 0 } }}>
             <Fade in={searched}>
               <Box>
                 {loading ? (
@@ -203,39 +206,39 @@ export default function HeroSection() {
                 ) : order ? (
                   <Paper elevation={3} sx={{ p: 4, borderRadius: 4 }}>
                     <Box sx={{ display: "flex", alignItems: "center", mb: 3 }}>
-                      <LocalShipping sx={{ fontSize: 40, color: "primary.main", mr: 2 }} />
+                      <LocalShipping sx={{ fontSize: 40, color: "#e90100", mr: 2 }} />
                       <Typography variant="h5" fontWeight="bold">
                         Shipment Details
                       </Typography>
                     </Box>
                     <Grid container spacing={2}>
-                      <Grid size={{xs:6}} >
+                      <Grid size={{xs:6}}>
                         <Typography variant="body2" color="text.secondary">
                           Tracking ID
                         </Typography>
                         <Typography variant="body1" fontWeight="medium">
-                          {order.order_id}...
+                          {order.id.substring(0, 8)}...
                         </Typography>
                       </Grid>
-                      <Grid size={{xs:6}} >
+                      <Grid size={{xs:6}}>
                         <Typography variant="body2" color="text.secondary">
                           Status
                         </Typography>
                         <Chip label={order.status} color={getStatusColor(order.status)} size="small" />
                       </Grid>
-                      <Grid size={{xs:6}} >
+                      <Grid size={{xs:6}}>
                         <Typography variant="body2" color="text.secondary">
                           Booking Date
                         </Typography>
                         <Typography variant="body1">{formatDate(order.booking_date)}</Typography>
                       </Grid>
-                      <Grid size={{xs:6}} >
+                      <Grid size={{xs:6}}>
                         <Typography variant="body2" color="text.secondary">
                           Consignee
                         </Typography>
                         <Typography variant="body1">{order.consignee_name}</Typography>
                       </Grid>
-                      <Grid size={{xs:6}} >
+                      <Grid size={{xs:6}}>
                         <Typography variant="body2" color="text.secondary">
                           Delivery Address
                         </Typography>
@@ -243,12 +246,12 @@ export default function HeroSection() {
                           {order.consignee_address}, {order.consignee_city}
                         </Typography>
                       </Grid>
-                      <Grid size={{xs:6}} >
+                      <Grid size={{xs:6}}>
                         <Box
                           sx={{
                             mt: 2,
                             p: 2,
-                            bgcolor: "rgba(25, 118, 210, 0.1)",
+                            bgcolor: "rgba(233, 1, 0, 0.1)",
                             borderRadius: 2,
                             display: "flex",
                             alignItems: "center",

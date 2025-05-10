@@ -73,7 +73,7 @@ export default function TestimonialsSection() {
             variant="h6"
             component="span"
             sx={{
-              color: "primary.main",
+              color: "#e90100",
               fontWeight: "bold",
               textTransform: "uppercase",
               letterSpacing: 1,

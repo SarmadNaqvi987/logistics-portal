@@ -3,10 +3,10 @@ import { Facebook, Twitter, Instagram, LinkedIn } from "@mui/icons-material"
 
 export default function Footer() {
   return (
-    <Box sx={{ bgcolor: "#1565c0", color: "white", pt: 6, pb: 4 }}>
+    <Box sx={{ bgcolor: "#2c2c2c", color: "white", pt: 6, pb: 4 }}>
       <Container maxWidth="lg">
         <Grid container spacing={4}>
-          <Grid size={{xs:12,md:4}}>
+          <Grid size={{xs:12,md:4}} >
             <Typography variant="h6" fontWeight="bold" gutterBottom>
               ANJ LOGISTICS
             </Typography>
@@ -86,7 +86,7 @@ export default function Footer() {
             </Box>
           </Grid>
 
-          <Grid size={{xs:6,sm:3,md:2}}>
+          <Grid size={{xs:6,sm:3,md:2}} >
             <Typography variant="subtitle1" fontWeight="bold" gutterBottom>
               Support
             </Typography>
@@ -114,7 +114,7 @@ export default function Footer() {
             </Box>
           </Grid>
 
-          <Grid size={{xs:6,sm:3,md:2}}>
+          <Grid size={{xs:6,sm:3,md:2}} >
             <Typography variant="subtitle1" fontWeight="bold" gutterBottom>
               Contact
             </Typography>

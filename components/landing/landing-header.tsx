@@ -42,7 +42,7 @@ export default function LandingHeader() {
   }
 
   return (
-    <AppBar position="sticky" color="default" elevation={0} sx={{ bgcolor: "white" }}>
+    <AppBar position="sticky" color="default" elevation={0} sx={{ bgcolor: "#2c2c2c", color: "white" }}>
       <Container maxWidth="xl">
         <Toolbar disableGutters>
           {/* Logo */}
@@ -54,7 +54,7 @@ export default function LandingHeader() {
               mr: 2,
               display: { xs: "none", md: "flex" },
               fontWeight: 700,
-              color: "primary.main",
+              color: "white",
               textDecoration: "none",
             }}
           >
@@ -121,7 +121,7 @@ export default function LandingHeader() {
               flexGrow: 1,
               display: { xs: "flex", md: "none" },
               fontWeight: 700,
-              color: "primary.main",
+              color: "white",
               textDecoration: "none",
             }}
           >
@@ -130,31 +130,22 @@ export default function LandingHeader() {
 
           {/* Desktop menu */}
           <Box sx={{ flexGrow: 1, display: { xs: "none", md: "flex" }, justifyContent: "center" }}>
-            <Button onClick={() => scrollToSection("about")} sx={{ my: 2, color: "text.primary", display: "block" }}>
+            <Button onClick={() => scrollToSection("about")} sx={{ my: 2, color: "white", display: "block" }}>
               About
             </Button>
-            <Button onClick={() => scrollToSection("services")} sx={{ my: 2, color: "text.primary", display: "block" }}>
+            <Button onClick={() => scrollToSection("services")} sx={{ my: 2, color: "white", display: "block" }}>
               Services
             </Button>
-            <Button
-              onClick={() => scrollToSection("why-choose-us")}
-              sx={{ my: 2, color: "text.primary", display: "block" }}
-            >
+            <Button onClick={() => scrollToSection("why-choose-us")} sx={{ my: 2, color: "white", display: "block" }}>
               Why Choose Us
             </Button>
-            <Button
-              onClick={() => scrollToSection("how-it-works")}
-              sx={{ my: 2, color: "text.primary", display: "block" }}
-            >
+            <Button onClick={() => scrollToSection("how-it-works")} sx={{ my: 2, color: "white", display: "block" }}>
               How It Works
             </Button>
-            <Button
-              onClick={() => scrollToSection("testimonials")}
-              sx={{ my: 2, color: "text.primary", display: "block" }}
-            >
+            <Button onClick={() => scrollToSection("testimonials")} sx={{ my: 2, color: "white", display: "block" }}>
               Testimonials
             </Button>
-            <Button onClick={() => scrollToSection("contact")} sx={{ my: 2, color: "text.primary", display: "block" }}>
+            <Button onClick={() => scrollToSection("contact")} sx={{ my: 2, color: "white", display: "block" }}>
               Contact
             </Button>
           </Box>
@@ -168,6 +159,10 @@ export default function LandingHeader() {
               sx={{
                 borderRadius: 2,
                 px: 3,
+                bgcolor: "#e90100",
+                "&:hover": {
+                  bgcolor: "#c50000",
+                },
               }}
             >
               Login

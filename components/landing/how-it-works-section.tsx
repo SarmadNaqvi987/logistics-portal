@@ -1,4 +1,5 @@
 import { Box, Container, Grid, Typography, Paper, Stepper, Step, StepLabel, StepContent } from "@mui/material"
+import { Check as CheckIcon } from "@mui/icons-material"
 
 export default function HowItWorksSection() {
   const steps = [
@@ -25,14 +26,48 @@ export default function HowItWorksSection() {
   ]
 
   return (
-    <Box id="how-it-works" sx={{ py: 8, bgcolor: "#f8f9fa" }}>
-      <Container maxWidth="lg">
+    <Box
+      id="how-it-works"
+      sx={{
+        py: 8,
+        background: "linear-gradient(rgba(44, 44, 44, 0.03), rgba(44, 44, 44, 0.08))",
+        position: "relative",
+        overflow: "hidden",
+      }}
+    >
+      {/* Background elements */}
+      <Box
+        sx={{
+          position: "absolute",
+          top: -100,
+          right: -100,
+          width: 300,
+          height: 300,
+          borderRadius: "50%",
+          background: "rgba(233, 1, 0, 0.03)",
+          zIndex: 0,
+        }}
+      />
+      <Box
+        sx={{
+          position: "absolute",
+          bottom: -150,
+          left: -150,
+          width: 400,
+          height: 400,
+          borderRadius: "50%",
+          background: "rgba(233, 1, 0, 0.02)",
+          zIndex: 0,
+        }}
+      />
+
+      <Container maxWidth="lg" sx={{ position: "relative", zIndex: 1 }}>
         <Box sx={{ textAlign: "center", mb: 6 }}>
           <Typography
             variant="h6"
             component="span"
             sx={{
-              color: "primary.main",
+              color: "#e90100",
               fontWeight: "bold",
               textTransform: "uppercase",
               letterSpacing: 1,
@@ -40,7 +75,7 @@ export default function HowItWorksSection() {
           >
             How It Works
           </Typography>
-          <Typography variant="h3" component="h2" fontWeight="bold" sx={{ mt: 1, mb: 2 }}>
+          <Typography variant="h3" component="h2" fontWeight="bold" sx={{ mt: 1, mb: 2, color: "#2c2c2c" }}>
             Simple Process, Exceptional Results
           </Typography>
           <Typography variant="body1" color="text.secondary" sx={{ maxWidth: 700, mx: "auto" }}>
@@ -49,20 +84,47 @@ export default function HowItWorksSection() {
         </Box>
 
         <Grid container justifyContent="center">
-          <Grid size={{xs:12,sm:12,md:8}}>
-            <Paper elevation={0} sx={{ p: 4, borderRadius: 4 }}>
+          <Grid size={{xs:12,md:8}}>
+            <Paper
+              elevation={2}
+              sx={{
+                p: 4,
+                borderRadius: 4,
+                boxShadow: "0 10px 30px rgba(0,0,0,0.05)",
+                border: "1px solid rgba(233, 1, 0, 0.1)",
+              }}
+            >
               <Stepper orientation="vertical" sx={{ mt: 2 }}>
                 {steps.map((step, index) => (
                   <Step key={index} active={true}>
-                    <StepLabel>
-                      <Typography variant="h6" fontWeight="bold">
+                    <StepLabel
+                      StepIconProps={{
+                        icon: <CheckIcon />,
+                        sx: {
+                          "& .MuiStepIcon-root": {
+                            color: "#e90100",
+                          },
+                        },
+                      }}
+                    >
+                      <Typography variant="h6" fontWeight="bold" color="#2c2c2c">
                         {step.label}
                       </Typography>
                     </StepLabel>
                     <StepContent>
-                      <Typography variant="body1" color="text.secondary">
+                      <Typography variant="body1" color="text.secondary" sx={{ mb: 3 }}>
                         {step.description}
                       </Typography>
+                      {index < steps.length - 1 && (
+                        <Box
+                          sx={{
+                            height: 24,
+                            borderLeft: "1px dashed #e90100",
+                            ml: 1.25,
+                            opacity: 0.5,
+                          }}
+                        />
+                      )}
                     </StepContent>
                   </Step>
                 ))}

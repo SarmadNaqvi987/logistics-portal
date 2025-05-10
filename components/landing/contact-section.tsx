@@ -71,6 +71,7 @@ export default function ContactSection() {
     }
   }
 
+  // Update the color scheme and Grid syntax in the render method
   return (
     <Box id="contact" sx={{ py: 8, bgcolor: "#f8f9fa" }}>
       <Container maxWidth="lg">
@@ -79,7 +80,7 @@ export default function ContactSection() {
             variant="h6"
             component="span"
             sx={{
-              color: "primary.main",
+              color: "#e90100",
               fontWeight: "bold",
               textTransform: "uppercase",
               letterSpacing: 1,
@@ -87,7 +88,7 @@ export default function ContactSection() {
           >
             Contact Us
           </Typography>
-          <Typography variant="h3" component="h2" fontWeight="bold" sx={{ mt: 1, mb: 2 }}>
+          <Typography variant="h3" component="h2" fontWeight="bold" sx={{ mt: 1, mb: 2, color: "#2c2c2c" }}>
             Get In Touch
           </Typography>
           <Typography variant="body1" color="text.secondary" sx={{ maxWidth: 700, mx: "auto" }}>
@@ -96,9 +97,9 @@ export default function ContactSection() {
         </Box>
 
         <Grid container spacing={4}>
-          <Grid size={{xs:12,md:5}}>
+          <Grid size={{xs:12,md:5}} >
             <Paper elevation={2} sx={{ p: 4, borderRadius: 4, height: "100%" }}>
-              <Typography variant="h5" fontWeight="bold" gutterBottom>
+              <Typography variant="h5" fontWeight="bold" gutterBottom color="#2c2c2c">
                 Contact Information
               </Typography>
               <Typography variant="body1" paragraph>
@@ -108,7 +109,7 @@ export default function ContactSection() {
               <Box sx={{ display: "flex", alignItems: "center", mb: 3 }}>
                 <Box
                   sx={{
-                    bgcolor: "primary.main",
+                    bgcolor: "#e90100",
                     color: "white",
                     borderRadius: "50%",
                     width: 40,
@@ -132,7 +133,7 @@ export default function ContactSection() {
               <Box sx={{ display: "flex", alignItems: "center", mb: 3 }}>
                 <Box
                   sx={{
-                    bgcolor: "primary.main",
+                    bgcolor: "#e90100",
                     color: "white",
                     borderRadius: "50%",
                     width: 40,
@@ -156,7 +157,7 @@ export default function ContactSection() {
               <Box sx={{ display: "flex", alignItems: "center", mb: 4 }}>
                 <Box
                   sx={{
-                    bgcolor: "primary.main",
+                    bgcolor: "#e90100",
                     color: "white",
                     borderRadius: "50%",
                     width: 40,
@@ -177,42 +178,42 @@ export default function ContactSection() {
                 </Box>
               </Box>
 
-              <Typography variant="h6" fontWeight="bold" gutterBottom>
+              <Typography variant="h6" fontWeight="bold" gutterBottom color="#2c2c2c">
                 Follow Us
               </Typography>
               <Box sx={{ display: "flex", gap: 2 }}>
                 <IconButton
                   sx={{
-                    bgcolor: "primary.main",
+                    bgcolor: "#e90100",
                     color: "white",
-                    "&:hover": { bgcolor: "primary.dark" },
+                    "&:hover": { bgcolor: "#c50000" },
                   }}
                 >
                   <Facebook />
                 </IconButton>
                 <IconButton
                   sx={{
-                    bgcolor: "primary.main",
+                    bgcolor: "#e90100",
                     color: "white",
-                    "&:hover": { bgcolor: "primary.dark" },
+                    "&:hover": { bgcolor: "#c50000" },
                   }}
                 >
                   <Twitter />
                 </IconButton>
                 <IconButton
                   sx={{
-                    bgcolor: "primary.main",
+                    bgcolor: "#e90100",
                     color: "white",
-                    "&:hover": { bgcolor: "primary.dark" },
+                    "&:hover": { bgcolor: "#c50000" },
                   }}
                 >
                   <Instagram />
                 </IconButton>
                 <IconButton
                   sx={{
-                    bgcolor: "primary.main",
+                    bgcolor: "#e90100",
                     color: "white",
-                    "&:hover": { bgcolor: "primary.dark" },
+                    "&:hover": { bgcolor: "#c50000" },
                   }}
                 >
                   <LinkedIn />
@@ -223,7 +224,7 @@ export default function ContactSection() {
 
           <Grid size={{xs:12,md:7}}>
             <Paper elevation={2} sx={{ p: 4, borderRadius: 4 }}>
-              <Typography variant="h5" fontWeight="bold" gutterBottom>
+              <Typography variant="h5" fontWeight="bold" gutterBottom color="#2c2c2c">
                 Send Us a Message
               </Typography>
               <Typography variant="body1" paragraph>
@@ -294,10 +295,17 @@ export default function ContactSection() {
                     <Button
                       type="submit"
                       variant="contained"
-                      color="primary"
                       size="large"
                       disabled={loading}
-                      sx={{ borderRadius: 2, px: 4, py: 1.5 }}
+                      sx={{
+                        borderRadius: 2,
+                        px: 4,
+                        py: 1.5,
+                        bgcolor: "#e90100",
+                        "&:hover": {
+                          bgcolor: "#c50000",
+                        },
+                      }}
                     >
                       {loading ? <CircularProgress size={24} color="inherit" /> : "Send Message"}
                     </Button>
