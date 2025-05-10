@@ -82,7 +82,7 @@ export default function OrderTable({ orders }: OrderTableProps) {
             {displayedOrders.map((order, index) => (
               <TableRow hover key={order.id}>
                 <TableCell>{page * rowsPerPage + index + 1}</TableCell>
-                <TableCell>{order.id.substring(0, 8)}</TableCell>
+                <TableCell>{order.order_id}</TableCell>
                 <TableCell>{order.consignee_name}</TableCell>
                 <TableCell>{order.consignee_phone}</TableCell>
                 <TableCell>{formatCurrency(order.cod_amount)}</TableCell>

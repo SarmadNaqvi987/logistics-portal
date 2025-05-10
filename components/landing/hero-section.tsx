@@ -217,7 +217,7 @@ export default function HeroSection() {
                           Tracking ID
                         </Typography>
                         <Typography variant="body1" fontWeight="medium">
-                          {order.id.substring(0, 8)}...
+                          {order.order_id}
                         </Typography>
                       </Grid>
                       <Grid size={{xs:6}}>
