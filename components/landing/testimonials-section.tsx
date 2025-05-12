@@ -12,7 +12,7 @@ export default function TestimonialsSection() {
 
   const testimonials = [
     {
-      name: "Sarah Johnson",
+      name: "Danish Khan",
       position: "E-commerce Manager",
       company: "Fashion Trends Inc.",
       rating: 5,
@@ -20,7 +20,7 @@ export default function TestimonialsSection() {
       avatar: "/placeholder.svg?height=100&width=100",
     },
     {
-      name: "Michael Chen",
+      name: "Danyal Ahmed",
       position: "Operations Director",
       company: "Tech Gadgets Ltd.",
       rating: 5,
@@ -28,7 +28,7 @@ export default function TestimonialsSection() {
       avatar: "/placeholder.svg?height=100&width=100",
     },
     {
-      name: "Priya Sharma",
+      name: "Sanya Ali",
       position: "CEO",
       company: "Home Essentials Co.",
       rating: 4,
@@ -36,7 +36,7 @@ export default function TestimonialsSection() {
       avatar: "/placeholder.svg?height=100&width=100",
     },
     {
-      name: "David Wilson",
+      name: "Ali Raza",
       position: "Logistics Manager",
       company: "Global Retail Solutions",
       rating: 5,
