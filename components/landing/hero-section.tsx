@@ -43,7 +43,7 @@ export default function HeroSection() {
 
     try {
       // Search for the order by ID
-      const { data, error: searchError } = await supabase.from("orders").select("*").eq("order_id", trackingId).maybeSingle()
+      const { data, error: searchError } = await supabase.from("orders").select("*").eq("tracking_id", trackingId).maybeSingle()
 
       if (searchError) {
         throw searchError
@@ -250,7 +250,7 @@ export default function HeroSection() {
                             Tracking ID
                           </Typography>
                           <Typography variant="body1" fontWeight="medium">
-                            {order.order_id}
+                            {order.tracking_id}
                           </Typography>
                         </Grid>
                         <Grid size={{ xs: 6 }}>
