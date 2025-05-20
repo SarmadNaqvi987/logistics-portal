@@ -3,9 +3,44 @@ export type Json = string | number | boolean | null | { [key: string]: Json | un
 export interface Database {
   public: {
     Tables: {
+      invoices: {
+        Row: {
+          id: string
+          invoice_number: string
+          created_by: string
+          created_at: string
+          total_shipments: number
+          total_amount: number
+          total_paid: number
+          status: string
+        }
+        Insert: {
+          id?: string
+          invoice_number: string
+          created_by: string
+          created_at?: string
+          total_shipments: number
+          total_amount: number
+          total_paid?: number
+          status?: string
+        }
+        Update: {
+          id?: string
+          invoice_number?: string
+          created_by?: string
+          created_at?: string
+          total_shipments?: number
+          total_amount?: number
+          total_paid?: number
+          status?: string
+        }
+      }
       orders: {
         Row: {
           id: string
+          order_id: string
+          invoice_id: string
+          tracking_id: string
           booking_date: string
           consignee_name: string
           consignee_address: string
@@ -22,6 +57,9 @@ export interface Database {
         }
         Insert: {
           id?: string
+          order_id: string
+          invoice_id: string
+          tracking_id: string
           booking_date: string
           consignee_name: string
           consignee_address: string
@@ -38,6 +76,9 @@ export interface Database {
         }
         Update: {
           id?: string
+          order_id?: string
+          invoice_id?: string
+          tracking_id?: string
           booking_date?: string
           consignee_name?: string
           consignee_address?: string
@@ -58,6 +99,7 @@ export interface Database {
           id: string
           order_id: string
           product_description: string
+          product_detail: string
           quantity: number
           weight: number
           created_at: string
@@ -65,6 +107,7 @@ export interface Database {
         Insert: {
           id?: string
           order_id: string
+          product_detail: string
           product_description: string
           quantity: number
           weight: number
@@ -73,6 +116,7 @@ export interface Database {
         Update: {
           id?: string
           order_id?: string
+          product_detail?: string
           product_description?: string
           quantity?: number
           weight?: number
@@ -132,6 +176,7 @@ export interface Database {
           name: string
           role: string
           active: boolean
+          has_2fa_enabled: boolean
           created_at: string
         }
         Insert: {
@@ -140,6 +185,7 @@ export interface Database {
           name: string
           role?: string
           active?: boolean
+          has_2fa_enabled?: boolean
           created_at?: string
         }
         Update: {
@@ -148,6 +194,7 @@ export interface Database {
           name?: string
           role?: string
           active?: boolean
+          has_2fa_enabled?: boolean
           created_at?: string
         }
       }
@@ -183,6 +230,26 @@ export interface Database {
           status?: string
           notes?: string | null
           created_at?: string
+          updated_at?: string
+        }
+      }
+      counters: {
+        Row: {
+          id: string
+          name: string
+          current_value: number
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          name: string
+          current_value: number
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          name?: string
+          current_value?: number
           updated_at?: string
         }
       }

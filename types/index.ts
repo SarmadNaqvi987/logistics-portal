@@ -4,17 +4,20 @@ export type User = {
   name: string
   role: "admin" | "user"
   active: boolean
+  has_2fa_enabled: boolean
   created_at: string
 }
 
 export type OrderStatus = "In Process" | "Delivered" | "Return"
 export type PaymentStatus = "Yes" | "No"
 export type ShipperAdvice = "Reattempt" | "Fake Reason" | "Return Accepted" | "Reattempt with change address"
+export type InvoiceStatus = "Pending" | "Partial" | "Paid" | "Overdue"
 
 export type OrderItem = {
   id: string
   order_id: string
   product_description: string
+  product_detail: string  
   quantity: number
   weight: number
   created_at: string
@@ -22,7 +25,9 @@ export type OrderItem = {
 
 export type Order = {
   id: string
-  order_id: string
+  order_id:string
+  invoice_id: string
+  tracking_id: string
   booking_date: string
   consignee_name: string
   consignee_address: string
@@ -36,6 +41,18 @@ export type Order = {
   payment_id?: string
   created_at: string
   items?: OrderItem[]
+}
+
+export type Invoice = {
+  id: string
+  invoice_number: string
+  created_by: string
+  created_at: string
+  total_shipments: number
+  total_amount: number
+  total_paid: number
+  status: InvoiceStatus
+  orders?: Order[]
 }
 
 export type StatusHistory = {
@@ -55,8 +72,10 @@ export type ShipperAdviceHistory = {
 }
 
 export type DashboardSummary = {
-  totalOrders: number
+  totalInvoices: number
+  totalShipments: number
   totalAmount: number
+  totalPaid: number
   pendingAmount: number
   inProgressOrders: number
   returnOrders: number

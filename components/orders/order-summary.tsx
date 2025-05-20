@@ -24,6 +24,7 @@ import {
   TableContainer,
   TableHead,
   TableRow,
+
   Stack,
   type SelectChangeEvent,
 } from "@mui/material"
@@ -36,9 +37,11 @@ import {
   Update as UpdateIcon,
   Payment as PaymentIcon,
   Add as AddIcon,
+  QrCode as QrCodeIcon,
 } from "@mui/icons-material"
 import type { Order, OrderStatus, PaymentStatus, ShipperAdvice, StatusHistory, ShipperAdviceHistory } from "@/types"
-import { formatCurrency, formatDate, generatePDF } from "@/lib/utils"
+// import { formatCurrency, formatDate, generatePDF } from "@/lib/utils"
+import { formatCurrency, formatDate, generatePDF, generateShippingLabelPDF } from "@/lib/utils"
 
 interface OrderSummaryProps {
   order: Order
@@ -72,6 +75,7 @@ export default function OrderSummary({
     payment: false,
     advice: false,
     pdf: false,
+    shippingLabel: false,
   })
 
   const handleStatusChange = async () => {
@@ -112,6 +116,26 @@ export default function OrderSummary({
       setLoading({ ...loading, advice: false })
     }
   }
+
+  const handleDownloadShippingLabel = async () => {
+    setLoading({ ...loading, shippingLabel: true })
+    try {
+      const pdfBlob = await generateShippingLabelPDF(order)
+      const url = URL.createObjectURL(pdfBlob)
+      const a = document.createElement("a")
+      a.href = url
+      a.download = `shipping-label-${order.id.substring(0, 8)}.pdf`
+      document.body.appendChild(a)
+      a.click()
+      document.body.removeChild(a)
+      URL.revokeObjectURL(url)
+    } catch (error) {
+      console.error("Error generating shipping label:", error)
+    } finally {
+      setLoading({ ...loading, shippingLabel: false })
+    }
+  }
+
 
   const handleDownloadPDF = async () => {
     setLoading({ ...loading, pdf: true })
@@ -177,25 +201,37 @@ export default function OrderSummary({
               Order Summary
             </Typography>
             <Typography variant="subtitle1">
-              Order ID: <strong>{order.order_id}</strong>
+              Order ID: <strong>{order.id}</strong>
             </Typography>
           </Box>
-          <Button
-            variant="contained"
-            color="primary"
-            startIcon={<DownloadIcon />}
-            onClick={handleDownloadPDF}
-            disabled={loading.pdf}
+          <Stack direction="row" spacing={2}>
+            <Button
+              variant="contained"
+              color="secondary"
+              startIcon={<QrCodeIcon />}
+              onClick={handleDownloadShippingLabel}
+              disabled={loading.shippingLabel}
+              sx={{ bgcolor: "#e90100", color: "white", "&:hover": { bgcolor: "#c70000" } }}
+            >
+              {loading.shippingLabel ? "Generating..." : "Shipping Label"}
+            </Button>
+            <Button
+              variant="contained"
+              color="primary"
+              startIcon={<DownloadIcon />}
+              onClick={handleDownloadPDF}
+              disabled={loading.pdf}
             // sx={{ bgcolor: "white", color: "#1976d2", "&:hover": { bgcolor: "#f5f5f5" } }}
-          >
-            {loading.pdf ? "Generating..." : "Download PDF"}
-          </Button>
+            >
+              {loading.pdf ? "Generating..." : "Download PDF"}
+            </Button>
+          </Stack>
         </Box>
       </Paper>
 
       <Grid container spacing={3}>
         {/* Order Information */}
-        <Grid size={{xs:12,md:4,sm:6}}>
+        <Grid size={{ xs: 12, md: 4, sm: 6 }}>
           <Card elevation={2} sx={{ height: "100%", borderRadius: 2 }}>
             <CardHeader
               avatar={
@@ -209,7 +245,7 @@ export default function OrderSummary({
             <Divider />
             <CardContent>
               <Grid container spacing={2}>
-                <Grid size={{xs:12,md:6}}>
+                <Grid size={{ xs: 12, md: 6 }}>
                   <Typography variant="body2" color="text.secondary">
                     Booking Date
                   </Typography>
@@ -217,13 +253,13 @@ export default function OrderSummary({
                     {formatDate(order.booking_date)}
                   </Typography>
                 </Grid>
-                <Grid size={{xs:12,md:6}}>
+                <Grid size={{ xs: 12, md: 6 }}>
                   <Typography variant="body2" color="text.secondary">
                     Status
                   </Typography>
                   <Typography variant="body1">{getStatusIcon(order.status)}</Typography>
                 </Grid>
-                <Grid size={{xs:12,md:6}}>
+                <Grid size={{ xs: 12, md: 6 }}>
                   <Typography variant="body2" color="text.secondary">
                     COD Amount
                   </Typography>
@@ -231,7 +267,7 @@ export default function OrderSummary({
                     {formatCurrency(order.cod_amount)}
                   </Typography>
                 </Grid>
-                <Grid size={{xs:12,md:6}}>
+                <Grid size={{ xs: 12, md: 6 }}>
                   <Typography variant="body2" color="text.secondary">
                     Payment Status
                   </Typography>
@@ -243,7 +279,7 @@ export default function OrderSummary({
                     />
                   </Typography>
                 </Grid>
-                <Grid size={{xs:12,md:6}}>
+                <Grid size={{ xs: 12, md: 6 }}>
                   <Typography variant="body2" color="text.secondary">
                     Total Weight
                   </Typography>
@@ -252,7 +288,7 @@ export default function OrderSummary({
                   </Typography>
                 </Grid>
                 {order.invoice_number && (
-                  <Grid size={{xs:12,md:6}}>
+                  <Grid size={{ xs: 12, md: 6 }}>
                     <Typography variant="body2" color="text.secondary">
                       Invoice Number
                     </Typography>
@@ -262,7 +298,7 @@ export default function OrderSummary({
                   </Grid>
                 )}
                 {order.payment_id && (
-                  <Grid size={{xs:12,md:6}}>
+                  <Grid size={{ xs: 12, md: 6 }}>
                     <Typography variant="body2" color="text.secondary">
                       Payment ID
                     </Typography>
@@ -277,7 +313,7 @@ export default function OrderSummary({
         </Grid>
 
         {/* Consignee Information */}
-        <Grid size={{xs:12,md:4,sm:6}}>
+        <Grid size={{ xs: 12, md: 4, sm: 6 }}>
           <Card elevation={2} sx={{ height: "100%", borderRadius: 2 }}>
             <CardHeader
               avatar={
@@ -291,7 +327,7 @@ export default function OrderSummary({
             <Divider />
             <CardContent>
               <Grid container spacing={2}>
-                <Grid size={{xs:12,md:6}}>
+                <Grid size={{ xs: 12, md: 6 }}>
                   <Typography variant="body2" color="text.secondary">
                     Name
                   </Typography>
@@ -299,7 +335,7 @@ export default function OrderSummary({
                     {order.consignee_name}
                   </Typography>
                 </Grid>
-                <Grid size={{xs:12,md:6}}>
+                <Grid size={{ xs: 12, md: 6 }}>
                   <Typography variant="body2" color="text.secondary">
                     Phone
                   </Typography>
@@ -307,7 +343,7 @@ export default function OrderSummary({
                     {order.consignee_phone}
                   </Typography>
                 </Grid>
-                <Grid size={{xs:12}}>
+                <Grid size={{ xs: 12 }}>
                   <Typography variant="body2" color="text.secondary">
                     Address
                   </Typography>
@@ -315,7 +351,7 @@ export default function OrderSummary({
                     {order.consignee_address}
                   </Typography>
                 </Grid>
-                <Grid size={{xs:12,md:6}}>
+                <Grid size={{ xs: 12, md: 6 }}>
                   <Typography variant="body2" color="text.secondary">
                     City
                   </Typography>
@@ -327,7 +363,7 @@ export default function OrderSummary({
             </CardContent>
           </Card>
         </Grid>
-        <Grid size={{xs:12,md:4,sm:6}}>
+        <Grid size={{ xs: 12, md: 4, sm: 6 }}>
           <Card elevation={2} sx={{ borderRadius: 2 }}>
             <CardHeader
               avatar={
@@ -373,7 +409,7 @@ export default function OrderSummary({
         </Grid>
 
         {/* Order Items */}
-        <Grid size={{xs:12}}>
+        <Grid size={{ xs: 12 }}>
           <Card elevation={2} sx={{ borderRadius: 2 }}>
             <CardHeader
               avatar={
@@ -391,6 +427,7 @@ export default function OrderSummary({
                   <TableHead>
                     <TableRow sx={{ backgroundColor: "#f5f5f5" }}>
                       <TableCell sx={{ fontWeight: "bold" }}>Product Description</TableCell>
+                       <TableCell sx={{ fontWeight: "bold" }}>Product Detail</TableCell>
                       <TableCell sx={{ fontWeight: "bold" }}>Quantity</TableCell>
                       <TableCell sx={{ fontWeight: "bold" }}>Weight</TableCell>
                     </TableRow>
@@ -400,6 +437,7 @@ export default function OrderSummary({
                       order.items.map((item) => (
                         <TableRow key={item.id} hover>
                           <TableCell>{item.product_description}</TableCell>
+                          <TableCell>{item.product_detail}</TableCell>
                           <TableCell>{item.quantity}</TableCell>
                           <TableCell>{item.weight} kg</TableCell>
                         </TableRow>
@@ -421,7 +459,7 @@ export default function OrderSummary({
         </Grid>
 
         {/* Update Order Status */}
-        <Grid size={{xs:12,md:6,sm:6}}>
+        <Grid size={{ xs: 12, md: 6, sm: 6 }}>
           <Card elevation={2} sx={{ borderRadius: 2 }}>
             <CardHeader
               avatar={
@@ -435,7 +473,7 @@ export default function OrderSummary({
             <Divider />
             <CardContent>
               <Grid container spacing={2} alignItems="center">
-                <Grid size={{xs:12,md:8}}>
+                <Grid size={{ xs: 12, md: 8 }}>
                   <FormControl fullWidth>
                     <InputLabel>Status</InputLabel>
                     <Select
@@ -450,11 +488,11 @@ export default function OrderSummary({
                     </Select>
                   </FormControl>
                 </Grid>
-                <Grid size={{xs:12,md:4}}>
+                <Grid size={{ xs: 12, md: 4 }}>
                   <Button
                     variant="contained"
                     onClick={handleStatusChange}
-                    disabled={status === order.status || loading.status ||status==="Delivered" }
+                    disabled={order.status  === "Delivered"}
                     fullWidth
                     sx={{ height: "56px" }}
                   >
@@ -467,7 +505,7 @@ export default function OrderSummary({
         </Grid>
 
         {/* Update Payment Status */}
-        <Grid size={{xs:12,md:6,sm:6}}>
+        <Grid size={{ xs: 12, md: 6, sm: 6 }}>
           <Card elevation={2} sx={{ borderRadius: 2 }}>
             <CardHeader
               avatar={
@@ -481,7 +519,7 @@ export default function OrderSummary({
             <Divider />
             <CardContent>
               <Grid container spacing={2} alignItems="center">
-                <Grid size={{xs:12,sm:6}}>
+                <Grid size={{ xs: 12, sm: 6 }}>
                   <FormControl fullWidth>
                     <InputLabel>Payment Status</InputLabel>
                     <Select
@@ -495,17 +533,17 @@ export default function OrderSummary({
                     </Select>
                   </FormControl>
                 </Grid>
-                <Grid size={{xs:12,sm:6}}>
+                <Grid size={{ xs: 12, sm: 6 }}>
                   <TextField
                     label="Invoice Number"
                     fullWidth
                     value={invoiceNumber}
-                    
+
                     onChange={(e) => setInvoiceNumber(e.target.value)}
                     disabled={paymentStatus === "Yes"}
                   />
                 </Grid>
-                <Grid size={{xs:12,sm:6}}>
+                <Grid size={{ xs: 12, sm: 6 }}>
                   <TextField
                     label="Payment ID"
                     fullWidth
@@ -514,8 +552,8 @@ export default function OrderSummary({
                     disabled={paymentStatus === "Yes"}
                   />
                 </Grid>
-                <Grid size={{xs:12,sm:4}}></Grid>
-                <Grid size={{xs:12,sm:2}}>
+                <Grid size={{ xs: 12, sm: 4 }}></Grid>
+                <Grid size={{ xs: 12, sm: 2 }}>
                   <Button
                     variant="contained"
                     onClick={handlePaymentStatusChange}
@@ -537,7 +575,7 @@ export default function OrderSummary({
         </Grid>
 
         {/* Add Shipper Advice */}
-        <Grid size={{xs:12,md:6,sm:6}}>
+        <Grid size={{ xs: 12, md: 6, sm: 6 }}>
           <Card elevation={2} sx={{ borderRadius: 2 }}>
             <CardHeader
               avatar={
@@ -551,7 +589,7 @@ export default function OrderSummary({
             <Divider />
             <CardContent>
               <Grid container spacing={2} alignItems="center">
-                <Grid size={{xs:12,md:8}}>
+                <Grid size={{ xs: 12, md: 8 }}>
                   <FormControl fullWidth>
                     <InputLabel>Shipper Advice</InputLabel>
                     <Select
@@ -567,7 +605,7 @@ export default function OrderSummary({
                     </Select>
                   </FormControl>
                 </Grid>
-                <Grid size={{xs:12,md:4}}>
+                <Grid size={{ xs: 12, md: 4 }}>
                   <Button
                     variant="contained"
                     onClick={handleShipperAdviceChange}
@@ -582,7 +620,7 @@ export default function OrderSummary({
             </CardContent>
           </Card>
         </Grid>
-        <Grid size={{xs:12,md:6,sm:6}}>
+        <Grid size={{ xs: 12, md: 6, sm: 6 }}>
           <Card elevation={2} sx={{ borderRadius: 2 }}>
             <CardHeader
               avatar={
@@ -627,7 +665,7 @@ export default function OrderSummary({
               )}
             </CardContent>
           </Card>
-        </Grid>       
+        </Grid>
       </Grid>
     </Box>
   )

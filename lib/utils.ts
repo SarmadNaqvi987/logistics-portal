@@ -1,254 +1,23 @@
-// import { type ClassValue, clsx } from "clsx"
-// import { twMerge } from "tailwind-merge"
-// import * as XLSX from "xlsx"
-// import type { Order, OrderItem } from "@/types"
-// import jsPDF from "jspdf"
-// import autoTable from "jspdf-autotable"
-
-// export function cn(...inputs: ClassValue[]) {
-//   return twMerge(clsx(inputs))
-// }
-
-// export function formatCurrency(amount: number): string {
-//   return new Intl.NumberFormat("en-US", {
-//     style: "currency",
-//     currency: "USD",
-//   }).format(amount)
-// }
-
-// export function formatDate(date: string): string {
-//   return new Date(date).toLocaleDateString("en-US", {
-//     year: "numeric",
-//     month: "short",
-//     day: "numeric",
-//   })
-// }
-
-// export async function parseExcelFile(file: File): Promise<{ orders: Order[]; items: OrderItem[] }> {
-//   return new Promise((resolve, reject) => {
-//     const reader = new FileReader()
-
-//     reader.onload = (e) => {
-//       try {
-//         const data = new Uint8Array(e.target?.result as ArrayBuffer)
-//         const workbook = XLSX.read(data, { type: "array" })
-
-//         // Assuming the first sheet contains the data
-//         const worksheet = workbook.Sheets[workbook.SheetNames[0]]
-//         const jsonData = XLSX.utils.sheet_to_json(worksheet)
-
-//         const orders: Order[] = []
-//         const items: OrderItem[] = []
-
-//         jsonData.forEach((row: any, index) => {
-//           const orderId = crypto.randomUUID()
-
-//           // Create order
-//           const order: Order = {
-//             id: orderId,
-//             booking_date: row["Booking Date"] || new Date().toISOString(),
-//             consignee_name: row["Name"] || "",
-//             consignee_address: row["Address"] || "",
-//             consignee_phone: row["Phone number"] || "",
-//             consignee_city: row["city"] || "",
-//             cod_amount: Number.parseFloat(row["cod amount"]) || 0,
-//             total_weight: Number.parseFloat(row["weight"]) || 0,
-//             status: "In Process",
-//             payment_status: "No",
-//             created_at: new Date().toISOString(),
-//           }
-
-//           orders.push(order)
-
-//           // Create order item
-//           const item: OrderItem = {
-//             id: crypto.randomUUID(),
-//             order_id: orderId,
-//             product_description: row["product description"] || "",
-//             quantity: Number.parseInt(row["qty"]) || 1,
-//             weight: Number.parseFloat(row["weight"]) || 0,
-//             created_at: new Date().toISOString(),
-//           }
-
-//           items.push(item)
-//         })
-
-//         resolve({ orders, items })
-//       } catch (error) {
-//         reject(error)
-//       }
-//     }
-
-//     reader.onerror = (error) => reject(error)
-//     reader.readAsArrayBuffer(file)
-//   })
-// }
-
-// export async function generatePDF(order: Order): Promise<Blob> {
-//   // Create a new PDF document
-//   const doc = new jsPDF()
-
-//   // Add company logo or header
-//   doc.setFontSize(20)
-//   doc.setTextColor(41, 98, 255)
-//   doc.text("Logistics Portal", 105, 15, { align: "center" })
-
-//   // Add order summary title
-//   doc.setFontSize(16)
-//   doc.setTextColor(0, 0, 0)
-//   doc.text("Order Summary", 105, 25, { align: "center" })
-
-//   // Add horizontal line
-//   doc.setDrawColor(220, 220, 220)
-//   doc.line(14, 30, 196, 30)
-
-//   // Order Information
-//   doc.setFontSize(14)
-//   doc.setTextColor(70, 70, 70)
-//   doc.text("Order Information", 14, 40)
-
-//   doc.setFontSize(10)
-//   doc.setTextColor(0, 0, 0)
-//   doc.text("Order ID:", 14, 50)
-//   doc.text(order.id, 50, 50)
-
-//   doc.text("Booking Date:", 14, 57)
-//   doc.text(formatDate(order.booking_date), 50, 57)
-
-//   doc.text("COD Amount:", 14, 64)
-//   doc.text(formatCurrency(order.cod_amount), 50, 64)
-
-//   doc.text("Total Weight:", 14, 71)
-//   doc.text(`${order.total_weight} kg`, 50, 71)
-
-//   doc.text("Status:", 14, 78)
-//   doc.text(order.status, 50, 78)
-
-//   doc.text("Payment Status:", 14, 85)
-//   doc.text(order.payment_status, 50, 85)
-
-//   // Consignee Information
-//   doc.setFontSize(14)
-//   doc.setTextColor(70, 70, 70)
-//   doc.text("Consignee Information", 110, 40)
-
-//   doc.setFontSize(10)
-//   doc.setTextColor(0, 0, 0)
-//   doc.text("Name:", 110, 50)
-//   doc.text(order.consignee_name, 140, 50)
-
-//   doc.text("Phone:", 110, 57)
-//   doc.text(order.consignee_phone, 140, 57)
-
-//   doc.text("Address:", 110, 64)
-//   doc.text(order.consignee_address, 140, 64)
-
-//   doc.text("City:", 110, 71)
-//   doc.text(order.consignee_city, 140, 71)
-
-//   // Add horizontal line
-//   doc.line(14, 95, 196, 95)
-
-//   // Order Items
-//   doc.setFontSize(14)
-//   doc.setTextColor(70, 70, 70)
-//   doc.text("Order Items", 14, 105)
-
-//   // Create table for order items
-//   const tableColumn = ["Product Description", "Quantity", "Weight"]
-//   const tableRows: any[] = []
-
-//   if (order.items && order.items.length > 0) {
-//     order.items.forEach((item) => {
-//       const itemData = [item.product_description, item.quantity.toString(), `${item.weight} kg`]
-//       tableRows.push(itemData)
-//     })
-//   } else {
-//     tableRows.push(["No items found for this order", "", ""])
-//   }
-
-//   // @ts-ignore - jspdf-autotable types
-//   autoTable({
-//     head: [tableColumn],
-//     body: tableRows,
-//     startY: 110,
-//     theme: "grid",
-//     headStyles: {
-//       fillColor: [41, 98, 255],
-//       textColor: [255, 255, 255],
-//       fontStyle: "bold",
-//     },
-//     alternateRowStyles: {
-//       fillColor: [240, 240, 240],
-//     },
-//   })
-
-//   // Add footer
-//   const pageCount = doc.internal.getNumberOfPages()
-//   for (let i = 1; i <= pageCount; i++) {
-//     doc.setPage(i)
-//     doc.setFontSize(8)
-//     doc.setTextColor(150, 150, 150)
-//     doc.text(
-//       `Generated on ${new Date().toLocaleString()} - Page ${i} of ${pageCount}`,
-//       105,
-//       doc.internal.pageSize.height - 10,
-//       { align: "center" },
-//     )
-//   }
-
-//   // Return the PDF as a blob
-//   return doc.output("blob")
-// }
-
-// export async function generateExcel(orders: Order[]): Promise<Blob> {
-//   // This is a placeholder for Excel generation
-//   // In a real application, you would use a library like xlsx
-//   const worksheet = XLSX.utils.json_to_sheet(
-//     orders.map((order) => ({
-//       "Order ID": order.id,
-//       "Booking Date": formatDate(order.booking_date),
-//       "Consignee Name": order.consignee_name,
-//       "Consignee Address": order.consignee_address,
-//       "Consignee Phone": order.consignee_phone,
-//       "Consignee City": order.consignee_city,
-//       "COD Amount": order.cod_amount,
-//       "Total Weight": order.total_weight,
-//       Status: order.status,
-//       "Payment Status": order.payment_status,
-//       "Invoice Number": order.invoice_number || "",
-//       "Payment ID": order.payment_id || "",
-//     })),
-//   )
-
-//   const workbook = XLSX.utils.book_new()
-//   XLSX.utils.book_append_sheet(workbook, worksheet, "Orders")
-
-//   const excelBuffer = XLSX.write(workbook, { bookType: "xlsx", type: "array" })
-//   return new Blob([excelBuffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" })
-// }
-
 import { type ClassValue, clsx } from "clsx"
 import { twMerge } from "tailwind-merge"
 import * as XLSX from "xlsx"
-import type { Order, OrderItem } from "@/types"
-import { jsPDF } from "jspdf"
-import autoTable from "jspdf-autotable"
+import type { Order, OrderItem, Invoice } from "@/types"
+import jsPDF from "jspdf"
+import "jspdf-autotable"
+import QRCode from "qrcode"
+import { supabase } from "./supabase"
 
-// Utility to merge Tailwind classes
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
 
-// Format a number as USD currency
 export function formatCurrency(amount: number): string {
   return new Intl.NumberFormat("en-US", {
     style: "currency",
-    currency: "USD",
+    currency: "PKR",
   }).format(amount)
 }
 
-// Format ISO date string to "MMM DD, YYYY"
 export function formatDate(date: string): string {
   return new Date(date).toLocaleDateString("en-US", {
     year: "numeric",
@@ -257,144 +26,225 @@ export function formatDate(date: string): string {
   })
 }
 
-// Parse an uploaded Excel file into Order and OrderItem arrays
+export async function generateInvoiceNumber(): Promise<string> {
+  const { data, error } = await supabase.rpc("generate_invoice_number")
+
+  if (error) {
+    console.error("Error generating invoice number:", error)
+    throw error
+  }
+
+  return data
+}
+
+export async function generateTrackingId(): Promise<string> {
+  const { data, error } = await supabase.rpc("generate_tracking_id")
+
+  if (error) {
+    console.error("Error generating tracking ID:", error)
+    throw error
+  }
+
+  return data
+}
+
 export async function parseExcelFile(
-  file: File
-): Promise<{ orders: Order[]; items: OrderItem[] }> {
+  file: File,
+  userEmail: string,
+): Promise<{ invoice: Invoice; orders: Order[]; items: OrderItem[] }> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
 
-    reader.onload = (e) => {
+    reader.onload = async (e) => {
       try {
         const data = new Uint8Array(e.target?.result as ArrayBuffer)
         const workbook = XLSX.read(data, { type: "array" })
-        const sheet = workbook.Sheets[workbook.SheetNames[0]]
-        const rows: any[] = XLSX.utils.sheet_to_json(sheet)
+
+        // Assuming the first sheet contains the data
+        const worksheet = workbook.Sheets[workbook.SheetNames[0]]
+        const jsonData: any = XLSX.utils.sheet_to_json(worksheet)
+        console.log("Parsed JSON Data:", jsonData)
+
+        // Generate invoice number
+        const invoiceNumber = await generateInvoiceNumber()
+
+        // Create invoice
+        const invoiceId = crypto.randomUUID()
+        const invoice: Invoice = {
+          id: invoiceId,
+          invoice_number: invoiceNumber,
+          created_by: userEmail,
+          created_at: new Date().toISOString(),
+          total_shipments: jsonData.length,
+          total_amount: 0, // Will calculate below
+          total_paid: 0,
+          status: "Pending",
+        }
 
         const orders: Order[] = []
         const items: OrderItem[] = []
+        let totalAmount = 0
 
-        rows.forEach((row) => {
+        // Process each row in the Excel file
+        for (const row of jsonData) {
+          // Generate tracking ID for each order
+          const trackingId = await generateTrackingId()
+
           const orderId = crypto.randomUUID()
 
-          const order: Order & { items?: OrderItem[] } = {
+          // Create order
+          const order: Order = {
             id: orderId,
-            booking_date: row["Booking Date"] || new Date().toISOString(),
-            consignee_name: row["Name"] || "",
-            consignee_address: row["Address"] || "",
-            consignee_phone: row["Phone number"] || "",
+            order_id: row["Order ID"],
+            invoice_id: invoiceId,
+            tracking_id: trackingId,
+            booking_date: row["Booked Packet Date #"] || new Date().toISOString(),
+            consignee_name: row["Consignee Name"] || "",
+            consignee_address: row["Consignee Address"] || "",
+            consignee_phone: row["Consignee Phone"] || "",
             consignee_city: row["city"] || "",
-            cod_amount: parseFloat(row["cod amount"]) || 0,
-            total_weight: parseFloat(row["weight"]) || 0,
+            cod_amount: Number.parseFloat(String(row["COD Amount (PKR)"]).split(' ')[String(row["COD Amount (PKR)"]).split(' ').length - 1]) || 0,
+            total_weight: Number.parseFloat(row["Weight"]) || 0,
             status: "In Process",
             payment_status: "No",
+            invoice_number: invoiceNumber,
             created_at: new Date().toISOString(),
-            items: [],
           }
 
+          totalAmount += order.cod_amount
+          orders.push(order)
+
+          // Create order item
           const item: OrderItem = {
             id: crypto.randomUUID(),
             order_id: orderId,
-            product_description: row["product description"] || "",
-            quantity: parseInt(row["qty"], 10) || 1,
-            weight: parseFloat(row["weight"]) || 0,
+            product_description: row["Product Description"] || "",
+            product_detail: row["Product Detail"] || "",
+            quantity: Number.parseInt(row["Quantity"]) || 1,
+            weight: Number.parseFloat(row["Weight"]) || 0,
             created_at: new Date().toISOString(),
           }
 
-          order.items!.push(item)
-          orders.push(order)
           items.push(item)
-        })
+        }
 
-        resolve({ orders, items })
-      } catch (err) {
-        reject(err)
+        // Update total amount in invoice
+        invoice.total_amount = totalAmount
+
+        resolve({ invoice, orders, items })
+      } catch (error) {
+        reject(error)
       }
     }
 
-    reader.onerror = (err) => reject(err)
+    reader.onerror = (error) => reject(error)
     reader.readAsArrayBuffer(file)
   })
 }
 
-// Generate a PDF summary for a single order
-export async function generatePDF(
-  order: Order & { items?: OrderItem[] }
-): Promise<Blob> {
+export async function generatePDF(order: Order): Promise<Blob> {
+  // Create a new PDF document
   const doc = new jsPDF()
 
-  // Header
+  // Add company logo or header
   doc.setFontSize(20)
   doc.setTextColor(41, 98, 255)
   doc.text("Logistics Portal", 105, 15, { align: "center" })
 
+  // Add order summary title
   doc.setFontSize(16)
   doc.setTextColor(0, 0, 0)
   doc.text("Order Summary", 105, 25, { align: "center" })
+
+  // Add horizontal line
   doc.setDrawColor(220, 220, 220)
   doc.line(14, 30, 196, 30)
 
-  // Order info
+  // Order Information
   doc.setFontSize(14)
   doc.setTextColor(70, 70, 70)
   doc.text("Order Information", 14, 40)
 
   doc.setFontSize(10)
   doc.setTextColor(0, 0, 0)
-  const info = [
-    ["Order ID:", order.order_id],
-    ["Booking Date:", formatDate(order.booking_date)],
-    ["COD Amount:", formatCurrency(order.cod_amount)],
-    ["Total Weight:", `${order.total_weight} kg`],
-    ["Status:", order.status],
-    ["Payment Status:", order.payment_status],
-  ]
-  info.forEach(([label, value], i) => {
-    const y = 50 + i * 7
-    doc.text(`${label}`, 14, y)
-    doc.text(`${value}`, 50, y)
-  })
+  doc.text("Order ID:", 14, 50)
+  doc.text(order.id, 50, 50)
 
-  // Consignee
+  doc.text("Tracking ID:", 14, 57)
+  doc.text(order.tracking_id || "N/A", 50, 57)
+
+  doc.text("Booking Date:", 14, 64)
+  doc.text(formatDate(order.booking_date), 50, 64)
+
+  doc.text("COD Amount:", 14, 71)
+  doc.text(formatCurrency(order.cod_amount), 50, 71)
+
+  doc.text("Total Weight:", 14, 78)
+  doc.text(`${order.total_weight} kg`, 50, 78)
+
+  doc.text("Status:", 14, 85)
+  doc.text(order.status, 50, 85)
+
+  doc.text("Payment Status:", 14, 92)
+  doc.text(order.payment_status, 50, 92)
+
+  // Consignee Information
   doc.setFontSize(14)
   doc.setTextColor(70, 70, 70)
   doc.text("Consignee Information", 110, 40)
+
   doc.setFontSize(10)
   doc.setTextColor(0, 0, 0)
-  const consignee = [
-    ["Name:", order.consignee_name],
-    ["Phone:", order.consignee_phone],
-    ["Address:", order.consignee_address],
-    ["City:", order.consignee_city],
-  ]
-  consignee.forEach(([label, value], i) => {
-    const y = 50 + i * 7
-    doc.text(label, 110, y)
-    doc.text(value, 140, y)
-  })
+  doc.text("Name:", 110, 50)
+  doc.text(order.consignee_name, 140, 50)
 
-  doc.line(14, 95, 196, 95)
+  doc.text("Phone:", 110, 57)
+  doc.text(order.consignee_phone, 140, 57)
 
-  // Items table
+  doc.text("Address:", 110, 64)
+  doc.text(order.consignee_address, 140, 64)
+
+  doc.text("City:", 110, 71)
+  doc.text(order.consignee_city, 140, 71)
+
+  // Add horizontal line
+  doc.line(14, 100, 196, 100)
+
+  // Order Items
   doc.setFontSize(14)
   doc.setTextColor(70, 70, 70)
-  doc.text("Order Items", 14, 105)
+  doc.text("Order Items", 14, 110)
 
-  const head = [["Product Description", "Quantity", "Weight"]]
-  const body = (order.items && order.items.length)
-    ? order.items.map(i => [i.product_description, i.quantity.toString(), `${i.weight} kg`])
-    : [["No items found for this order", "", ""]]
+  // Create table for order items
+  const tableColumn = ["Product Description", "Quantity", "Weight"]
+  const tableRows: any[] = []
 
-  autoTable(doc, {
-    head,
-    body,
-    startY: 110,
+  if (order.items && order.items.length > 0) {
+    order.items.forEach((item) => {
+      const itemData = [item.product_description, item.quantity.toString(), `${item.weight} kg`]
+      tableRows.push(itemData)
+    })
+  } else {
+    tableRows.push(["No items found for this order", "", ""])
+  }
+
+  // @ts-ignore - jspdf-autotable types
+  doc.autoTable({
+    head: [tableColumn],
+    body: tableRows,
+    startY: 115,
     theme: "grid",
-    headStyles: { fillColor: [41, 98, 255], textColor: [255, 255, 255], fontStyle: "bold" },
-    alternateRowStyles: { fillColor: [240, 240, 240] },
+    headStyles: {
+      fillColor: [41, 98, 255],
+      textColor: [255, 255, 255],
+      fontStyle: "bold",
+    },
+    alternateRowStyles: {
+      fillColor: [240, 240, 240],
+    },
   })
 
-  // Footer
+  // Add footer
   const pageCount = doc.internal.getNumberOfPages()
   for (let i = 1; i <= pageCount; i++) {
     doc.setPage(i)
@@ -404,36 +254,227 @@ export async function generatePDF(
       `Generated on ${new Date().toLocaleString()} - Page ${i} of ${pageCount}`,
       105,
       doc.internal.pageSize.height - 10,
-      { align: "center" }
+      { align: "center" },
     )
+  }
+
+  // Return the PDF as a blob
+  return doc.output("blob")
+}
+async function addShippingLabelToPDF(doc: jsPDF, order: Order, startY = 0, scale = 0.7): Promise<void> {
+  doc.setFillColor(255, 255, 255)
+  doc.rect(10, startY, 190, 190 * scale, "F")
+
+  // Header
+  doc.setFillColor(233, 1, 0)
+  doc.rect(10, startY, 190, 15 * scale, "F")
+  doc.setTextColor(255, 255, 255)
+  doc.setFontSize(14 * scale)
+  doc.setFont("helvetica", "bold")
+  doc.text("AJN LOGISTICS", 20, startY + 10 * scale)
+  doc.text("SHIPMENT TRACKING", 105, startY + 10 * scale, { align: "center" })
+
+  // Borders
+  doc.setDrawColor(0)
+  doc.setLineWidth(0.5)
+  doc.rect(10, startY, 190, 190 * scale)
+  doc.line(10, startY + 15 * scale, 200, startY + 15 * scale)
+  doc.line(105, startY + 15 * scale, 105, startY + 95 * scale)
+  doc.line(10, startY + 30 * scale, 200, startY + 30 * scale)
+  doc.line(10, startY + 95 * scale, 200, startY + 95 * scale)
+
+  // Section headers
+  doc.setFillColor(44, 44, 44)
+  doc.rect(10, startY + 15 * scale, 95, 15 * scale, "F")
+  doc.rect(105, startY + 15 * scale, 95, 15 * scale, "F")
+  doc.setTextColor(255, 255, 255)
+  doc.setFontSize(11 * scale)
+  doc.text("CONSIGNEE INFORMATION", 57.5, startY + 25 * scale, { align: "center" })
+  doc.text("SHIPPER INFORMATION", 152.5, startY + 25 * scale, { align: "center" })
+
+  // Consignee Info
+  doc.setTextColor(0, 0, 0)
+  doc.setFontSize(10 * scale)
+  doc.setFont("helvetica", "bold")
+  doc.text("Name:", 15, startY + 40 * scale)
+  doc.setFont("helvetica", "normal")
+  doc.text(order.consignee_name, 40, startY + 40 * scale)
+
+  doc.setFont("helvetica", "bold")
+  doc.text("Address:", 15, startY + 50 * scale)
+  const baseAddressY = startY + 50 * scale
+  const addressLines = doc.splitTextToSize(order.consignee_address, 60)
+  let linesPrinted = 0
+  doc.setFont("helvetica", "normal")
+  for (let i = 0; i < addressLines.length && i < 3; i++) {
+    doc.text(addressLines[i], 40, baseAddressY + i * 5 * scale)
+    linesPrinted++
+  }
+
+  const nextY = baseAddressY + linesPrinted * 5 * scale + 5 * scale
+  doc.setFont("helvetica", "bold")
+  doc.text("Phone:", 15, nextY)
+  doc.text("City:", 15, nextY + 10 * scale)
+  doc.setFont("helvetica", "normal")
+  doc.text(order.consignee_phone, 40, nextY)
+  doc.text(order.consignee_city, 40, nextY + 10 * scale)
+
+  // Shipper Info
+  doc.setFont("helvetica", "bold")
+  doc.text("Company:", 110, startY + 40 * scale)
+  doc.text("Address:", 110, startY + 50 * scale)
+  doc.text("Contact:", 110, startY + 70 * scale)
+  doc.setFont("helvetica", "normal")
+  doc.text("AJN Logistics", 140, startY + 40 * scale)
+  doc.text("123 Logistics Way", 140, startY + 50 * scale)
+  doc.text("Business Park, City", 140, startY + 55 * scale)
+  doc.text("+1 (555) 123-4567", 140, startY + 70 * scale)
+
+  // Shipment Headers
+  doc.setFillColor(44, 44, 44)
+  doc.rect(10, startY + 95 * scale, 95, 15 * scale, "F")
+  doc.rect(105, startY + 95 * scale, 95, 15 * scale, "F")
+  doc.setTextColor(255, 255, 255)
+  doc.setFontSize(11 * scale)
+  doc.text("SHIPMENT DETAILS", 57.5, startY + 105 * scale, { align: "center" })
+  doc.text("TRACKING INFORMATION", 152.5, startY + 105 * scale, { align: "center" })
+
+  // Shipment Info
+  const shipmentY = startY + 115 * scale
+  doc.setTextColor(0, 0, 0)
+  doc.setFontSize(10 * scale)
+  doc.setFont("helvetica", "bold")
+  doc.text("Order ID:", 15, shipmentY)
+  doc.text("Booking Date:", 15, shipmentY + 10 * scale)
+  doc.text("Weight:", 15, shipmentY + 20 * scale)
+  doc.text("COD Amount:", 15, shipmentY + 30 * scale)
+  doc.setFont("helvetica", "normal")
+  doc.text(order.order_id, 50, shipmentY)
+  doc.text(formatDate(order.booking_date), 50, shipmentY + 10 * scale)
+  doc.text(`${order.total_weight} kg`, 50, shipmentY + 20 * scale)
+  doc.text(`PKR ${order.cod_amount.toFixed(2)}`, 50, shipmentY + 30 * scale)
+
+  // Tracking Info
+  const trackingId = `${order.tracking_id.toUpperCase()}`
+  doc.setFont("helvetica", "bold")
+  doc.text("Tracking Number:", 110, shipmentY)
+  doc.text("Origin:", 110, shipmentY + 10 * scale)
+  doc.text("Destination:", 110, shipmentY + 20 * scale)
+  doc.setFont("helvetica", "normal")
+  doc.text(trackingId, 150, shipmentY)
+  doc.text("Warehouse", 150, shipmentY + 10 * scale)
+  doc.text(order.consignee_city, 150, shipmentY + 20 * scale)
+
+  // QR Code
+  const qrData = {
+    id: order.id,
+    tracking_id: trackingId,
+    consignee: {
+      name: order.consignee_name,
+      address: order.consignee_address,
+      phone: order.consignee_phone,
+      city: order.consignee_city,
+    },
+    shipment: {
+      weight: order.total_weight,
+      cod_amount: order.cod_amount,
+      booking_date: order.booking_date,
+      status: order.status,
+    },
+  }
+  const qrY = shipmentY + 25 * scale
+  const qrCode = await QRCode.toDataURL(JSON.stringify(qrData), {
+    errorCorrectionLevel: "M",
+    margin: 1,
+    width: 150,
+  })
+  doc.addImage(qrCode, "PNG", 160, qrY, 22 * scale, 22 * scale)
+  doc.setFont("helvetica", "bold")
+  doc.setFontSize(7 * scale)
+  doc.text("SCAN FOR TRACKING", 171, qrY + 26 * scale, { align: "center" })
+
+  // Red banner
+  const bannerY = qrY + 30 * scale
+  doc.setFillColor(233, 1, 0)
+  doc.rect(10, bannerY, 190, 12 * scale, "F")
+  doc.setTextColor(255, 255, 255)
+  doc.setFontSize(13 * scale)
+  doc.text(trackingId, 105, bannerY + 8 * scale, { align: "center" })
+
+  // Footer
+  const footerY = bannerY + 12 * scale
+  doc.setFillColor(44, 44, 44)
+  doc.rect(10, footerY, 190, 8 * scale, "F")
+  doc.setTextColor(255, 255, 255)
+  doc.setFontSize(6.5 * scale)
+  doc.setFont("helvetica", "normal")
+  doc.text("www.anjlogistics.com", 30, footerY + 5 * scale)
+  doc.text("Customer Service: +1 (555) 123-4567", 105, footerY + 5 * scale, { align: "center" })
+  doc.text(`Generated: ${new Date().toLocaleString()}`, 190, footerY + 5 * scale, { align: "right" })
+}
+export async function generateShippingLabelPDF(order: Order): Promise<Blob> {
+  // Create a new PDF document in landscape orientation
+  const doc = new jsPDF({
+    orientation: 'portrait',
+    unit: "mm",
+    format: "a4",
+  })
+
+  await addShippingLabelToPDF(doc, order, 40) // Center vertically on the page
+
+  // Return the PDF as a blob
+  return doc.output("blob")
+}
+export async function generateBatchShippingLabelsPDF(orders: Order[]): Promise<Blob> {
+  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" })
+  const scale = 0.7
+  const labelHeight = 190 * scale
+  const spacing = 6
+  let currentPage = 1
+
+  for (let i = 0; i < orders.length; i += 2) {
+    if (i > 0) {
+      doc.addPage("a4", "portrait")
+      currentPage++
+    }
+    await addShippingLabelToPDF(doc, orders[i], 10, scale)
+    if (i + 1 < orders.length) {
+      await addShippingLabelToPDF(doc, orders[i + 1], 10 + labelHeight + spacing, scale)
+    }
+    doc.setFontSize(8)
+    doc.setTextColor(100, 100, 100)
+    doc.text(`Page ${currentPage} - Generated on ${new Date().toLocaleString()}`, 105, 287, { align: "center" })
   }
 
   return doc.output("blob")
 }
 
-// Generate an Excel workbook from orders
-export async function generateExcel(
-  orders: Order[]
-): Promise<Blob> {
-  const data = orders.map(o => ({
-    "Order ID": o.id,
-    "Booking Date": formatDate(o.booking_date),
-    "Consignee Name": o.consignee_name,
-    "Consignee Address": o.consignee_address,
-    "Consignee Phone": o.consignee_phone,
-    "Consignee City": o.consignee_city,
-    "COD Amount": o.cod_amount,
-    "Total Weight": o.total_weight,
-    Status: o.status,
-    "Payment Status": o.payment_status,
-    "Invoice Number": o.invoice_number || "",
-    "Payment ID": o.payment_id || "",
-  }))
 
-  const ws = XLSX.utils.json_to_sheet(data)
-  const wb = XLSX.utils.book_new()
-  XLSX.utils.book_append_sheet(wb, ws, "Orders")
 
-  const buf = XLSX.write(wb, { bookType: "xlsx", type: "array" })
-  return new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" })
+export async function generateExcel(orders: Order[]): Promise<Blob> {
+  // This is a placeholder for Excel generation
+  // In a real application, you would use a library like xlsx
+  const worksheet = XLSX.utils.json_to_sheet(
+    orders.map((order) => ({
+      "Order ID": order.id,
+      "Tracking ID": order.tracking_id || "N/A",
+      "Booking Date": formatDate(order.booking_date),
+      "Consignee Name": order.consignee_name,
+      "Consignee Address": order.consignee_address,
+      "Consignee Phone": order.consignee_phone,
+      "Consignee City": order.consignee_city,
+      "COD Amount": order.cod_amount,
+      "Total Weight": order.total_weight,
+      Status: order.status,
+      "Payment Status": order.payment_status,
+      "Invoice Number": order.invoice_number || "",
+      "Payment ID": order.payment_id || "",
+    })),
+  )
+
+  const workbook = XLSX.utils.book_new()
+  XLSX.utils.book_append_sheet(workbook, worksheet, "Orders")
+
+  const excelBuffer = XLSX.write(workbook, { bookType: "xlsx", type: "array" })
+  return new Blob([excelBuffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" })
 }

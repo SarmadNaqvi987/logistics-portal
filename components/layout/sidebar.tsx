@@ -15,7 +15,7 @@ import {
 } from "@mui/material"
 import {
   Dashboard as DashboardIcon,
-  LocalShipping as OrdersIcon,
+  Receipt as InvoiceIcon,
   People as UsersIcon,
   ChevronLeft as ChevronLeftIcon,
 } from "@mui/icons-material"
@@ -35,7 +35,7 @@ export default function Sidebar({ mobileOpen, handleDrawerToggle }: SidebarProps
 
   const menuItems = [
     { text: "Dashboard", icon: <DashboardIcon />, href: "/dashboard" },
-    { text: "Orders", icon: <OrdersIcon />, href: "/orders" },
+    { text: "Invoices", icon: <InvoiceIcon />, href: "/invoices" },
   ]
 
   // Only show user management for admins

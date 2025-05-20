@@ -13,20 +13,25 @@ import {
   Typography,
   Box,
   LinearProgress,
+  Checkbox,
+  FormControlLabel,
 } from "@mui/material"
 import { Close as CloseIcon, CloudUpload as CloudUploadIcon } from "@mui/icons-material"
-import { parseExcelFile } from "@/lib/utils"
+import { parseExcelFile, generateBatchShippingLabelsPDF } from "@/lib/utils"
+import type { Invoice, Order, OrderItem } from "@/types"
 
 interface UploadExcelDialogProps {
   open: boolean
   onClose: () => void
-  onUpload: (data: any) => Promise<void>
+  onUpload: (data: { invoice: Invoice; orders: Order[]; items: OrderItem[] }) => Promise<void>
+  userEmail: string
 }
 
-export default function UploadExcelDialog({ open, onClose, onUpload }: UploadExcelDialogProps) {
+export default function UploadExcelDialog({ open, onClose, onUpload, userEmail }: UploadExcelDialogProps) {
   const [file, setFile] = useState<File | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [generateLabels, setGenerateLabels] = useState(true)
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files.length > 0) {
@@ -51,8 +56,24 @@ export default function UploadExcelDialog({ open, onClose, onUpload }: UploadExc
     setError(null)
 
     try {
-      const data = await parseExcelFile(file)
+      const data = await parseExcelFile(file, userEmail)
       await onUpload(data)
+
+      // Generate shipping labels if option is selected
+      if (generateLabels && data.orders.length > 0) {
+        const pdfBlob = await generateBatchShippingLabelsPDF(data.orders)
+
+        // Create a download link for the PDF
+        const url = URL.createObjectURL(pdfBlob)
+        const link = document.createElement("a")
+        link.href = url
+        link.download = `shipping_labels_${data.invoice.invoice_number}.pdf`
+        document.body.appendChild(link)
+        link.click()
+        document.body.removeChild(link)
+        URL.revokeObjectURL(url)
+      }
+
       onClose()
     } catch (err) {
       console.error("Error parsing Excel file:", err)
@@ -100,6 +121,19 @@ export default function UploadExcelDialog({ open, onClose, onUpload }: UploadExc
             </Typography>
           )}
 
+          <FormControlLabel
+            control={
+              <Checkbox
+                checked={generateLabels}
+                onChange={(e) => setGenerateLabels(e.target.checked)}
+                name="generateLabels"
+                color="primary"
+              />
+            }
+            label="Generate shipping labels PDF (2 per page)"
+            sx={{ mt: 2, display: "block" }}
+          />
+
           {error && (
             <Typography variant="body2" color="error" sx={{ mt: 2 }}>
               {error}
@@ -115,6 +149,10 @@ export default function UploadExcelDialog({ open, onClose, onUpload }: UploadExc
           <Typography variant="body2" color="text.secondary" sx={{ mt: 3 }}>
             The Excel file should contain columns for: Booking Date, Name, Address, Phone number, city, cod amount,
             product description, qty, weight
+          </Typography>
+
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+            This will create a new invoice with the current date and your email as the creator.
           </Typography>
         </Box>
       </DialogContent>
