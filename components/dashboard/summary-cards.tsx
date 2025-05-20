@@ -90,7 +90,7 @@ export default function SummaryCards({ summary }: SummaryCardsProps) {
                 <Typography variant="h6" component="div" sx={{ fontWeight: "bold" }}>
                   {card.value}
                 </Typography>
-                <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                <Typography variant="body2" color="text.secondary" sx={{ mt: 1}}>
                   {card.title}
                 </Typography>
               </Box>

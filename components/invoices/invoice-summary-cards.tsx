@@ -165,7 +165,7 @@ export default function InvoiceSummaryCards({ invoice, orders, isLoading = false
               }}
             >
               <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", mb: 2 }}>
-                <Typography variant="h6" component="div" sx={{ fontWeight: 500, color: "text.secondary" }}>
+                <Typography variant="h6" component="div" sx={{fontSize:15, fontWeight: 500, color: "text.secondary" }}>
                   {card.title}
                 </Typography>
                 <Box
@@ -190,7 +190,7 @@ export default function InvoiceSummaryCards({ invoice, orders, isLoading = false
               <Divider sx={{ my: 1 }} />
 
               <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mt: "auto" }}>
-                <Typography variant="body2" color="text.secondary">
+                <Typography variant="body2" color="text.secondary" >
                   {card.percentageLabel}
                 </Typography>
                 <Typography
