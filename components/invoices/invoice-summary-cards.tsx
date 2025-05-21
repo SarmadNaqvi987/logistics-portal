@@ -24,7 +24,7 @@ export default function InvoiceSummaryCards({ invoice, orders, isLoading = false
   const totalDispatched = orders.filter((order) => order.status === "Delivered").length
   const totalPayments = invoice.total_amount || orders.reduce((sum, order) => sum + (order.cod_amount || 0), 0)
   const receivedPayments = orders
-    .filter((order) => order.payment_status === "Yes")
+    .filter((order) => (order.payment_status === 'Cash' || order.payment_status ==='Online'))
     .reduce((sum, order) => sum + (order.cod_amount || 0), 0)
 
   const [animatedValues, setAnimatedValues] = useState({

@@ -8,8 +8,8 @@ export type User = {
   created_at: string
 }
 
-export type OrderStatus = "In Process" | "Delivered" | "Return"
-export type PaymentStatus = "Yes" | "No"
+export type OrderStatus = "Delivered"|'Cancelled'|'In Transit'|'Re Attempt'
+export type PaymentStatus = 'Cash'|'Online'|'N/A'
 export type ShipperAdvice = "Reattempt" | "Fake Reason" | "Return Accepted" | "Reattempt with change address"
 export type InvoiceStatus = "Pending" | "Partial" | "Paid" | "Overdue"
 

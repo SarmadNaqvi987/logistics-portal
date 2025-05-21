@@ -1,5 +1,4 @@
-"use client"
-import { useRouter } from "next/navigation"
+'use server'
 import { Box } from "@mui/material"
 import LandingHeader from "@/components/landing/landing-header"
 import HeroSection from "@/components/landing/hero-section"
@@ -10,17 +9,16 @@ import HowItWorksSection from "@/components/landing/how-it-works-section"
 import TestimonialsSection from "@/components/landing/testimonials-section"
 import ContactSection from "@/components/landing/contact-section"
 import Footer from "@/components/landing/footer"
-import { useAuth } from "@/components/auth-provider"
 
-export default function LandingPage() {
-  const { user } = useAuth()
-  const router = useRouter()
+export default async function LandingPage() {
+  // const { user } = useAuth()
+  // const router = useRouter()
 
-  // If user is logged in, redirect to dashboard
-  if (user) {
-    router.push("/dashboard")
-    return null
-  }
+  // // If user is logged in, redirect to dashboard
+  // if (user) {
+  //   router.push("/dashboard")
+  //   return null
+  // }
 
   return (
     <Box sx={{ bgcolor: "#f8f9fa" }}>

@@ -139,11 +139,11 @@ export default function OrdersPage() {
         onSubmit={handleCreateOrder}
       />
 
-      <UploadExcelDialog
+      {/* <UploadExcelDialog
         open={uploadDialogOpen}
         onClose={() => setUploadDialogOpen(false)}
         onUpload={handleUploadExcel}
-      />
+      /> */}
     </Container>
   )
 }

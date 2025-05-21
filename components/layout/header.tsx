@@ -13,6 +13,7 @@ interface HeaderProps {
 
 export default function Header({ handleDrawerToggle }: HeaderProps) {
   const { user, signOut } = useAuth()
+  console.log("user", user)
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null)
 
   const handleMenu = (event: React.MouseEvent<HTMLElement>) => {
@@ -53,7 +54,7 @@ export default function Header({ handleDrawerToggle }: HeaderProps) {
         {user && (
           <Box sx={{ display: "flex", alignItems: "center" }}>
             <Typography variant="body1" sx={{ mr: 2 }}>
-              {user.name}
+              {user?.name}
             </Typography>
             <Tooltip title="Account settings">
               <IconButton
@@ -64,7 +65,7 @@ export default function Header({ handleDrawerToggle }: HeaderProps) {
                 onClick={handleMenu}
                 color="inherit"
               >
-                <Avatar sx={{ width: 32, height: 32 }}>{user.name.charAt(0).toUpperCase()}</Avatar>
+                <Avatar sx={{ width: 32, height: 32 }}>{user?.name?.charAt(0).toUpperCase()}</Avatar>
               </IconButton>
             </Tooltip>
             <Menu

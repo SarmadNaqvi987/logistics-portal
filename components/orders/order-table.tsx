@@ -2,7 +2,7 @@
 
 import type React from "react"
 
-import { useState } from "react"
+import { useState, useTransition } from "react"
 import Link from "next/link"
 import {
   Table,
@@ -16,11 +16,14 @@ import {
   Chip,
   IconButton,
   Tooltip,
+  Select,
+  MenuItem,
 } from "@mui/material"
 import { Visibility as VisibilityIcon, Download as DownloadIcon, QrCode as QrCodeIcon } from "@mui/icons-material"
-import type { Order } from "@/types"
+import type { Order, OrderStatus, PaymentStatus } from "@/types"
 import { formatCurrency, formatDate } from "@/lib/utils"
-
+import { updateOrderStatus, updatePaymentStatus } from "@/app/app/actions/orders"
+import toast from 'react-hot-toast'
 interface OrderTableProps {
   orders: Order[]
   showInvoiceColumn?: boolean
@@ -38,7 +41,32 @@ export default function OrderTable({
 }: OrderTableProps) {
   const [page, setPage] = useState(0)
   const [rowsPerPage, setRowsPerPage] = useState(10)
+  const [isPending, startTransition] = useTransition()
+  const [editingStatusId, setEditingStatusId] = useState<string | null>(null)
+  const [editingPaymentId, setEditingPaymentId] = useState<string | null>(null)
+  const handleStatusId = (orderID: string | null) => setEditingStatusId(orderID)
+  const handlePaymentId = (orderID: string | null) => setEditingPaymentId(orderID)
+  const handleStatusChange = (orderId: string, newStatus: OrderStatus, currentPath: string) => {
+    startTransition(() => {
+      updateOrderStatus(orderId, newStatus, currentPath)
+        .then(() => {
+          toast.success("Status updated")
+          window.location.reload() // optional, not always needed if you're using SWR or revalidatePath
+        })
+        .catch(() => toast.error("Failed to update status"))
+    })
+  }
 
+  const handlePaymentChange = (orderId: string, newPayment: PaymentStatus, currentPath: string) => {
+    startTransition(() => {
+      updatePaymentStatus(orderId, newPayment, currentPath)
+        .then(() => {
+          toast.success("Payment updated")
+          window.location.reload()
+        })
+        .catch(() => toast.error("Failed to update payment"))
+    })
+  }
   const handleChangePage = (_: unknown, newPage: number) => {
     setPage(newPage)
   }
@@ -52,14 +80,18 @@ export default function OrderTable({
     switch (status) {
       case "Delivered":
         return "success"
-      case "In Process":
+      case "In Transit":
         return "info"
       case "Return":
         return "error"
+      case "Re Attempt":
+        return "warning"
       default:
         return "default"
     }
   }
+
+  console.log(editingStatusId, "edit status")
 
   return (
     <Paper sx={{ width: "100%", overflow: "hidden" }}>
@@ -69,6 +101,7 @@ export default function OrderTable({
             <TableRow>
               {showTrackingColumn && <TableCell>Tracking ID</TableCell>}
               {showInvoiceColumn && <TableCell>Invoice</TableCell>}
+              <TableCell>Order ID</TableCell>
               <TableCell>Booking Date</TableCell>
               <TableCell>Consignee</TableCell>
               <TableCell>City</TableCell>
@@ -83,23 +116,65 @@ export default function OrderTable({
               <TableRow hover key={order.id}>
                 {showTrackingColumn && <TableCell>{order.tracking_id}</TableCell>}
                 {showInvoiceColumn && <TableCell>{order.invoice_number}</TableCell>}
+                <TableCell>{order.order_id}</TableCell>
                 <TableCell>{formatDate(order.booking_date)}</TableCell>
                 <TableCell>{order.consignee_name}</TableCell>
                 <TableCell>{order.consignee_city}</TableCell>
                 <TableCell>{formatCurrency(order.cod_amount)}</TableCell>
                 <TableCell>
-                  <Chip
-                    label={order.status}
-                    color={getStatusColor(order.status) as "success" | "info" | "error" | "default"}
-                    size="small"
-                  />
+                  {editingStatusId === order.id ?
+                    <Select
+                      value={order.status}
+                      size="small"
+                      autoFocus
+                      onBlur={() => handleStatusId(null)}
+                      onChange={(e) => {
+                        handleStatusChange(order.id, e.target.value as OrderStatus, `/invoices/${order.invoice_id}`)
+                        handleStatusId(null)
+                      }}
+                      sx={{ minWidth: 120 }}
+                    >
+                      {["Delivered", 'Cancelled', 'In Transit', 'Re Attempt'].map((status) => (
+                        <MenuItem key={status} value={status}>
+                          {status}
+                        </MenuItem>
+                      ))}
+                    </Select>
+
+                    : <Chip
+                      label={order.status}
+                      onClick={() => handleStatusId(order.id)}
+                      color={getStatusColor(order.status) as "success" | "info" | "error" | "default"}
+                      size="small"
+                      sx={{ cursor: 'pointer' }}
+                    />}
                 </TableCell>
                 <TableCell>
-                  <Chip
+                  {editingPaymentId === order.id ?
+                   <Select
+                      value={order.payment_status}
+                      size="small"
+                      autoFocus
+                      onBlur={() => handlePaymentId(null)}
+                      onChange={(e) => {
+                        handlePaymentChange(order.id, e.target.value as PaymentStatus, `/invoices/${order.invoice_id}`)
+                        handleStatusId(null)
+                      }}
+                      sx={{ minWidth: 120 }}
+                    >
+                      {["Cash", 'Online', 'N/A'].map((status) => (
+                        <MenuItem key={status} value={status}>
+                          {status}
+                        </MenuItem>
+                      ))}
+                    </Select>
+                  :<Chip
                     label={order.payment_status}
-                    color={order.payment_status === "Yes" ? "success" : "default"}
+                    color={(order.payment_status === 'Cash' || order.payment_status === 'Online') ? "success" : "default"}
+                    onClick={() =>  handlePaymentId(order.id) }
+                    sx={{ cursor: 'pointer' }}
                     size="small"
-                  />
+                  />}
                 </TableCell>
                 <TableCell align="center">
                   <Tooltip title="View Details">

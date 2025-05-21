@@ -53,95 +53,117 @@ export async function parseExcelFile(
   userEmail: string,
 ): Promise<{ invoice: Invoice; orders: Order[]; items: OrderItem[] }> {
   return new Promise((resolve, reject) => {
-    const reader = new FileReader()
+    const reader = new FileReader();
 
     reader.onload = async (e) => {
       try {
-        const data = new Uint8Array(e.target?.result as ArrayBuffer)
-        const workbook = XLSX.read(data, { type: "array" })
+        const data = new Uint8Array(e.target?.result as ArrayBuffer);
+        const workbook = XLSX.read(data, { type: "array" });
 
-        // Assuming the first sheet contains the data
-        const worksheet = workbook.Sheets[workbook.SheetNames[0]]
-        const jsonData: any = XLSX.utils.sheet_to_json(worksheet)
-        console.log("Parsed JSON Data:", jsonData)
+        const worksheet = workbook.Sheets[workbook.SheetNames[0]];
+        const jsonData: any[] = XLSX.utils.sheet_to_json(worksheet, {
+          raw: false, // tells XLSX to parse dates automatically
+          dateNF: "yyyy-mm-dd",
+        });
+        console.log(jsonData, "workbook")
+        const invoiceNumber = await generateInvoiceNumber();
+        const invoiceId = crypto.randomUUID();
 
-        // Generate invoice number
-        const invoiceNumber = await generateInvoiceNumber()
-
-        // Create invoice
-        const invoiceId = crypto.randomUUID()
         const invoice: Invoice = {
           id: invoiceId,
           invoice_number: invoiceNumber,
           created_by: userEmail,
           created_at: new Date().toISOString(),
-          total_shipments: jsonData.length,
-          total_amount: 0, // Will calculate below
+          total_shipments: 0,
+          total_amount: 0,
           total_paid: 0,
           status: "Pending",
-        }
+        };
 
-        const orders: Order[] = []
-        const items: OrderItem[] = []
-        let totalAmount = 0
+        const ordersMap = new Map<string, Order>();
+        console.log(ordersMap, "ordersMap")
+        const items: OrderItem[] = [];
+        let totalAmount = 0;
 
-        // Process each row in the Excel file
         for (const row of jsonData) {
-          // Generate tracking ID for each order
-          const trackingId = await generateTrackingId()
+          const excelOrderId = row["Order ID"];
+          const codAmount = Number.parseFloat(
+            String(row["COD Amount (PKR)"] ?? "")
+              .split(' ')
+              .pop() || "0"
+          ) || 0;
 
-          const orderId = crypto.randomUUID()
+          let order = ordersMap.get(excelOrderId);
 
-          // Create order
-          const order: Order = {
-            id: orderId,
-            order_id: row["Order ID"],
-            invoice_id: invoiceId,
-            tracking_id: trackingId,
-            booking_date: row["Booked Packet Date #"] || new Date().toISOString(),
-            consignee_name: row["Consignee Name"] || "",
-            consignee_address: row["Consignee Address"] || "",
-            consignee_phone: row["Consignee Phone"] || "",
-            consignee_city: row["city"] || "",
-            cod_amount: Number.parseFloat(String(row["COD Amount (PKR)"]).split(' ')[String(row["COD Amount (PKR)"]).split(' ').length - 1]) || 0,
-            total_weight: Number.parseFloat(row["Weight"]) || 0,
-            status: "In Process",
-            payment_status: "No",
-            invoice_number: invoiceNumber,
-            created_at: new Date().toISOString(),
+          if (!order) {
+            const trackingId = await generateTrackingId();
+            const newOrderId = crypto.randomUUID();
+
+            order = {
+              id: newOrderId,
+              order_id: excelOrderId,
+              invoice_id: invoiceId,
+              tracking_id: trackingId,
+              booking_date: convertExcelDate(row["Booked Packet Date #"])|| new Date().toISOString(),
+              consignee_name: row["Consignee Name"] || "",
+              consignee_address: row["Consignee Address"] || "",
+              consignee_phone: row["Consignee Phone"] || "",
+              consignee_city: row["city"] || "",
+              cod_amount: codAmount,
+              total_weight: Number.parseFloat(row["Weight"]) || 0,
+              status: row["Status"],
+              payment_status: row["Payment Status"],
+              invoice_number: invoiceNumber,
+              created_at: new Date().toISOString(),
+            };
+
+            ordersMap.set(excelOrderId, order);
+            totalAmount += codAmount;
           }
 
-          totalAmount += order.cod_amount
-          orders.push(order)
-
-          // Create order item
           const item: OrderItem = {
             id: crypto.randomUUID(),
-            order_id: orderId,
+            order_id: order.id,
             product_description: row["Product Description"] || "",
             product_detail: row["Product Detail"] || "",
             quantity: Number.parseInt(row["Quantity"]) || 1,
             weight: Number.parseFloat(row["Weight"]) || 0,
             created_at: new Date().toISOString(),
-          }
+          };
 
-          items.push(item)
+          items.push(item);
         }
 
-        // Update total amount in invoice
-        invoice.total_amount = totalAmount
+        console.log(ordersMap, "ordersMap")
+        const orders = Array.from(ordersMap.values());
+        invoice.total_amount = totalAmount;
+        invoice.total_shipments = orders.length;
 
-        resolve({ invoice, orders, items })
+        resolve({ invoice, orders, items });
       } catch (error) {
-        reject(error)
+        reject(error);
       }
-    }
+    };
 
-    reader.onerror = (error) => reject(error)
-    reader.readAsArrayBuffer(file)
-  })
+    reader.onerror = (error) => reject(error);
+    reader.readAsArrayBuffer(file);
+  });
 }
+function convertExcelDate(serial: number | string | Date): string {
+  if (typeof serial === "number") {
+    const excelEpoch = new Date(Date.UTC(1899, 11, 30)); // Excel serial 1 = 1900-01-01
+    const days = Math.floor(serial);
+    const date = new Date(excelEpoch.getTime() + days * 86400 * 1000);
+    return date.toISOString();
+  }
 
+  if (serial instanceof Date) {
+    return serial.toISOString();
+  }
+
+  const parsed = Date.parse(serial);
+  return isNaN(parsed) ? new Date().toISOString() : new Date(parsed).toISOString();
+}
 export async function generatePDF(order: Order): Promise<Blob> {
   // Create a new PDF document
   const doc = new jsPDF()

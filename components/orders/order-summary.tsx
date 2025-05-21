@@ -39,7 +39,7 @@ import {
   Add as AddIcon,
   QrCode as QrCodeIcon,
 } from "@mui/icons-material"
-import type { Order, OrderStatus, PaymentStatus, ShipperAdvice, StatusHistory, ShipperAdviceHistory } from "@/types"
+import type { Order, OrderStatus, PaymentStatus, ShipperAdvice, StatusHistory, ShipperAdviceHistory, OrderItem } from "@/types"
 // import { formatCurrency, formatDate, generatePDF } from "@/lib/utils"
 import { formatCurrency, formatDate, generatePDF, generateShippingLabelPDF } from "@/lib/utils"
 
@@ -47,6 +47,7 @@ interface OrderSummaryProps {
   order: Order
   statusHistory: StatusHistory[]
   shipperAdviceHistory: ShipperAdviceHistory[]
+  orderItems:OrderItem[]
   onUpdateStatus: (orderId: string, status: OrderStatus) => Promise<void>
   onUpdatePaymentStatus: (
     orderId: string,
@@ -61,6 +62,7 @@ export default function OrderSummary({
   order,
   statusHistory,
   shipperAdviceHistory,
+  orderItems,
   onUpdateStatus,
   onUpdatePaymentStatus,
   onUpdateShipperAdvice,
@@ -171,8 +173,10 @@ export default function OrderSummary({
 
   const getStatusIcon = (status: string) => {
     switch (status) {
-      case "In Process":
-        return <Chip icon={<UpdateIcon />} label="In Process" color="primary" size="small" />
+      case "In Transit":
+        return <Chip icon={<UpdateIcon />} label="In Transit" color="primary" size="small" />
+       case "Re Attempt":
+        return <Chip icon={<UpdateIcon />} label="Re Attempt" color="warning" size="small" />
       case "Delivered":
         return <Chip icon={<ShippingIcon />} label="Delivered" color="success" size="small" />
       case "Return":
@@ -201,7 +205,10 @@ export default function OrderSummary({
               Order Summary
             </Typography>
             <Typography variant="subtitle1">
-              Order ID: <strong>{order.id}</strong>
+              Order ID: <strong>{order.order_id}</strong>
+            </Typography>
+            <Typography variant="subtitle1">
+              Tracking ID: <strong>{order.tracking_id}</strong>
             </Typography>
           </Box>
           <Stack direction="row" spacing={2}>
@@ -274,7 +281,7 @@ export default function OrderSummary({
                   <Typography variant="body1">
                     <Chip
                       label={order.payment_status}
-                      color={order.payment_status === "Yes" ? "success" : "warning"}
+                      color={(order.payment_status === 'Cash' || order.payment_status ==='Online') ? "success" : "warning"}
                       size="small"
                     />
                   </Typography>
@@ -433,8 +440,8 @@ export default function OrderSummary({
                     </TableRow>
                   </TableHead>
                   <TableBody>
-                    {order.items && order.items.length > 0 ? (
-                      order.items.map((item) => (
+                    {orderItems&& orderItems.length > 0 ? (
+                      orderItems.map((item) => (
                         <TableRow key={item.id} hover>
                           <TableCell>{item.product_description}</TableCell>
                           <TableCell>{item.product_detail}</TableCell>
@@ -482,9 +489,14 @@ export default function OrderSummary({
                       disabled={order.status === "Delivered"}
                       onChange={(e: SelectChangeEvent<string>) => setStatus(e.target.value as OrderStatus)}
                     >
-                      <MenuItem value="In Process">In Process</MenuItem>
+                      {[ "Delivered",'Cancelled','In Transit','Re Attempt'].map((status) => (
+                        <MenuItem key={status} value={status}>
+                          {status}
+                        </MenuItem>
+                      ))}
+                      {/* <MenuItem value="In Process">In Process</MenuItem>
                       <MenuItem value="Delivered">Delivered</MenuItem>
-                      <MenuItem value="Return">Return</MenuItem>
+                      <MenuItem value="Return">Return</MenuItem> */}
                     </Select>
                   </FormControl>
                 </Grid>
@@ -519,31 +531,32 @@ export default function OrderSummary({
             <Divider />
             <CardContent>
               <Grid container spacing={2} alignItems="center">
-                <Grid size={{ xs: 12, sm: 6 }}>
+                <Grid size={{ xs: 12}}>
                   <FormControl fullWidth>
                     <InputLabel>Payment Status</InputLabel>
                     <Select
                       value={paymentStatus}
                       label="Payment Status"
-                      disabled={order.payment_status === "Yes"}
+                      disabled={(order.payment_status === 'Cash' || order.payment_status ==='Online')}
                       onChange={(e: SelectChangeEvent<string>) => setPaymentStatus(e.target.value as PaymentStatus)}
                     >
-                      <MenuItem value="Yes">Yes</MenuItem>
-                      <MenuItem value="No">No</MenuItem>
+                      <MenuItem value="Cash">Cash</MenuItem>
+                      <MenuItem value="Online">Online</MenuItem>
+                      <MenuItem value="N/A">N/A</MenuItem>
                     </Select>
                   </FormControl>
                 </Grid>
-                <Grid size={{ xs: 12, sm: 6 }}>
+                <Grid size={{ xs: 12 }}>
                   <TextField
                     label="Invoice Number"
                     fullWidth
                     value={invoiceNumber}
 
                     onChange={(e) => setInvoiceNumber(e.target.value)}
-                    disabled={paymentStatus === "Yes"}
+                    disabled={(order.payment_status === 'Cash' || order.payment_status ==='Online')}
                   />
                 </Grid>
-                <Grid size={{ xs: 12, sm: 6 }}>
+                {/* <Grid size={{ xs: 12, sm: 6 }}>
                   <TextField
                     label="Payment ID"
                     fullWidth
@@ -551,16 +564,14 @@ export default function OrderSummary({
                     onChange={(e) => setPaymentId(e.target.value)}
                     disabled={paymentStatus === "Yes"}
                   />
-                </Grid>
-                <Grid size={{ xs: 12, sm: 4 }}></Grid>
-                <Grid size={{ xs: 12, sm: 2 }}>
+                </Grid> */}
+                <Grid size={{ xs: 8 }}></Grid>
+                <Grid size={{ xs: 4 }}>
                   <Button
                     variant="contained"
                     onClick={handlePaymentStatusChange}
                     disabled={
-                      (paymentStatus === order.payment_status &&
-                        invoiceNumber === order.invoice_number &&
-                        paymentId === order.payment_id) ||
+                      ((order.payment_status === 'Cash' || order.payment_status ==='Online')) ||
                       loading.payment
                     }
                     fullWidth
@@ -595,7 +606,7 @@ export default function OrderSummary({
                     <Select
                       value={shipperAdvice}
                       label="Shipper Advice"
-                      disabled={paymentStatus === "Yes"}
+                      disabled={(order.payment_status === 'Cash' || order.payment_status ==='Online')}
                       onChange={(e: SelectChangeEvent<string>) => setShipperAdvice(e.target.value as ShipperAdvice)}
                     >
                       <MenuItem value="Reattempt">Reattempt</MenuItem>
@@ -609,7 +620,7 @@ export default function OrderSummary({
                   <Button
                     variant="contained"
                     onClick={handleShipperAdviceChange}
-                    disabled={!shipperAdvice || loading.advice || paymentStatus === "Yes"}
+                    disabled={!shipperAdvice || loading.advice ||(order.payment_status === 'Cash' || order.payment_status ==='Online')}
                     fullWidth
                     sx={{ height: "56px" }}
                   >
