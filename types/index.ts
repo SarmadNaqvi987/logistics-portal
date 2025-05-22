@@ -4,7 +4,7 @@ export type User = {
   name: string
  role: "admin" | "user" | "viewer"
   active: boolean
-  has_2fa_enabled: boolean
+  // has_2fa_enabled: boolean
   created_at: string
 }
 

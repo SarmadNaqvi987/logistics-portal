@@ -95,11 +95,11 @@ export default function OrderSummary({
       }
 
       try {
-        const { data, error } = await supabase.from("users").select("role").eq("id", user.id).single()
+        // const { data, error } = await supabase.from("users").select("role").eq("id", user.id).single()
 
-        if (error) throw error
-        console.log(data,"data")
-        setIsAdmin(data.role === "admin")
+        // if (error) throw error
+        // console.log(data,"data")
+        setIsAdmin(user.role === "admin")
       } catch (error) {
         console.error("Error checking user role:", error)
         setIsAdmin(false)
@@ -260,16 +260,15 @@ export default function OrderSummary({
             </Typography>
           </Box>
           <Stack direction="row" spacing={2}>
-            {isAdmin && (
-              <Button
-                variant="contained"
-                startIcon={<EditIcon />}
-                onClick={handleOpenEditDialog}
-                sx={{ bgcolor: "#e90100", color: "white", "&:hover": { bgcolor: "#c70000" } }}
-              >
-                Edit Order
-              </Button>
-            )}
+
+            <Button
+              variant="contained"
+              startIcon={<EditIcon />}
+              onClick={handleOpenEditDialog}
+              sx={{ bgcolor: "#e90100", color: "white", "&:hover": { bgcolor: "#c70000" } }}
+            >
+              Edit Order
+            </Button>
             <Button
               variant="contained"
               color="secondary"
@@ -474,7 +473,7 @@ export default function OrderSummary({
         </Grid>
 
         {/* Order Items */}
-        <Grid size={{ xs: 12 }}>
+       <Grid size={{ xs: 12 }}>
           <Card elevation={2} sx={{ borderRadius: 2 }}>
             <CardHeader
               avatar={
@@ -492,7 +491,7 @@ export default function OrderSummary({
                   <TableHead>
                     <TableRow sx={{ backgroundColor: "#f5f5f5" }}>
                       <TableCell sx={{ fontWeight: "bold" }}>Product Description</TableCell>
-                      <TableCell sx={{ fontWeight: "bold" }}>Product Detail</TableCell>
+                      {/* <TableCell sx={{ fontWeight: "bold" }}>Product Detail</TableCell> */}
                       <TableCell sx={{ fontWeight: "bold" }}>Quantity</TableCell>
                       <TableCell sx={{ fontWeight: "bold" }}>Weight</TableCell>
                     </TableRow>
@@ -502,7 +501,7 @@ export default function OrderSummary({
                       orderItems.map((item) => (
                         <TableRow key={item.id} hover>
                           <TableCell>{item.product_description}</TableCell>
-                          <TableCell>{item.product_detail}</TableCell>
+                          {/* <TableCell>{item.product_detail}</TableCell> */}
                           <TableCell>{item.quantity}</TableCell>
                           <TableCell>{item.weight} kg</TableCell>
                         </TableRow>
@@ -524,7 +523,7 @@ export default function OrderSummary({
         </Grid>
 
         {/* Update Order Status */}
-        <Grid size={{ xs: 12, md: 6, sm: 6 }}>
+        {user?.role!=="viewer"&& <Grid size={{ xs: 12, md: 6, sm: 6 }}>
           <Card elevation={2} sx={{ borderRadius: 2 }}>
             <CardHeader
               avatar={
@@ -572,10 +571,10 @@ export default function OrderSummary({
               </Grid>
             </CardContent>
           </Card>
-        </Grid>
+        </Grid>}
 
         {/* Update Payment Status */}
-        <Grid size={{ xs: 12, md: 6, sm: 6 }}>
+        {user?.role!=="viewer"&& <Grid size={{ xs: 12, md: 6, sm: 6 }}>
           <Card elevation={2} sx={{ borderRadius: 2 }}>
             <CardHeader
               avatar={
@@ -641,10 +640,10 @@ export default function OrderSummary({
               </Grid>
             </CardContent>
           </Card>
-        </Grid>
+        </Grid>}
 
         {/* Add Shipper Advice */}
-        <Grid size={{ xs: 12, md: 6, sm: 6 }}>
+        {user?.role!=="viewer"&& <Grid size={{ xs: 12, md: 6, sm: 6 }}>
           <Card elevation={2} sx={{ borderRadius: 2 }}>
             <CardHeader
               avatar={
@@ -688,8 +687,8 @@ export default function OrderSummary({
               </Grid>
             </CardContent>
           </Card>
-        </Grid>
-        <Grid size={{ xs: 12, md: 6, sm: 6 }}>
+        </Grid>}
+        {user?.role!=="viewer"&& <Grid size={{ xs: 12, md: 6, sm: 6 }}>
           <Card elevation={2} sx={{ borderRadius: 2 }}>
             <CardHeader
               avatar={
@@ -734,7 +733,7 @@ export default function OrderSummary({
               )}
             </CardContent>
           </Card>
-        </Grid>
+        </Grid>}
       </Grid>
     </Box>
   )

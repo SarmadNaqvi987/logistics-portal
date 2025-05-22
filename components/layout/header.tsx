@@ -26,6 +26,7 @@ export default function Header({ handleDrawerToggle }: HeaderProps) {
 
   const handleSignOut = async () => {
     await signOut()
+    
     handleClose()
   }
 

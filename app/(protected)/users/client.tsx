@@ -61,10 +61,9 @@ export default function UsersPage({ usersData }: { usersData: User[] }) {
           active: userData.active,
         })
         .eq("id", data.user.id)
-
+        console.log("data", data) 
       if (updateError) throw updateError
-
-
+      console.log("updateCreateUser")
       // Refresh users
       //   fetchUsers()
       window.location.reload()

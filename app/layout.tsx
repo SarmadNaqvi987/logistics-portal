@@ -8,6 +8,7 @@ import { Analytics } from "@vercel/analytics/next"
 import { SpeedInsights } from "@vercel/speed-insights/next"
 import { createServerComponentClient } from "@supabase/auth-helpers-nextjs"
 import { cookies } from "next/headers"
+import { redirect } from "next/navigation"
 
 const inter = Inter({ subsets: ["latin"] })
 
@@ -34,7 +35,7 @@ export default async function RootLayout({
     if (data) {
       user = data
     }else{
-      user = session.user
+      redirect("/login")
     }
   } 
   return (
@@ -42,7 +43,7 @@ export default async function RootLayout({
       <body className={inter.className}>
         <ThemeRegistry>
           {/* 🧠 Pass session.user to AuthProvider */}
-          <AuthProvider userFromServer={session?.user || null}>
+          <AuthProvider userFromServer={user|| null}>
             {children}
           </AuthProvider>
           <Analytics />

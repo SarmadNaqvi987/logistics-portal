@@ -33,10 +33,13 @@ export function AuthProvider({
   useEffect(() => {
     const { data: listener } = supabase.auth.onAuthStateChange(async (_, session) => {
       if (session?.user) {
+        console.log("User session:", session,userFromServer)
         const { data, error } = await supabase.from("users").select("*").eq("id", session.user.id).maybeSingle()
+        console.log("User data:", data)
         setUser(data)
       } else {
         setUser(null)
+          console.log("User data:", user)
         router.push("/login")
       }
       setLoading(false)
@@ -59,6 +62,7 @@ export function AuthProvider({
   const signOut = async () => {
     await supabase.auth.signOut()
     setUser(null)
+    console.log("User signed out")
     router.push("/login")
   }
 
