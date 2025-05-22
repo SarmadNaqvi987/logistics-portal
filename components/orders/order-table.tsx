@@ -205,7 +205,7 @@ export default function OrderTable({
         </Table>
       </TableContainer>
       <TablePagination
-        rowsPerPageOptions={[10, 25, 100]}
+        rowsPerPageOptions={[10, 25,50, 100]}
         component="div"
         count={orders.length}
         rowsPerPage={rowsPerPage}

@@ -74,6 +74,7 @@ export default function InvoicePaymentDialog({ open, onClose, invoice, onInvoice
     setSuccess(false)
 
     try {
+      console.log("Form Data:", formData)
       const { error: updateError } = await supabase
         .from("invoices")
         .update({
@@ -84,13 +85,15 @@ export default function InvoicePaymentDialog({ open, onClose, invoice, onInvoice
         })
         .eq("id", invoice.id)
 
+        console.log("Update Error:", updateError)
       if (updateError) throw updateError
 
       setSuccess(true)
-      setTimeout(() => {
-        onInvoiceUpdated()
-        onClose()
-      }, 1500)
+      window.location.reload() 
+      // setTimeout(() => {
+      //   onInvoiceUpdated()
+      //   onClose()
+      // }, 1500)
     } catch (error: any) {
       console.error("Error updating invoice payment:", error)
       setError(error.message || "Failed to update invoice payment")

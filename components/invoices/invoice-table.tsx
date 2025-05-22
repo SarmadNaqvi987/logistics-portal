@@ -17,13 +17,14 @@ import {
   IconButton,
   Tooltip,
 } from "@mui/material"
-import { Visibility as VisibilityIcon, Payment as PaymentIcon } from "@mui/icons-material"
+import { Visibility as VisibilityIcon, Payment as PaymentIcon, Delete as DeleteIcon } from "@mui/icons-material"
 import type { Invoice } from "@/types"
 import { formatCurrency, formatDate } from "@/lib/utils"
 import InvoicePaymentDialog from "@/components/invoices/invoice-payment-dialog"
 import { useAuth } from "@/components/auth-provider"
 import { createClient } from "@supabase/supabase-js"
 import { supabase } from "@/lib/supabase"
+import DeleteInvoiceDialog from "@/components/invoices/delete-invoice-dialog"
 interface InvoiceTableProps {
   invoices: Invoice[]
   onInvoiceUpdated?: () => void
@@ -36,10 +37,20 @@ export default function InvoiceTable({ invoices, onInvoiceUpdated }: InvoiceTabl
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null)
   const [paymentDialogOpen, setPaymentDialogOpen] = useState(false)
   const [isAdmin, setIsAdmin] = useState(false)
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
   const handleChangePage = (_: unknown, newPage: number) => {
     setPage(newPage)
   }
 
+  const handleOpenDeleteDialog = (invoice: Invoice) => {
+    setSelectedInvoice(invoice)
+    setDeleteDialogOpen(true)
+  }
+
+  const handleCloseDeleteDialog = () => {
+    setDeleteDialogOpen(false)
+    setSelectedInvoice(null)
+  }
   useEffect(() => {
     const checkUserRole = async () => {
       if (!user) {
@@ -148,11 +159,18 @@ export default function InvoiceTable({ invoices, onInvoiceUpdated }: InvoiceTabl
                       </IconButton>
                     </Tooltip>
                     {isAdmin && (
-                      <Tooltip title="Update Payment">
-                        <IconButton size="small" onClick={() => handleOpenPaymentDialog(invoice)} color="secondary">
-                          <PaymentIcon />
-                        </IconButton>
-                      </Tooltip>
+                      <>
+                        <Tooltip title="Update Payment">
+                          <IconButton size="small" onClick={() => handleOpenPaymentDialog(invoice)} color="secondary">
+                            <PaymentIcon />
+                          </IconButton>
+                        </Tooltip>
+                        <Tooltip title="Delete Invoice">
+                          <IconButton size="small" onClick={() => handleOpenDeleteDialog(invoice)} color="error">
+                            <DeleteIcon />
+                          </IconButton>
+                        </Tooltip>
+                      </>
                     )}
                   </TableCell>
                 </TableRow>
@@ -173,12 +191,20 @@ export default function InvoiceTable({ invoices, onInvoiceUpdated }: InvoiceTabl
 
       {/* Payment Dialog */}
       {selectedInvoice && (
-        <InvoicePaymentDialog
-          open={paymentDialogOpen}
-          onClose={handleClosePaymentDialog}
-          invoice={selectedInvoice}
-          onInvoiceUpdated={handleInvoiceUpdated}
-        />
+        <>
+          <InvoicePaymentDialog
+            open={paymentDialogOpen}
+            onClose={handleClosePaymentDialog}
+            invoice={selectedInvoice}
+            onInvoiceUpdated={handleInvoiceUpdated}
+          />
+          <DeleteInvoiceDialog
+            open={deleteDialogOpen}
+            onClose={handleCloseDeleteDialog}
+            invoice={selectedInvoice}
+            onInvoiceDeleted={handleInvoiceUpdated}
+          />
+        </>
       )}
     </>
   )
