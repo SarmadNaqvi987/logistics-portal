@@ -45,7 +45,7 @@ export default function ContactSubmissionsPage({submissionsData}:{submissionsDat
       setLoading(false)
       return
     }
-
+    setLoading(false)
     // fetchContactSubmissions()
   }, [user])
 

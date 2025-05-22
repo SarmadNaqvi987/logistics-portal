@@ -8,8 +8,9 @@ import type { User } from "@/types"
 import UserTable from "@/components/users/user-table"
 import UserFormDialog from "@/components/users/user-form-dialog"
 import { useAuth } from "@/components/auth-provider"
+import { createUserOnServer } from "@/app/app/actions/users"
 
-export default function UsersPage({usersData}:{usersData: User[]}) {
+export default function UsersPage({ usersData }: { usersData: User[] }) {
   const { user: currentUser } = useAuth()
   const [users, setUsers] = useState<User[]>(usersData)
   const [loading, setLoading] = useState(true)
@@ -21,64 +22,52 @@ export default function UsersPage({usersData}:{usersData: User[]}) {
     console.log("currentUser", currentUser)
     // setLoading(true)
     if (currentUser?.role !== "admin") {
-        console.log("currentUser", currentUser)
+      console.log("currentUser", currentUser)
       setError("You do not have permission to access this page")
       setLoading(false)
       return
     }
+    setLoading(false)
 
     // fetchUsers()
   }, [currentUser])
 
-//   const fetchUsers = async () => {
-    
-//     try {
+  //   const fetchUsers = async () => {
+
+  //     try {
 
 
-//     //   setUsers(data as User[])
-//     } catch (error) {
-//       console.error("Error fetching users:", error)
-//       setError("Failed to load users. Please try again.")
-//     } finally {
-//       setLoading(false)
-//     }
-//   }
+  //     //   setUsers(data as User[])
+  //     } catch (error) {
+  //       console.error("Error fetching users:", error)
+  //       setError("Failed to load users. Please try again.")
+  //     } finally {
+  //       setLoading(false)
+  //     }
+  //   }
 
   // Update the handleCreateUser function
   const handleCreateUser = async (userData: Partial<User>, password?: string) => {
     if (!password) return
-
+    console.log("userData", userData)
     try {
       // Create user in Supabase Auth with metadata
-      const { data, error } = await supabaseAdmin.auth.admin.createUser({
-        email: userData.email!,
-        password,
-        email_confirm: true,
-        user_metadata: {
-          name: userData.name,
-          role: userData.role || "user",
-        },
-      })
+      const data = await createUserOnServer(userData.email!, password)
+      if (!data) throw new Error("Failed to create user")
+      const { error: updateError } = await supabase
+        .from("users")
+        .update({
+          role: userData.role,
+          active: userData.active,
+        })
+        .eq("id", data.user.id)
 
-      if (error) throw error
+      if (updateError) throw updateError
 
-      // The users table will be automatically populated by the trigger
-      // But we still need to update the role and active status if they're different from defaults
-      if (userData.role !== "user" || userData.active !== true) {
-        const { error: updateError } = await supabase
-          .from("users")
-          .update({
-            role: userData.role,
-            active: userData.active,
-          })
-          .eq("id", data.user.id)
-
-        if (updateError) throw updateError
-      }
 
       // Refresh users
-    //   fetchUsers()
-    window.location.reload()
+      //   fetchUsers()
+      window.location.reload()
     } catch (error: any) {
       console.error("Error creating user:", error)
       throw error
@@ -159,7 +148,7 @@ export default function UsersPage({usersData}:{usersData: User[]}) {
             <CircularProgress />
           </Box>
         ) : ( */}
-          <UserTable users={users} onEditUser={handleEditUser} onResetPassword={handleResetPassword} />
+        <UserTable users={users} onEditUser={handleEditUser} onResetPassword={handleResetPassword} />
         {/* )} */}
       </Box>
 

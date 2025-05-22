@@ -183,7 +183,7 @@ export default function InvoiceSummaryCards({ invoice, orders, isLoading = false
                 </Box>
               </Box>
 
-              <Typography variant="h4" component="div" sx={{ fontWeight: "bold", mb: 1 }}>
+              <Typography variant="h6" component="div" sx={{ fontWeight: "bold", mb: 1 }}>
                 {card.value}
               </Typography>
 

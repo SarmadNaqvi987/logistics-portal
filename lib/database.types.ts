@@ -13,6 +13,8 @@ export interface Database {
           total_amount: number
           total_paid: number
           status: string
+          cheque_number: string | null
+          cheque_date: string | null
         }
         Insert: {
           id?: string
@@ -23,6 +25,8 @@ export interface Database {
           total_amount: number
           total_paid?: number
           status?: string
+          cheque_number: string | null
+          cheque_date: string | null
         }
         Update: {
           id?: string
@@ -33,6 +37,8 @@ export interface Database {
           total_amount?: number
           total_paid?: number
           status?: string
+          cheque_number: string | null
+          cheque_date: string | null
         }
       }
       orders: {
@@ -92,6 +98,70 @@ export interface Database {
           payment_id?: string | null
           created_at?: string
           updated_at?: string
+        }
+      }
+      pending_order_changes: {
+        Row: {
+          id: string
+          order_id: string
+          original_data: Json
+          new_data: Json
+          requested_by: string
+          requested_at: string
+          status: string
+          reviewed_by: string | null
+          reviewed_at: string | null
+          comments: string | null
+        }
+        Insert: {
+          id?: string
+          order_id: string
+          original_data: Json
+          new_data: Json
+          requested_by: string
+          requested_at?: string
+          status?: string
+          reviewed_by?: string | null
+          reviewed_at?: string | null
+          comments?: string | null
+        }
+        Update: {
+          id?: string
+          order_id?: string
+          original_data?: Json
+          new_data?: Json
+          requested_by?: string
+          requested_at?: string
+          status?: string
+          reviewed_by?: string | null
+          reviewed_at?: string | null
+          comments?: string | null
+        }
+      }
+      pending_order_item_changes: {
+        Row: {
+          id: string
+          pending_order_change_id: string
+          order_item_id: string | null
+          action: string
+          original_data: Json | null
+          new_data: Json | null
+        }
+        Insert: {
+          id?: string
+          pending_order_change_id: string
+          order_item_id?: string | null
+          action: string
+          original_data?: Json | null
+          new_data?: Json | null
+        }
+        Update: {
+          id?: string
+          pending_order_change_id?: string
+          order_item_id?: string | null
+          action?: string
+          original_data?: Json | null
+          new_data?: Json | null
         }
       }
       order_items: {

@@ -198,6 +198,7 @@ export default function UserFormDialog({ open, onClose, onSubmit, user, isEdit =
             <FormControl fullWidth>
               <InputLabel>Role</InputLabel>
               <Select value={formData.role} label="Role" onChange={handleRoleChange}>
+                 <MenuItem value="viewer">Viewer</MenuItem>
                 <MenuItem value="user">User</MenuItem>
                 <MenuItem value="admin">Admin</MenuItem>
               </Select>

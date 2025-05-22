@@ -53,101 +53,95 @@ export async function parseExcelFile(
   userEmail: string,
 ): Promise<{ invoice: Invoice; orders: Order[]; items: OrderItem[] }> {
   return new Promise((resolve, reject) => {
-    const reader = new FileReader();
+    const reader = new FileReader()
 
     reader.onload = async (e) => {
       try {
-        const data = new Uint8Array(e.target?.result as ArrayBuffer);
-        const workbook = XLSX.read(data, { type: "array" });
+        const data = new Uint8Array(e.target?.result as ArrayBuffer)
+        const workbook = XLSX.read(data, { type: "array" })
 
-        const worksheet = workbook.Sheets[workbook.SheetNames[0]];
-        const jsonData: any[] = XLSX.utils.sheet_to_json(worksheet, {
-          raw: false, // tells XLSX to parse dates automatically
-          dateNF: "yyyy-mm-dd",
-        });
-        console.log(jsonData, "workbook")
-        const invoiceNumber = await generateInvoiceNumber();
-        const invoiceId = crypto.randomUUID();
+        // Assuming the first sheet contains the data
+        const worksheet = workbook.Sheets[workbook.SheetNames[0]]
+        const jsonData: any = XLSX.utils.sheet_to_json(worksheet)
+        console.log("Parsed JSON Data:", jsonData)
 
+        // Generate invoice number
+        const invoiceNumber = await generateInvoiceNumber()
+ console.log("Parsed JSON Data:", invoiceNumber)
+        // Create invoice
+        const invoiceId = crypto.randomUUID()
         const invoice: Invoice = {
           id: invoiceId,
           invoice_number: invoiceNumber,
           created_by: userEmail,
           created_at: new Date().toISOString(),
-          total_shipments: 0,
-          total_amount: 0,
+          total_shipments: jsonData.length,
+          total_amount: 0, // Will calculate below
           total_paid: 0,
           status: "Pending",
-        };
+        }
+        console.log("Invoice Data:", invoice)
+        const orders: Order[] = []
+        const items: OrderItem[] = []
+        let totalAmount = 0
 
-        const ordersMap = new Map<string, Order>();
-        console.log(ordersMap, "ordersMap")
-        const items: OrderItem[] = [];
-        let totalAmount = 0;
-
+        // Process each row in the Excel file
         for (const row of jsonData) {
-          const excelOrderId = row["Order ID"];
-          const codAmount = Number.parseFloat(
-            String(row["COD Amount (PKR)"] ?? "")
-              .split(' ')
-              .pop() || "0"
-          ) || 0;
-
-          let order = ordersMap.get(excelOrderId);
-
-          if (!order) {
-            const trackingId = await generateTrackingId();
-            const newOrderId = crypto.randomUUID();
-
-            order = {
-              id: newOrderId,
-              order_id: excelOrderId,
-              invoice_id: invoiceId,
-              tracking_id: trackingId,
-              booking_date: convertExcelDate(row["Booked Packet Date #"])|| new Date().toISOString(),
-              consignee_name: row["Consignee Name"] || "",
-              consignee_address: row["Consignee Address"] || "",
-              consignee_phone: row["Consignee Phone"] || "",
-              consignee_city: row["city"] || "",
-              cod_amount: codAmount,
-              total_weight: Number.parseFloat(row["Weight"]) || 0,
-              status: row["Status"],
-              payment_status: row["Payment Status"],
-              invoice_number: invoiceNumber,
-              created_at: new Date().toISOString(),
-            };
-
-            ordersMap.set(excelOrderId, order);
-            totalAmount += codAmount;
+          // Generate tracking ID for each order
+          const trackingId = await generateTrackingId()
+          console.log("Parsed JSON Data:", trackingId)
+          const orderId = crypto.randomUUID()
+          console.log("Parsed JSON Data:", orderId)
+          // Create order
+          const order: Order = {
+            id: orderId,
+            order_id: row["Order ID"],
+            invoice_id: invoiceId,
+            tracking_id: trackingId,
+            booking_date: convertExcelDate(row["Booked Date"]) || new Date().toISOString(),
+            consignee_name: row["NAME"] || "",
+            consignee_address: row["ADDRESS"] || "",
+            consignee_phone: row["PHONE"] || "",
+            consignee_city: row["CITY"] || "",
+            cod_amount: Number.parseFloat(String(row["COD AMOUNT"]).split(' ')[String(row["COD AMOUNT"]).split(' ').length - 1]) || 0,
+            total_weight: Number.parseFloat(row["Weight"]) || 0,
+            status: 'In Transit',
+            payment_status: "N/A",
+            invoice_number: invoiceNumber,
+            created_at: new Date().toISOString(),
           }
+          console.log("Parsed JSON Data:", order)
 
+          totalAmount += order.cod_amount
+          orders.push(order)
+          console.log("Order Data:", order)
+
+          // Create order item
           const item: OrderItem = {
             id: crypto.randomUUID(),
-            order_id: order.id,
-            product_description: row["Product Description"] || "",
-            product_detail: row["Product Detail"] || "",
-            quantity: Number.parseInt(row["Quantity"]) || 1,
+            order_id: orderId,
+            product_description: row["PRODUCT"] || "",
+            product_detail: row["PRODUCT"] || "",
+            quantity: Number.parseInt(row["QUANTITY"]) || 1,
             weight: Number.parseFloat(row["Weight"]) || 0,
             created_at: new Date().toISOString(),
-          };
-
-          items.push(item);
+          }
+          console.log("Parsed JSON Data:", item)
+          items.push(item)
         }
 
-        console.log(ordersMap, "ordersMap")
-        const orders = Array.from(ordersMap.values());
-        invoice.total_amount = totalAmount;
-        invoice.total_shipments = orders.length;
+        // Update total amount in invoice
+        invoice.total_amount = totalAmount
 
-        resolve({ invoice, orders, items });
+        resolve({ invoice, orders, items })
       } catch (error) {
-        reject(error);
+        reject(error)
       }
-    };
+    }
 
-    reader.onerror = (error) => reject(error);
-    reader.readAsArrayBuffer(file);
-  });
+    reader.onerror = (error) => reject(error)
+    reader.readAsArrayBuffer(file)
+  })
 }
 function convertExcelDate(serial: number | string | Date): string {
   if (typeof serial === "number") {

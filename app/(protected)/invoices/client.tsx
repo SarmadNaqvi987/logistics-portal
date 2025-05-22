@@ -84,11 +84,11 @@ export default function InvoicesPage({ invoicesdata }: { invoicesdata: Invoice[]
                     <Typography variant="h4" component="h1" gutterBottom>
                         Invoices
                     </Typography>
-                    <Box>
+                    {user?.role!=='viewer' && <Box>
                         <Button variant="contained" startIcon={<CloudUploadIcon />} onClick={() => setUploadDialogOpen(true)}>
                             Upload Excel
                         </Button>
-                    </Box>
+                    </Box>}
                 </Box>
                     <InvoiceTable invoices={invoices} />
 

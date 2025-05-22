@@ -11,7 +11,7 @@ import UploadExcelDialog from "@/components/invoices/upload-invoice-dialog"
 import OrderTable from "@/components/orders/order-table" // Import OrderTable
 import { useAuth } from "@/components/auth-provider"
 
-export default function DashboardPage({ invoice, sort,summary }: { invoice: Invoice[], sort: string, summary: DashboardSummary }) {
+export default function DashboardPage({ invoice, sort, summary }: { invoice: Invoice[], sort: string, summary: DashboardSummary }) {
   const { user } = useAuth()
   const [invoices, setInvoices] = useState<Invoice[]>(invoice)
   // const [orders, setOrders] = useState<Order[]>([])
@@ -46,17 +46,17 @@ export default function DashboardPage({ invoice, sort,summary }: { invoice: Invo
     try {
       // Insert invoice
       const { error: invoiceError } = await supabase.from("invoices").insert(data.invoice)
-
+      console.log("invoiceError", invoiceError)
       if (invoiceError) throw invoiceError
 
       // Insert orders
       const { error: ordersError } = await supabase.from("orders").insert(data.orders)
-
+      console.log("ordersError", ordersError)
       if (ordersError) throw ordersError
 
       // Insert order items
       const { error: itemsError } = await supabase.from("order_items").insert(data.items)
-
+      console.log("itemsError", itemsError)
       if (itemsError) throw itemsError
 
       // Insert status history for each order
@@ -69,7 +69,7 @@ export default function DashboardPage({ invoice, sort,summary }: { invoice: Invo
       }))
 
       const { error: statusError } = await supabase.from("status_history").insert(statusHistory)
-
+      console.log("statusError", statusError)
       if (statusError) throw statusError
 
       // Refresh dashboard data
@@ -77,6 +77,7 @@ export default function DashboardPage({ invoice, sort,summary }: { invoice: Invo
       window.location.reload()
     } catch (error) {
       console.error("Error uploading Excel data:", error)
+
       throw error
     }
   }
@@ -90,7 +91,7 @@ export default function DashboardPage({ invoice, sort,summary }: { invoice: Invo
               <Typography variant="h4" component="h1" gutterBottom>
                 Dashboard
               </Typography>
-              <Stack direction="row" spacing={2}>
+              {user?.role !== 'viewer' && <Stack direction="row" spacing={2}>
                 <FormControl sx={{ flex: 1 }} >
                   <InputLabel>Date Fillter</InputLabel>
                   <Select value={sortOrder} onChange={handleSortChange} label="Sort by">
@@ -107,18 +108,18 @@ export default function DashboardPage({ invoice, sort,summary }: { invoice: Invo
                 >
                   Upload Excel
                 </Button>
-              </Stack>
+              </Stack>}
             </Box>
           </Grid>
-          <Grid size={{ xs: 12 }}>
+          {user?.role !== 'viewer' && <Grid size={{ xs: 12 }}>
             <SummaryCards summary={summary} />
-          </Grid>
+          </Grid>}
           <Grid size={{ xs: 12 }}>
             <Typography variant="h5" sx={{ mt: 4, mb: 2 }}>
               Recent Invoices
             </Typography>
-            
-              <InvoiceTable invoices={invoices} />
+
+            <InvoiceTable invoices={invoices} />
           </Grid>
         </Grid>
       </Box>

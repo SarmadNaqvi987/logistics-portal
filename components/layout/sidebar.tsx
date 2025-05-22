@@ -41,6 +41,7 @@ export default function Sidebar({ mobileOpen, handleDrawerToggle }: SidebarProps
   // Only show user management for admins
   if (user?.role === "admin") {
     menuItems.push({ text: "User Management", icon: <UsersIcon />, href: "/users" })
+    menuItems.push({ text: "Pending Changes", icon: <UsersIcon />, href: "/admin/pending-changes" })
     menuItems.push({ text: "Contact Submissions", icon: <ContactIcon />, href: "/contact-submissions" })
   }
 

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import {
   Box,
   Paper,
@@ -38,16 +38,19 @@ import {
   Payment as PaymentIcon,
   Add as AddIcon,
   QrCode as QrCodeIcon,
+  Edit as EditIcon,
 } from "@mui/icons-material"
 import type { Order, OrderStatus, PaymentStatus, ShipperAdvice, StatusHistory, ShipperAdviceHistory, OrderItem } from "@/types"
 // import { formatCurrency, formatDate, generatePDF } from "@/lib/utils"
 import { formatCurrency, formatDate, generatePDF, generateShippingLabelPDF } from "@/lib/utils"
-
+import OrderEditDialog from "./order-edit-dialog"
+import { useAuth } from "@/components/auth-provider"
+import { supabase } from "@/lib/supabase"
 interface OrderSummaryProps {
   order: Order
   statusHistory: StatusHistory[]
   shipperAdviceHistory: ShipperAdviceHistory[]
-  orderItems:OrderItem[]
+  orderItems: OrderItem[]
   onUpdateStatus: (orderId: string, status: OrderStatus) => Promise<void>
   onUpdatePaymentStatus: (
     orderId: string,
@@ -67,6 +70,7 @@ export default function OrderSummary({
   onUpdatePaymentStatus,
   onUpdateShipperAdvice,
 }: OrderSummaryProps) {
+  const { user } = useAuth()
   const [status, setStatus] = useState<OrderStatus>(order.status as OrderStatus)
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>(order.payment_status as PaymentStatus)
   const [shipperAdvice, setShipperAdvice] = useState<ShipperAdvice | "">("")
@@ -79,6 +83,31 @@ export default function OrderSummary({
     pdf: false,
     shippingLabel: false,
   })
+  const [editDialogOpen, setEditDialogOpen] = useState(false)
+  const [isAdmin, setIsAdmin] = useState(false)
+
+  // Check if user is admin
+  useEffect(() => {
+    const checkUserRole = async () => {
+      if (!user) {
+        setIsAdmin(false)
+        return
+      }
+
+      try {
+        const { data, error } = await supabase.from("users").select("role").eq("id", user.id).single()
+
+        if (error) throw error
+        console.log(data,"data")
+        setIsAdmin(data.role === "admin")
+      } catch (error) {
+        console.error("Error checking user role:", error)
+        setIsAdmin(false)
+      }
+    }
+
+    checkUserRole()
+  }, [user])
 
   const handleStatusChange = async () => {
     if (status === order.status) return
@@ -91,6 +120,19 @@ export default function OrderSummary({
     }
   }
 
+
+  const handleOpenEditDialog = () => {
+    setEditDialogOpen(true)
+  }
+
+  const handleCloseEditDialog = () => {
+    setEditDialogOpen(false)
+  }
+
+  const handleOrderUpdated = () => {
+    // Refresh the page to show updated order details
+    window.location.reload()
+  }
   const handlePaymentStatusChange = async () => {
     if (
       paymentStatus === order.payment_status &&
@@ -175,7 +217,7 @@ export default function OrderSummary({
     switch (status) {
       case "In Transit":
         return <Chip icon={<UpdateIcon />} label="In Transit" color="primary" size="small" />
-       case "Re Attempt":
+      case "Re Attempt":
         return <Chip icon={<UpdateIcon />} label="Re Attempt" color="warning" size="small" />
       case "Delivered":
         return <Chip icon={<ShippingIcon />} label="Delivered" color="success" size="small" />
@@ -189,6 +231,12 @@ export default function OrderSummary({
   return (
     <Box sx={{ mb: 6 }}>
       {/* Header */}
+      <OrderEditDialog
+        open={editDialogOpen}
+        onClose={handleCloseEditDialog}
+        order={order}
+        onOrderUpdated={handleOrderUpdated}
+      />
       <Paper
         elevation={0}
         sx={{
@@ -212,6 +260,16 @@ export default function OrderSummary({
             </Typography>
           </Box>
           <Stack direction="row" spacing={2}>
+            {isAdmin && (
+              <Button
+                variant="contained"
+                startIcon={<EditIcon />}
+                onClick={handleOpenEditDialog}
+                sx={{ bgcolor: "#e90100", color: "white", "&:hover": { bgcolor: "#c70000" } }}
+              >
+                Edit Order
+              </Button>
+            )}
             <Button
               variant="contained"
               color="secondary"
@@ -281,7 +339,7 @@ export default function OrderSummary({
                   <Typography variant="body1">
                     <Chip
                       label={order.payment_status}
-                      color={(order.payment_status === 'Cash' || order.payment_status ==='Online') ? "success" : "warning"}
+                      color={(order.payment_status === 'Cash' || order.payment_status === 'Online') ? "success" : "warning"}
                       size="small"
                     />
                   </Typography>
@@ -434,13 +492,13 @@ export default function OrderSummary({
                   <TableHead>
                     <TableRow sx={{ backgroundColor: "#f5f5f5" }}>
                       <TableCell sx={{ fontWeight: "bold" }}>Product Description</TableCell>
-                       <TableCell sx={{ fontWeight: "bold" }}>Product Detail</TableCell>
+                      <TableCell sx={{ fontWeight: "bold" }}>Product Detail</TableCell>
                       <TableCell sx={{ fontWeight: "bold" }}>Quantity</TableCell>
                       <TableCell sx={{ fontWeight: "bold" }}>Weight</TableCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>
-                    {orderItems&& orderItems.length > 0 ? (
+                    {orderItems && orderItems.length > 0 ? (
                       orderItems.map((item) => (
                         <TableRow key={item.id} hover>
                           <TableCell>{item.product_description}</TableCell>
@@ -489,7 +547,7 @@ export default function OrderSummary({
                       disabled={order.status === "Delivered"}
                       onChange={(e: SelectChangeEvent<string>) => setStatus(e.target.value as OrderStatus)}
                     >
-                      {[ "Delivered",'Cancelled','In Transit','Re Attempt'].map((status) => (
+                      {["Delivered", 'Cancelled', 'In Transit', 'Re Attempt'].map((status) => (
                         <MenuItem key={status} value={status}>
                           {status}
                         </MenuItem>
@@ -504,7 +562,7 @@ export default function OrderSummary({
                   <Button
                     variant="contained"
                     onClick={handleStatusChange}
-                    disabled={order.status  === "Delivered"}
+                    disabled={order.status === "Delivered"}
                     fullWidth
                     sx={{ height: "56px" }}
                   >
@@ -531,13 +589,13 @@ export default function OrderSummary({
             <Divider />
             <CardContent>
               <Grid container spacing={2} alignItems="center">
-                <Grid size={{ xs: 12}}>
+                <Grid size={{ xs: 12 }}>
                   <FormControl fullWidth>
                     <InputLabel>Payment Status</InputLabel>
                     <Select
                       value={paymentStatus}
                       label="Payment Status"
-                      disabled={(order.payment_status === 'Cash' || order.payment_status ==='Online')}
+                      disabled={(order.payment_status === 'Cash' || order.payment_status === 'Online')}
                       onChange={(e: SelectChangeEvent<string>) => setPaymentStatus(e.target.value as PaymentStatus)}
                     >
                       <MenuItem value="Cash">Cash</MenuItem>
@@ -553,7 +611,7 @@ export default function OrderSummary({
                     value={invoiceNumber}
 
                     onChange={(e) => setInvoiceNumber(e.target.value)}
-                    disabled={(order.payment_status === 'Cash' || order.payment_status ==='Online')}
+                    disabled={(order.payment_status === 'Cash' || order.payment_status === 'Online')}
                   />
                 </Grid>
                 {/* <Grid size={{ xs: 12, sm: 6 }}>
@@ -571,7 +629,7 @@ export default function OrderSummary({
                     variant="contained"
                     onClick={handlePaymentStatusChange}
                     disabled={
-                      ((order.payment_status === 'Cash' || order.payment_status ==='Online')) ||
+                      ((order.payment_status === 'Cash' || order.payment_status === 'Online')) ||
                       loading.payment
                     }
                     fullWidth
@@ -606,7 +664,7 @@ export default function OrderSummary({
                     <Select
                       value={shipperAdvice}
                       label="Shipper Advice"
-                      disabled={(order.payment_status === 'Cash' || order.payment_status ==='Online')}
+                      disabled={(order.payment_status === 'Cash' || order.payment_status === 'Online')}
                       onChange={(e: SelectChangeEvent<string>) => setShipperAdvice(e.target.value as ShipperAdvice)}
                     >
                       <MenuItem value="Reattempt">Reattempt</MenuItem>
@@ -620,7 +678,7 @@ export default function OrderSummary({
                   <Button
                     variant="contained"
                     onClick={handleShipperAdviceChange}
-                    disabled={!shipperAdvice || loading.advice ||(order.payment_status === 'Cash' || order.payment_status ==='Online')}
+                    disabled={!shipperAdvice || loading.advice || (order.payment_status === 'Cash' || order.payment_status === 'Online')}
                     fullWidth
                     sx={{ height: "56px" }}
                   >
