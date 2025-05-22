@@ -1,4 +1,3 @@
-// app/layout.tsx
 import type { Metadata } from "next"
 import { Inter } from "next/font/google"
 import "./globals.css"
@@ -8,7 +7,6 @@ import { Analytics } from "@vercel/analytics/next"
 import { SpeedInsights } from "@vercel/speed-insights/next"
 import { createServerComponentClient } from "@supabase/auth-helpers-nextjs"
 import { cookies } from "next/headers"
-import { redirect } from "next/navigation"
 
 const inter = Inter({ subsets: ["latin"] })
 
@@ -18,32 +16,29 @@ export const metadata: Metadata = {
   generator: "v0.dev",
 }
 
-export default async function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode
-}>) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const supabase = createServerComponentClient({ cookies })
-
   const {
     data: { session },
   } = await supabase.auth.getSession()
-  let user = null
+
+  let userFromServer = null
+  console.log("session", session)
   if (session?.user) {
-    const { data, error } = await supabase.from("users").select("*").eq("id", session.user.id).maybeSingle()
-    console.log("user", data)
-    if (data) {
-      user = data
-    }else{
-      redirect("/login")
-    }
-  } 
+    const { data: userData } = await supabase
+      .from("users")
+      .select("*")
+      .eq("id", session.user.id)
+      .single()
+    userFromServer = userData
+    console.log("userFromServer", userFromServer)
+  }
+
   return (
     <html lang="en">
       <body className={inter.className}>
         <ThemeRegistry>
-          {/* 🧠 Pass session.user to AuthProvider */}
-          <AuthProvider userFromServer={user|| null}>
+          <AuthProvider userFromServer={userFromServer}>
             {children}
           </AuthProvider>
           <Analytics />

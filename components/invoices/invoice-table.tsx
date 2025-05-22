@@ -59,11 +59,11 @@ export default function InvoiceTable({ invoices, onInvoiceUpdated }: InvoiceTabl
       }
 
       try {
-        const { data, error } = await supabase.from("users").select("role").eq("id", user.id).single()
+        // const { data, error } = await supabase.from("users").select("role").eq("id", user.id).single()
 
-        if (error) throw error
+        // if (error) throw error
 
-        setIsAdmin(data.role === "admin")
+        setIsAdmin(user.role === "admin")
       } catch (error) {
         console.error("Error checking user role:", error)
         setIsAdmin(false)

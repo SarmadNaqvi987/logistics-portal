@@ -21,13 +21,13 @@ export default function LoginPage() {
     setLoading(true)
 
     try {
-      const { error } = await signIn(email, password)
+       await signIn(email, password)
 
-      if (error) {
-        setError("Invalid email or password")
-      } else {
-        router.push("/dashboard")
-      }
+      // if (error) {
+      //   setError("Invalid email or password")
+      // } else {
+      //   router.push("/dashboard")
+      // }
     } catch (err) {
       setError("An error occurred. Please try again.")
       console.error("Login error:", err)

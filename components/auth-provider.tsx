@@ -1,19 +1,18 @@
-// components/auth-provider.tsx
 "use client"
 
-import type React from "react"
-import { createContext, useContext, useEffect, useState } from "react"
+import { createContext, useContext, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { supabase } from "@/lib/supabase"
 import { CircularProgress, Box } from "@mui/material"
-import type {User} from '@/types/index'
-
+import type { User } from "@/types"
+import { serverSignIn, serverSignOut } from "@/app/app/actions/auth"
+import { toast } from "react-hot-toast"
 type AuthContextType = {
   user: User | null
   loading: boolean
   error: string | null
-  signIn: (email: string, password: string) => Promise<{ error: any }>
-  signOut: () => Promise<void>
+  signIn: (email: string, password: string) => void
+  signOut: () => void
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined)
@@ -26,52 +25,30 @@ export function AuthProvider({
   userFromServer: User | null
 }) {
   const [user, setUser] = useState<User | null>(userFromServer)
-  const [loading, setLoading] = useState(!userFromServer)
+  const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const router = useRouter()
-
-  useEffect(() => {
-    const { data: listener } = supabase.auth.onAuthStateChange(async (_, session) => {
-      if (session?.user) {
-        console.log("User session:", session,userFromServer)
-        const { data, error } = await supabase.from("users").select("*").eq("id", session.user.id).maybeSingle()
-        console.log("User data:", data)
-        setUser(data)
-      } else {
-        setUser(null)
-          console.log("User data:", user)
-        router.push("/login")
+  const [isPending, startTransition] = useTransition()
+  const signIn = (email: string, password: string) => {
+    startTransition(async () => {
+      try {
+        const { error } = await serverSignIn(email, password)
+        if (error) {
+          throw new Error(error.message)
+        }
+        router.push("/dashboard")
+      } catch (err) {
+        console.error(err)
+        toast.error("Invalid email or password")
       }
-      setLoading(false)
     })
-
-    return () => {
-      listener?.subscription.unsubscribe()
-    }
-  }, [router])
-
-  const signIn = async (email: string, password: string) => {
-    try {
-      const { error } = await supabase.auth.signInWithPassword({ email, password })
-      return { error }
-    } catch (err) {
-      return { error: err }
-    }
   }
 
-  const signOut = async () => {
-    await supabase.auth.signOut()
-    setUser(null)
-    console.log("User signed out")
-    router.push("/login")
-  }
-
-  if (loading) {
-    return (
-      <Box display="flex" justifyContent="center" alignItems="center" height="100vh">
-        <CircularProgress />
-      </Box>
-    )
+  const signOut = () => {
+    startTransition(async () => {
+      await serverSignOut()
+      router.push("/login")
+    })
   }
 
   return (
