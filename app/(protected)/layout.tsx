@@ -12,18 +12,19 @@ export default function ProtectedLayout({
 }: {
   children: React.ReactNode
 }) {
-  const { user, loading } = useAuth()
-  const router = useRouter()
+  // const { user, loading } = useAuth()
+  // const router = useRouter()
 
-  useEffect(() => {
-    if (!loading && !user) {
-      router.push("/login")
-    }
-  }, [user, loading, router])
+  // useEffect(() => {
+  //   console.log("user", user, loading)
+  //   if (!loading && !user) {
+  //     // router.push("/login")
+  //   }
+  // }, [user, loading, router])
 
-  if (loading || !user) {
-    return null
-  }
+  // if (loading || !user) {
+  //   return null
+  // }
 
   return <Layout>{children}</Layout>
 }

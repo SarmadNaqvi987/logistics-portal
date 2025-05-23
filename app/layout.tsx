@@ -23,15 +23,15 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   } = await supabase.auth.getSession()
 
   let userFromServer = null
-  console.log("session", session)
+  // console.log("session", session)
   if (session?.user) {
-    const { data: userData } = await supabase
+    const { data: userData,error } = await supabase
       .from("users")
       .select("*")
-      .eq("id", session.user.id)
-      .single()
+      .eq("id", session.user.id).maybeSingle()
+      // console.log("userData", userData,error)
     userFromServer = userData
-    console.log("userFromServer", userFromServer)
+    // console.log("userFromServer", userFromServer)
   }
 
   return (

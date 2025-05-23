@@ -36,6 +36,7 @@ export function AuthProvider({
         if (error) {
           throw new Error(error.message)
         }
+        console.log(user, "user")
         router.push("/dashboard")
       } catch (err) {
         console.error(err)
