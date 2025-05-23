@@ -159,6 +159,7 @@ function convertExcelDate(serial: number | string | Date): string {
   return isNaN(parsed) ? new Date().toISOString() : new Date(parsed).toISOString();
 }
 export async function generatePDF(order: Order): Promise<Blob> {
+
   // Create a new PDF document
   const doc = new jsPDF()
 
@@ -278,6 +279,7 @@ export async function generatePDF(order: Order): Promise<Blob> {
   return doc.output("blob")
 }
 async function addShippingLabelToPDF(doc: jsPDF, order: Order, startY = 0, scale = 0.7): Promise<void> {
+
   doc.setFillColor(255, 255, 255)
   doc.rect(10, startY, 190, 190 * scale, "F")
 
@@ -360,12 +362,12 @@ async function addShippingLabelToPDF(doc: jsPDF, order: Order, startY = 0, scale
   doc.setTextColor(0, 0, 0)
   doc.setFontSize(10 * scale)
   doc.setFont("helvetica", "bold")
-  doc.text("Order ID:", 15, shipmentY)
+  doc.text("Tracking ID:", 15, shipmentY)
   doc.text("Booking Date:", 15, shipmentY + 10 * scale)
   doc.text("Weight:", 15, shipmentY + 20 * scale)
   doc.text("COD Amount:", 15, shipmentY + 30 * scale)
   doc.setFont("helvetica", "normal")
-  doc.text(order.order_id, 50, shipmentY)
+  doc.text(order.tracking_id||"0", 50, shipmentY)
   doc.text(formatDate(order.booking_date), 50, shipmentY + 10 * scale)
   doc.text(`${order.total_weight} kg`, 50, shipmentY + 20 * scale)
   doc.text(`PKR ${order.cod_amount.toFixed(2)}`, 50, shipmentY + 30 * scale)
