@@ -31,6 +31,7 @@ export default function LoginPage() {
         return
       }else{
         // console.log("data",data)
+        toast.success('Login successful! Redirecting...')
         router.push("/dashboard")
       }
     } catch (err) {
