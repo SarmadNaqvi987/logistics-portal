@@ -5,14 +5,16 @@ import type React from "react"
 import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { Container, Box, Typography, TextField, Button, Paper, Alert } from "@mui/material"
-import { useAuth } from "@/components/auth-provider"
+import { serverSignIn } from "../app/actions/auth"
+import toast from "react-hot-toast"
+// import { useAuth } from "@/components/auth-provider"
 
 export default function LoginPage() {
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
-  const { signIn } = useAuth()
+  // const { signIn } = useAuth()
   const router = useRouter()
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -21,7 +23,14 @@ export default function LoginPage() {
     setLoading(true)
 
     try {
-       await signIn(email, password)
+      const {data,error}  =  await serverSignIn(email, password)
+      if (error) {
+        toast.error("Invalid email or password")
+        return
+      }else{
+        // console.log("data",data)
+        router.push("/dashboard")
+      }
 
       // if (error) {
       //   setError("Invalid email or password")

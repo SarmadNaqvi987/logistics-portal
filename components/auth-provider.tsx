@@ -1,6 +1,6 @@
 "use client"
 
-import { createContext, useContext, useState, useTransition } from "react"
+import { createContext, useContext, useEffect, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import { supabase } from "@/lib/supabase"
 import { CircularProgress, Box } from "@mui/material"
@@ -29,6 +29,20 @@ export function AuthProvider({
   const [error, setError] = useState<string | null>(null)
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
+
+  useEffect(() => {
+    const { data: authListener } = supabase.auth.onAuthStateChange(async (event, session) => {
+      setLoading(true)
+      if (!userFromServer) {
+        router.push("/login")
+      }
+      setLoading(false)
+    })
+
+    return () => {
+      authListener.subscription.unsubscribe()
+    }
+  }, [])
   const signIn = (email: string, password: string) => {
     startTransition(async () => {
       try {
