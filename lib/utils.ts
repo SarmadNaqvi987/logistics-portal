@@ -47,7 +47,13 @@ export async function generateTrackingId(): Promise<string> {
 
   return data
 }
-
+function normalizeRowKeys(row: Record<string, any>): Record<string, any> {
+  const normalized: Record<string, any> = {}
+  for (const key in row) {
+    normalized[key.toLowerCase()] = row[key]
+  }
+  return normalized
+}
 export async function parseExcelFile(
   file: File,
   userEmail: string,
@@ -67,7 +73,7 @@ export async function parseExcelFile(
 
         // Generate invoice number
         const invoiceNumber = await generateInvoiceNumber()
- console.log("Parsed JSON Data:", invoiceNumber)
+        console.log("Parsed JSON Data:", invoiceNumber)
         // Create invoice
         const invoiceId = crypto.randomUUID()
         const invoice: Invoice = {
@@ -86,8 +92,9 @@ export async function parseExcelFile(
         let totalAmount = 0
 
         // Process each row in the Excel file
-        for (const row of jsonData) {
+        for (const rawRow of jsonData) {
           // Generate tracking ID for each order
+          const row = normalizeRowKeys(rawRow)
           const trackingId = await generateTrackingId()
           console.log("Parsed JSON Data:", trackingId)
           const orderId = crypto.randomUUID()
@@ -95,16 +102,16 @@ export async function parseExcelFile(
           // Create order
           const order: Order = {
             id: orderId,
-            order_id: row["Order ID"],
+            order_id: row["order id"],
             invoice_id: invoiceId,
             tracking_id: trackingId,
-            booking_date: convertExcelDate(row["Booked Date"]) || new Date().toISOString(),
-            consignee_name: row["NAME"] || "",
-            consignee_address: row["ADDRESS"] || "",
-            consignee_phone: row["PHONE"] || "",
-            consignee_city: row["CITY"] || "",
-            cod_amount: Number.parseFloat(String(row["COD AMOUNT"]).split(' ')[String(row["COD AMOUNT"]).split(' ').length - 1]) || 0,
-            total_weight: Number.parseFloat(row["Weight"]) || 0,
+            booking_date: convertExcelDate(row["booked date"]) || new Date().toISOString(),
+            consignee_name: row["name"] || "",
+            consignee_address: row["address"] || "",
+            consignee_phone: row["phone"] || "",
+            consignee_city: row["city"] || "",
+            cod_amount:  Number.parseFloat(String(row["cod amount"]).split(' ').pop() || "0") || 0,
+            total_weight: Number.parseFloat(row["weight"]) || 0,
             status: 'In Transit',
             payment_status: "N/A",
             invoice_number: invoiceNumber,
@@ -120,10 +127,10 @@ export async function parseExcelFile(
           const item: OrderItem = {
             id: crypto.randomUUID(),
             order_id: orderId,
-            product_description: row["PRODUCT"] || "",
-            product_detail: row["PRODUCT"] || "",
-            quantity: Number.parseInt(row["QUANTITY"]) || 1,
-            weight: Number.parseFloat(row["Weight"]) || 0,
+            product_description: row["product"] || "",
+            product_detail: row["product"] || "",
+            quantity: Number.parseInt(row["quantity"]) || 1,
+            weight: Number.parseFloat(row["weight"]) || 0,
             created_at: new Date().toISOString(),
           }
           console.log("Parsed JSON Data:", item)
@@ -362,57 +369,45 @@ async function addShippingLabelToPDF(doc: jsPDF, order: Order, startY = 0, scale
   doc.setTextColor(0, 0, 0)
   doc.setFontSize(10 * scale)
   doc.setFont("helvetica", "bold")
-  doc.text("Tracking ID:", 15, shipmentY)
+  doc.text("Tracking Number:", 15, shipmentY)
   doc.text("Booking Date:", 15, shipmentY + 10 * scale)
   doc.text("Weight:", 15, shipmentY + 20 * scale)
   doc.text("COD Amount:", 15, shipmentY + 30 * scale)
+  doc.text("Production Detail", 15, shipmentY + 40 * scale)
+   doc.text("Quantity", 15, shipmentY + 50 * scale)
   doc.setFont("helvetica", "normal")
-  doc.text(order.tracking_id||"0", 50, shipmentY)
+  doc.text(order.tracking_id || "0", 50, shipmentY)
   doc.text(formatDate(order.booking_date), 50, shipmentY + 10 * scale)
   doc.text(`${order.total_weight} kg`, 50, shipmentY + 20 * scale)
   doc.text(`PKR ${order.cod_amount.toFixed(2)}`, 50, shipmentY + 30 * scale)
-
+  doc.text(`${order.items?.[0]?.product_description || "N/A"}`, 50, shipmentY + 40 * scale)
+ doc.text(`${order.items?.[0]?.quantity || "N/A"}`, 50, shipmentY + 50 * scale)
   // Tracking Info
   const trackingId = `${order.tracking_id.toUpperCase()}`
-  doc.setFont("helvetica", "bold")
-  doc.text("Tracking Number:", 110, shipmentY)
-  doc.text("Origin:", 110, shipmentY + 10 * scale)
-  doc.text("Destination:", 110, shipmentY + 20 * scale)
-  doc.setFont("helvetica", "normal")
-  doc.text(trackingId, 150, shipmentY)
-  doc.text("Warehouse", 150, shipmentY + 10 * scale)
-  doc.text(order.consignee_city, 150, shipmentY + 20 * scale)
+  // doc.setFont("helvetica", "bold")
+  // doc.text("Tracking Number:", 110, shipmentY)
+  // doc.text("Origin:", 110, shipmentY + 10 * scale)
+  // doc.text("Destination:", 110, shipmentY + 20 * scale)
+  // doc.setFont("helvetica", "normal")
+  // doc.text(trackingId, 150, shipmentY)
+  // doc.text("Warehouse", 150, shipmentY + 10 * scale)
+  // doc.text(order.consignee_city, 150, shipmentY + 20 * scale)
 
   // QR Code
-  const qrData = {
-    id: order.id,
-    tracking_id: trackingId,
-    consignee: {
-      name: order.consignee_name,
-      address: order.consignee_address,
-      phone: order.consignee_phone,
-      city: order.consignee_city,
-    },
-    shipment: {
-      weight: order.total_weight,
-      cod_amount: order.cod_amount,
-      booking_date: order.booking_date,
-      status: order.status,
-    },
-  }
-  const qrY = shipmentY + 25 * scale
+  // QR Code (Bigger)
+  const qrData = `${order.tracking_id},${order.consignee_name},${order.cod_amount}`
+  const qrY = shipmentY + 10 * scale
   const qrCode = await QRCode.toDataURL(JSON.stringify(qrData), {
     errorCorrectionLevel: "M",
     margin: 1,
-    width: 150,
+    width: 200,
   })
-  doc.addImage(qrCode, "PNG", 160, qrY, 22 * scale, 22 * scale)
-  doc.setFont("helvetica", "bold")
+  doc.addImage(qrCode, "PNG", 140, qrY, 40 * scale, 40 * scale)
   doc.setFontSize(7 * scale)
-  doc.text("SCAN FOR TRACKING", 171, qrY + 26 * scale, { align: "center" })
+  doc.text("SCAN FOR TRACKING", 160, qrY + 42 * scale, { align: "center" })
 
   // Red banner
-  const bannerY = qrY + 30 * scale
+  const bannerY = qrY + 45 * scale
   doc.setFillColor(233, 1, 0)
   doc.rect(10, bannerY, 190, 12 * scale, "F")
   doc.setTextColor(255, 255, 255)

@@ -68,6 +68,7 @@ export default function DeleteInvoiceDialog({ open, onClose, invoice, onInvoiceD
 
       // Call the callback to refresh the invoices list
       onInvoiceDeleted()
+      window.location.reload()
       onClose()
     } catch (err: any) {
       console.error("Error deleting invoice:", err)

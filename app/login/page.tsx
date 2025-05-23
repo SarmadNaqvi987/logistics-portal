@@ -24,6 +24,7 @@ export default function LoginPage() {
 
     try {
       const {data,error}  =  await serverSignIn(email, password)
+      console.log("data",data,error)
       if (error) {
         toast.error("Invalid email or password")
         return
@@ -31,12 +32,6 @@ export default function LoginPage() {
         // console.log("data",data)
         router.push("/dashboard")
       }
-
-      // if (error) {
-      //   setError("Invalid email or password")
-      // } else {
-      //   router.push("/dashboard")
-      // }
     } catch (err) {
       setError("An error occurred. Please try again.")
       console.error("Login error:", err)
