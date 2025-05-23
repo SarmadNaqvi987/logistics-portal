@@ -23,7 +23,7 @@ import { Visibility as VisibilityIcon, Download as DownloadIcon, QrCode as QrCod
 import type { Order, OrderStatus, PaymentStatus } from "@/types"
 import { formatCurrency, formatDate } from "@/lib/utils"
 import { updateOrderStatus, updatePaymentStatus } from "@/app/app/actions/orders"
-import toast from 'react-hot-toast'
+import toast,{Toaster} from 'react-hot-toast'
 interface OrderTableProps {
   orders: Order[]
   showInvoiceColumn?: boolean
@@ -95,6 +95,7 @@ export default function OrderTable({
 
   return (
     <Paper sx={{ width: "100%", overflow: "hidden" }}>
+      <Toaster/>
       <TableContainer sx={{ maxHeight: 440 }}>
         <Table stickyHeader aria-label="orders table">
           <TableHead>

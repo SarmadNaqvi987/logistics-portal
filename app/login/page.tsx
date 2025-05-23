@@ -6,7 +6,7 @@ import { useState } from "react"
 import { useRouter } from "next/navigation"
 import { Container, Box, Typography, TextField, Button, Paper, Alert } from "@mui/material"
 import { serverSignIn } from "../app/actions/auth"
-import toast from "react-hot-toast"
+import toast,{Toaster} from 'react-hot-toast'
 // import { useAuth } from "@/components/auth-provider"
 
 export default function LoginPage() {
@@ -24,9 +24,10 @@ export default function LoginPage() {
 
     try {
       const {data,error}  =  await serverSignIn(email, password)
-      console.log("data",data,error)
+      // console.log("data",data,error)
       if (error) {
-        toast.error("Invalid email or password")
+        console.log("data",data,error)
+        toast.error(error.message)
         return
       }else{
         // console.log("data",data)
@@ -47,6 +48,7 @@ export default function LoginPage() {
         backgroundSize: "cover",
         backgroundPosition: "center",
       }}>
+        <Toaster/>
       <Container component="main" maxWidth="xs" >
         <Box
           sx={{
