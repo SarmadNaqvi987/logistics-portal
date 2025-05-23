@@ -146,13 +146,9 @@ export default function UploadExcelDialog({ open, onClose, onUpload, userEmail }
             </Box>
           )}
 
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 3 }}>
-            The Excel file should contain columns for: Booking Date, Name, Address, Phone number, city, cod amount,
-            product description, qty, weight
-          </Typography>
-
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-            This will create a new invoice with the current date and your email as the creator.
+          <Typography variant="body2" color='error' sx={{ mt: 3 }}>
+            The Excel file should contain columns for:  Name, Address, Phone, City, Cod Amount,
+            Product, Quantity, Weight
           </Typography>
         </Box>
       </DialogContent>
