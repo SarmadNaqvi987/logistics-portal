@@ -127,8 +127,8 @@ export async function parseExcelFile(
           const item: OrderItem = {
             id: crypto.randomUUID(),
             order_id: orderId,
-            product_description: row["product"] || "",
-            product_detail: row["product"] || "",
+            product_description: row["products"] || "",
+            product_detail: row["products"] || "",
             quantity: Number.parseInt(row["quantity"]) || 1,
             weight: Number.parseFloat(row["weight"]) || 0,
             created_at: new Date().toISOString(),
