@@ -51,7 +51,7 @@ export default function OrderTable({
       updateOrderStatus(orderId, newStatus, currentPath)
         .then(() => {
           toast.success("Status updated")
-          window.location.reload() // optional, not always needed if you're using SWR or revalidatePath
+          //window.location.reload() // optional, not always needed if you're using SWR or revalidatePath
         })
         .catch(() => toast.error("Failed to update status"))
     })
@@ -62,7 +62,7 @@ export default function OrderTable({
       updatePaymentStatus(orderId, newPayment, currentPath)
         .then(() => {
           toast.success("Payment updated")
-          window.location.reload()
+          //window.location.reload()
         })
         .catch(() => toast.error("Failed to update payment"))
     })
