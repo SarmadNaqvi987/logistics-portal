@@ -421,7 +421,7 @@ async function addShippingLabelToPDF(doc: jsPDF, order: Order, startY = 0, scale
   doc.setTextColor(255, 255, 255)
   doc.setFontSize(6.5 * scale)
   doc.setFont("helvetica", "normal")
-  doc.text("www.anjlogistics.com", 30, footerY + 5 * scale)
+  doc.text("www.ajnlogistics.com", 30, footerY + 5 * scale)
   doc.text("Customer Service: +1 (555) 123-4567", 105, footerY + 5 * scale, { align: "center" })
   doc.text(`Generated: ${new Date().toLocaleString()}`, 190, footerY + 5 * scale, { align: "right" })
 }
