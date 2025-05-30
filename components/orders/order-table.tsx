@@ -39,6 +39,7 @@ export default function OrderTable({
   onDownloadPDF,
   onPrintShippingLabel,
 }: OrderTableProps) {
+const [tableorders,setTableOrders]=useState(orders)
   const [page, setPage] = useState(0)
   const [rowsPerPage, setRowsPerPage] = useState(10)
   const [isPending, startTransition] = useTransition()
@@ -51,7 +52,8 @@ export default function OrderTable({
       updateOrderStatus(orderId, newStatus, currentPath)
         .then(() => {
           toast.success("Status updated")
-          window.location.reload() // optional, not always needed if you're using SWR or revalidatePath
+setTableOrders(prev=>prev.map(o=>o.id===orderId ? {...o,status:newStatus}:o))
+          //window.location.reload() // optional, not always needed if you're using SWR or revalidatePath
         })
         .catch(() => toast.error("Failed to update status"))
     })
@@ -62,7 +64,8 @@ export default function OrderTable({
       updatePaymentStatus(orderId, newPayment, currentPath)
         .then(() => {
           toast.success("Payment updated")
-          window.location.reload()
+          //window.location.reload()
+setTableOrders(prev=>prev.map(o=>o.id===orderId ? {...o,payment_status:newPayment}:o))
         })
         .catch(() => toast.error("Failed to update payment"))
     })
@@ -113,7 +116,7 @@ export default function OrderTable({
             </TableRow>
           </TableHead>
           <TableBody>
-            {orders.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage).map((order) => (
+            {tableorders.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage).map((order) => (
               <TableRow hover key={order.id}>
                 {showTrackingColumn && <TableCell>{order.tracking_id}</TableCell>}
                 {showInvoiceColumn && <TableCell>{order.invoice_number}</TableCell>}
