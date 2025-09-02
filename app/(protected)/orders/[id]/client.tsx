@@ -62,27 +62,35 @@ export default function OrderDetailPage({orderData,OrderItemData,adviceData,stat
   //   }
   // }
 
-  const handleUpdateStatus = async (orderId: string, status: OrderStatus) => {
+  const handleUpdateStatus = async (orderId: string, status: OrderStatus, reason?: string) => {
     try {
       // Update order status
-      const { error: updateError } = await supabase.from("orders").update({ status }).eq("id", orderId)
-
+      let payload:any = {
+        status,
+      }
+      if(reason){
+        payload.reason = reason
+      }
+      const { error: updateError } = await supabase.from("orders").update(payload).eq("id", orderId)
       if (updateError) throw updateError
 
       // Add to status history
-      const { error: historyError } = await supabase.from("status_history").insert({
+      const insertPayload: any = {
         id: crypto.randomUUID(),
         order_id: orderId,
         status,
         updated_by: user?.id || "",
         created_at: new Date().toISOString(),
-      })
-
+      }
+      if (reason) {
+        insertPayload.reason = reason
+      }
+      const { error: historyError } = await supabase.from("status_history").insert(insertPayload)
       if (historyError) throw historyError
 
       // Refresh order details
-    //   fetchOrderDetails(orderId)
-    window.location.reload()
+      //   fetchOrderDetails(orderId)
+      window.location.reload()
     } catch (error) {
       console.error("Error updating status:", error)
       throw error

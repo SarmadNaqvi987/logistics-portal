@@ -41,6 +41,7 @@ export type Order = {
   payment_id?: string
   created_at: string
   items?: OrderItem[]
+  reason:string
 }
 
 export type Invoice = {

@@ -163,6 +163,7 @@ export type Database = {
           order_id: string | null
           payment_id: string | null
           payment_status: string
+          reason: string | null
           status: string
           total_weight: number
           tracking_id: string | null
@@ -184,6 +185,7 @@ export type Database = {
           order_id?: string | null
           payment_id?: string | null
           payment_status: string
+          reason?: string | null
           status: string
           total_weight: number
           tracking_id?: string | null
@@ -205,6 +207,7 @@ export type Database = {
           order_id?: string | null
           payment_id?: string | null
           payment_status?: string
+          reason?: string | null
           status?: string
           total_weight?: number
           tracking_id?: string | null
@@ -486,6 +489,39 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      export_data_by_date_range: {
+        Args: { end_date: string; start_date: string }
+        Returns: Json
+      }
+      export_nested_invoices_with_users: {
+        Args: { end_date: string; start_date: string }
+        Returns: Json
+      }
+      find_orders_by_phone_and_date: {
+        Args: { from_date: string; phone: string; to_date: string }
+        Returns: {
+          booking_date: string
+          cod_amount: number
+          consignee_address: string
+          consignee_city: string
+          consignee_name: string
+          consignee_phone: string
+          created_at: string
+          id: string
+          invoice_id: string | null
+          invoice_number: string | null
+          order_id: string | null
+          payment_id: string | null
+          payment_status: string
+          reason: string | null
+          status: string
+          total_weight: number
+          tracking_id: string | null
+          tracking_number: string | null
+          updated_at: string
+          updated_by: string | null
+        }[]
+      }
       generate_invoice_number: {
         Args: Record<PropertyKey, never>
         Returns: string
@@ -498,9 +534,17 @@ export type Database = {
         Args: { timeframe: string }
         Returns: Json
       }
+      get_summary_data_by_date_range: {
+        Args: { end_date: string; start_date: string }
+        Returns: Json
+      }
       is_admin: {
         Args: Record<PropertyKey, never>
         Returns: boolean
+      }
+      nested_invoice_export: {
+        Args: { end_date: string; start_date: string }
+        Returns: Json
       }
       preview_invoice_amount_changes: {
         Args: Record<PropertyKey, never>

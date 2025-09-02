@@ -55,54 +55,32 @@ export default function DashboardPage() {
 
   invoices.forEach((invoice: any) => {
     const invoiceBase = {
-      invoice_id: invoice.id,
       invoice_date: new Date(invoice.created_at).toLocaleDateString(),
       invoice_amount: invoice.total_amount,
       created_by: invoice.created_by,
-      created_by_name: invoice?.createdBy?.name || ''
     };
 
     (invoice.orders || []).forEach((order: any) => {
       const orderBase = {
-        order_id: order.id,
         order_status: order.status,
-        updated_by: order.updated_by,
-        updated_by_name: order?.updatedBy?.name || ''
+        Tracking_Number:order.tracking_id||"",
+        consignee_name:order.consignee_name,
+        consignee_phone:order.consignee_phone,
+        consignee_address:order.consignee_address,
+        resaon:order.reason||"",
       };
 
       (order.order_items || []).forEach((item: any) => {
         const itemBase = {
-          item_id: item.id,
-          product_name: item?.product_description || '',
           product_detail: item.product_detail,
           quantity: item.quantity,
         };
 
-        // Get only the latest status_history entry
-        const lastStatus = item.status_history?.[item.status_history.length - 1];
-        const status = lastStatus?.status || '';
-        const status_date = lastStatus?.created_at
-          ? new Date(lastStatus.created_at).toLocaleDateString()
-          : '';
-        const status_updated_by = lastStatus?.updatedBy?.name || '';
-
-        const status_history = (item.status_history || [])
-          .map((sh: any) => `${sh.status} (${sh?.updatedBy?.name || ''})`)
-          .join(' | ');
-
-        const shipper_advice = (item.shipper_advice || [])
-          .map((sa: any) => `${sa.advice || ''} (${sa?.updatedBy?.name || ''})`)
-          .join(' | ');
 
         flatRows.push({
           ...invoiceBase,
           ...orderBase,
           ...itemBase,
-          status,
-          status_date,
-          status_updated_by,
-          status_history,
-          shipper_advice
         });
       });
     });

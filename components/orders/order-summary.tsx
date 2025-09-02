@@ -27,6 +27,10 @@ import {
 
   Stack,
   type SelectChangeEvent,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
 } from "@mui/material"
 import {
   Download as DownloadIcon,
@@ -51,7 +55,7 @@ interface OrderSummaryProps {
   statusHistory: StatusHistory[]
   shipperAdviceHistory: ShipperAdviceHistory[]
   orderItems: OrderItem[]
-  onUpdateStatus: (orderId: string, status: OrderStatus) => Promise<void>
+  onUpdateStatus: (orderId: string, status: OrderStatus, reason?: string) => Promise<void>
   onUpdatePaymentStatus: (
     orderId: string,
     status: PaymentStatus,
@@ -85,6 +89,8 @@ export default function OrderSummary({
   })
   const [editDialogOpen, setEditDialogOpen] = useState(false)
   const [isAdmin, setIsAdmin] = useState(false)
+  const [cancelDialogOpen, setCancelDialogOpen] = useState(false)
+  const [cancelReason, setCancelReason] = useState("")
 
   // Check if user is admin
   useEffect(() => {
@@ -110,13 +116,18 @@ export default function OrderSummary({
   }, [user])
 
   const handleStatusChange = async () => {
-    if (status === order.status) return
+    if (status === order.status) return;
 
-    setLoading({ ...loading, status: true })
+    if (status === "Cancelled") {
+      setCancelDialogOpen(true);
+      return;
+    }
+
+    setLoading({ ...loading, status: true });
     try {
-      await onUpdateStatus(order.id, status)
+      await onUpdateStatus(order.id, status);
     } finally {
-      setLoading({ ...loading, status: false })
+      setLoading({ ...loading, status: false });
     }
   }
 
@@ -735,6 +746,38 @@ export default function OrderSummary({
           </Card>
         </Grid>}
       </Grid>
+      {/* Cancel Reason Dialog */}
+      <Dialog open={cancelDialogOpen} onClose={() => setCancelDialogOpen(false)} maxWidth="sm" fullWidth>
+        <DialogTitle>Cancellation Reason</DialogTitle>
+        <DialogContent>
+          <TextField
+            label="Reason"
+            fullWidth
+            multiline
+            minRows={3}
+            value={cancelReason}
+            onChange={(e) => setCancelReason(e.target.value)}
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setCancelDialogOpen(false)}>Cancel</Button>
+          <Button
+            onClick={async () => {
+              setLoading({ ...loading, status: true });
+              try {
+                await onUpdateStatus(order.id, "Cancelled", cancelReason);
+                setCancelDialogOpen(false);
+              } finally {
+                setLoading({ ...loading, status: false });
+              }
+            }}
+            disabled={!cancelReason.trim()}
+            variant="contained"
+          >
+            Confirm
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Box>
   )
 }

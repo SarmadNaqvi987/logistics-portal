@@ -105,11 +105,12 @@ setTableOrders(prev=>prev.map(o=>o.id===orderId ? {...o,payment_status:newPaymen
             <TableRow>
               {showTrackingColumn && <TableCell>Tracking ID</TableCell>}
               {showInvoiceColumn && <TableCell>Invoice</TableCell>}
-              <TableCell>Order ID</TableCell>
               <TableCell>Booking Date</TableCell>
               <TableCell>Consignee</TableCell>
+              <TableCell>Consignee Phone</TableCell>
               <TableCell>City</TableCell>
               <TableCell>COD Amount</TableCell>
+               <TableCell>Reason</TableCell>
               <TableCell>Status</TableCell>
               <TableCell>Payment</TableCell>
               <TableCell align="center">Actions</TableCell>
@@ -120,11 +121,12 @@ setTableOrders(prev=>prev.map(o=>o.id===orderId ? {...o,payment_status:newPaymen
               <TableRow hover key={order.id}>
                 {showTrackingColumn && <TableCell>{order.tracking_id}</TableCell>}
                 {showInvoiceColumn && <TableCell>{order.invoice_number}</TableCell>}
-                <TableCell>{order.order_id}</TableCell>
                 <TableCell>{formatDate(order.booking_date)}</TableCell>
                 <TableCell>{order.consignee_name}</TableCell>
+                <TableCell>{order.consignee_phone}</TableCell>
                 <TableCell>{order.consignee_city}</TableCell>
                 <TableCell>{formatCurrency(order.cod_amount)}</TableCell>
+                <TableCell>{order.reason}</TableCell>
                 <TableCell>
                   {editingStatusId === order.id ?
                     <Select
