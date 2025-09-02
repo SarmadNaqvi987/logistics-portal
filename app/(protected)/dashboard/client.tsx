@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { Container, Typography, Box, CircularProgress, Button, Grid, Stack, FormControl, InputLabel, Select, MenuItem } from "@mui/material"
+import { Container, Typography, Box, CircularProgress, Button, Grid, Stack, FormControl, InputLabel, Select, MenuItem, TextField } from "@mui/material"
 import { CloudUpload as CloudUploadIcon } from "@mui/icons-material"
 import { supabase } from "@/lib/supabase"
 import type { Invoice, Order, DashboardSummary } from "@/types"
@@ -14,24 +14,10 @@ import { useAuth } from "@/components/auth-provider"
 export default function DashboardPage({ invoice, sort, summary }: { invoice: Invoice[], sort: string, summary: DashboardSummary }) {
   const { user } = useAuth()
   const [invoices, setInvoices] = useState<Invoice[]>(invoice)
-  // const [orders, setOrders] = useState<Order[]>([])
-  // const [summary, setSummary] = useState<DashboardSummary>({
-  //   totalInvoices: 0,
-  //   totalShipments: 0,
-  //   totalAmount: 0,
-  //   totalPaid: 0,
-  //   pendingAmount: 0,
-  //   inProgressOrders: 0,
-  //   returnOrders: 0,
-  //   deliveredOrders: 0,
-  // })
-
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false)
   const [sortOrder, setSortOrder] = useState(sort || 'daily');
-
-  // useEffect(() => {
-  //   fetchDashboardData()
-  // }, [])
+  const [startDate, setStartDate] = useState<string>('');
+  const [endDate, setEndDate] = useState<string>('');
   const handleSortChange = (event: any) => {
     const newSort = event.target.value;
     setSortOrder(newSort);
@@ -41,6 +27,19 @@ export default function DashboardPage({ invoice, sort, summary }: { invoice: Inv
     }
     window.location.search = params.toString();
   };
+      const fetchInvoices = async () => {
+        const { data, error } = await supabase.rpc('get_summary_data_by_date_range', {
+          start_date: startDate,
+          end_date: endDate,
+        });
+
+        if (error) {
+          console.error('Error fetching filtered invoices:', error);
+        } else {
+          // setInvoices(data ||invoice);
+          console.log(data,"dat")
+        }
+      };
 
   const handleUploadExcel = async (data: { invoice: Invoice; orders: any[]; items: any[] }) => {
     try {

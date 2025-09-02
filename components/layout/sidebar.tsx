@@ -38,9 +38,13 @@ export default function Sidebar({ mobileOpen, handleDrawerToggle }: SidebarProps
     { text: "Dashboard", icon: <DashboardIcon />, href: "/dashboard" },
     { text: "Invoices", icon: <InvoiceIcon />, href: "/invoices" },
   ]
-
+  if (user?.role !== 'viewer') {
+    menuItems.push({ text: "Data Summary", icon: <InvoiceIcon />, href: "/data-summary" })
+     menuItems.push({ text: "Find Consignee", icon: <InvoiceIcon />, href: "/find-condignee" })
+  }
   // Only show user management for admins
   if (user?.role === "admin") {
+
     menuItems.push({ text: "User Management", icon: <UsersIcon />, href: "/users" })
     menuItems.push({ text: "Pending Changes", icon: <WorkHistory />, href: "/admin/pending-changes" })
     menuItems.push({ text: "Contact Submissions", icon: <ContactIcon />, href: "/contact-submissions" })
@@ -57,7 +61,7 @@ export default function Sidebar({ mobileOpen, handleDrawerToggle }: SidebarProps
       <List>
         {menuItems.map((item) => (
           <ListItem key={item.text} disablePadding>
-            <ListItemButton  component={Link} href={item.href} selected={pathname === item.href}>
+            <ListItemButton component={Link} href={item.href} selected={pathname === item.href}>
               <ListItemIcon>{item.icon}</ListItemIcon>
               <ListItemText primary={item.text} />
             </ListItemButton>

@@ -1,328 +1,676 @@
-export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[]
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[]
 
-export interface Database {
+export type Database = {
+  // Allows to automatically instantiate createClient with right options
+  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
+  __InternalSupabase: {
+    PostgrestVersion: "12.2.3 (519615d)"
+  }
   public: {
     Tables: {
-      invoices: {
-        Row: {
-          id: string
-          invoice_number: string
-          created_by: string
-          created_at: string
-          total_shipments: number
-          total_amount: number
-          total_paid: number
-          status: string
-          cheque_number: string | null
-          cheque_date: string | null
-        }
-        Insert: {
-          id?: string
-          invoice_number: string
-          created_by: string
-          created_at?: string
-          total_shipments: number
-          total_amount: number
-          total_paid?: number
-          status?: string
-          cheque_number: string | null
-          cheque_date: string | null
-        }
-        Update: {
-          id?: string
-          invoice_number?: string
-          created_by?: string
-          created_at?: string
-          total_shipments?: number
-          total_amount?: number
-          total_paid?: number
-          status?: string
-          cheque_number: string | null
-          cheque_date: string | null
-        }
-      }
-      orders: {
-        Row: {
-          id: string
-          order_id: string
-          invoice_id: string
-          tracking_id: string
-          booking_date: string
-          consignee_name: string
-          consignee_address: string
-          consignee_phone: string
-          consignee_city: string
-          cod_amount: number
-          total_weight: number
-          status: string
-          payment_status: string
-          invoice_number: string | null
-          payment_id: string | null
-          created_at: string
-          updated_at: string
-        }
-        Insert: {
-          id?: string
-          order_id: string
-          invoice_id: string
-          tracking_id: string
-          booking_date: string
-          consignee_name: string
-          consignee_address: string
-          consignee_phone: string
-          consignee_city: string
-          cod_amount: number
-          total_weight: number
-          status: string
-          payment_status: string
-          invoice_number?: string | null
-          payment_id?: string | null
-          created_at?: string
-          updated_at?: string
-        }
-        Update: {
-          id?: string
-          order_id?: string
-          invoice_id?: string
-          tracking_id?: string
-          booking_date?: string
-          consignee_name?: string
-          consignee_address?: string
-          consignee_phone?: string
-          consignee_city?: string
-          cod_amount?: number
-          total_weight?: number
-          status?: string
-          payment_status?: string
-          invoice_number?: string | null
-          payment_id?: string | null
-          created_at?: string
-          updated_at?: string
-        }
-      }
-      pending_order_changes: {
-        Row: {
-          id: string
-          order_id: string
-          original_data: Json
-          new_data: Json
-          requested_by: string
-          requested_at: string
-          status: string
-          reviewed_by: string | null
-          reviewed_at: string | null
-          comments: string | null
-        }
-        Insert: {
-          id?: string
-          order_id: string
-          original_data: Json
-          new_data: Json
-          requested_by: string
-          requested_at?: string
-          status?: string
-          reviewed_by?: string | null
-          reviewed_at?: string | null
-          comments?: string | null
-        }
-        Update: {
-          id?: string
-          order_id?: string
-          original_data?: Json
-          new_data?: Json
-          requested_by?: string
-          requested_at?: string
-          status?: string
-          reviewed_by?: string | null
-          reviewed_at?: string | null
-          comments?: string | null
-        }
-      }
-      pending_order_item_changes: {
-        Row: {
-          id: string
-          pending_order_change_id: string
-          order_item_id: string | null
-          action: string
-          original_data: Json | null
-          new_data: Json | null
-        }
-        Insert: {
-          id?: string
-          pending_order_change_id: string
-          order_item_id?: string | null
-          action: string
-          original_data?: Json | null
-          new_data?: Json | null
-        }
-        Update: {
-          id?: string
-          pending_order_change_id?: string
-          order_item_id?: string | null
-          action?: string
-          original_data?: Json | null
-          new_data?: Json | null
-        }
-      }
-      order_items: {
-        Row: {
-          id: string
-          order_id: string
-          product_description: string
-          product_detail: string
-          quantity: number
-          weight: number
-          created_at: string
-        }
-        Insert: {
-          id?: string
-          order_id: string
-          product_detail: string
-          product_description: string
-          quantity: number
-          weight: number
-          created_at?: string
-        }
-        Update: {
-          id?: string
-          order_id?: string
-          product_detail?: string
-          product_description?: string
-          quantity?: number
-          weight?: number
-          created_at?: string
-        }
-      }
-      status_history: {
-        Row: {
-          id: string
-          order_id: string
-          status: string
-          updated_by: string
-          created_at: string
-        }
-        Insert: {
-          id?: string
-          order_id: string
-          status: string
-          updated_by: string
-          created_at?: string
-        }
-        Update: {
-          id?: string
-          order_id?: string
-          status?: string
-          updated_by?: string
-          created_at?: string
-        }
-      }
-      shipper_advice_history: {
-        Row: {
-          id: string
-          order_id: string
-          advice: string
-          updated_by: string
-          created_at: string
-        }
-        Insert: {
-          id?: string
-          order_id: string
-          advice: string
-          updated_by: string
-          created_at?: string
-        }
-        Update: {
-          id?: string
-          order_id?: string
-          advice?: string
-          updated_by?: string
-          created_at?: string
-        }
-      }
-      users: {
-        Row: {
-          id: string
-          email: string
-          name: string
-          role: string
-          active: boolean
-          has_2fa_enabled: boolean
-          created_at: string
-        }
-        Insert: {
-          id: string
-          email: string
-          name: string
-          role?: string
-          active?: boolean
-          has_2fa_enabled?: boolean
-          created_at?: string
-        }
-        Update: {
-          id?: string
-          email?: string
-          name?: string
-          role?: string
-          active?: boolean
-          has_2fa_enabled?: boolean
-          created_at?: string
-        }
-      }
       contact_submissions: {
         Row: {
-          id: string
-          name: string
+          created_at: string | null
           email: string
-          phone: string | null
+          id: string
           message: string
-          status: string
+          name: string
           notes: string | null
-          created_at: string
-          updated_at: string
+          phone: string | null
+          status: string
+          updated_at: string | null
         }
         Insert: {
-          id?: string
-          name: string
+          created_at?: string | null
           email: string
-          phone?: string | null
+          id?: string
           message: string
-          status?: string
+          name: string
           notes?: string | null
-          created_at?: string
-          updated_at?: string
+          phone?: string | null
+          status?: string
+          updated_at?: string | null
         }
         Update: {
-          id?: string
-          name?: string
+          created_at?: string | null
           email?: string
-          phone?: string | null
+          id?: string
           message?: string
-          status?: string
+          name?: string
           notes?: string | null
-          created_at?: string
-          updated_at?: string
+          phone?: string | null
+          status?: string
+          updated_at?: string | null
         }
+        Relationships: []
       }
       counters: {
         Row: {
+          current_value: number
           id: string
           name: string
-          current_value: number
-          updated_at: string
+          updated_at: string | null
         }
         Insert: {
+          current_value?: number
           id?: string
           name: string
-          current_value: number
-          updated_at?: string
+          updated_at?: string | null
         }
         Update: {
+          current_value?: number
           id?: string
           name?: string
-          current_value?: number
-          updated_at?: string
+          updated_at?: string | null
         }
+        Relationships: []
       }
+      invoices: {
+        Row: {
+          cheque_date: string | null
+          cheque_number: string | null
+          created_at: string | null
+          created_by: string
+          id: string
+          invoice_number: string
+          status: string
+          total_amount: number
+          total_paid: number
+          total_shipments: number
+        }
+        Insert: {
+          cheque_date?: string | null
+          cheque_number?: string | null
+          created_at?: string | null
+          created_by: string
+          id?: string
+          invoice_number: string
+          status?: string
+          total_amount?: number
+          total_paid?: number
+          total_shipments?: number
+        }
+        Update: {
+          cheque_date?: string | null
+          cheque_number?: string | null
+          created_at?: string | null
+          created_by?: string
+          id?: string
+          invoice_number?: string
+          status?: string
+          total_amount?: number
+          total_paid?: number
+          total_shipments?: number
+        }
+        Relationships: []
+      }
+      order_items: {
+        Row: {
+          created_at: string
+          id: string
+          order_id: string
+          product_description: string
+          product_detail: string | null
+          quantity: number
+          weight: number
+        }
+        Insert: {
+          created_at?: string
+          id: string
+          order_id: string
+          product_description: string
+          product_detail?: string | null
+          quantity: number
+          weight: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          order_id?: string
+          product_description?: string
+          product_detail?: string | null
+          quantity?: number
+          weight?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "order_items_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      orders: {
+        Row: {
+          booking_date: string
+          cod_amount: number
+          consignee_address: string
+          consignee_city: string
+          consignee_name: string
+          consignee_phone: string
+          created_at: string
+          id: string
+          invoice_id: string | null
+          invoice_number: string | null
+          order_id: string | null
+          payment_id: string | null
+          payment_status: string
+          status: string
+          total_weight: number
+          tracking_id: string | null
+          tracking_number: string | null
+          updated_at: string
+          updated_by: string | null
+        }
+        Insert: {
+          booking_date: string
+          cod_amount: number
+          consignee_address: string
+          consignee_city: string
+          consignee_name: string
+          consignee_phone: string
+          created_at?: string
+          id: string
+          invoice_id?: string | null
+          invoice_number?: string | null
+          order_id?: string | null
+          payment_id?: string | null
+          payment_status: string
+          status: string
+          total_weight: number
+          tracking_id?: string | null
+          tracking_number?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Update: {
+          booking_date?: string
+          cod_amount?: number
+          consignee_address?: string
+          consignee_city?: string
+          consignee_name?: string
+          consignee_phone?: string
+          created_at?: string
+          id?: string
+          invoice_id?: string | null
+          invoice_number?: string | null
+          order_id?: string | null
+          payment_id?: string | null
+          payment_status?: string
+          status?: string
+          total_weight?: number
+          tracking_id?: string | null
+          tracking_number?: string | null
+          updated_at?: string
+          updated_by?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "orders_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      payment_history: {
+        Row: {
+          cheque_date: string | null
+          cheque_number: string | null
+          created_at: string | null
+          created_by: string
+          id: string
+          invoice_id: string
+          payment_amount: number
+          payment_date: string
+          updated_at: string | null
+        }
+        Insert: {
+          cheque_date?: string | null
+          cheque_number?: string | null
+          created_at?: string | null
+          created_by: string
+          id?: string
+          invoice_id: string
+          payment_amount: number
+          payment_date?: string
+          updated_at?: string | null
+        }
+        Update: {
+          cheque_date?: string | null
+          cheque_number?: string | null
+          created_at?: string | null
+          created_by?: string
+          id?: string
+          invoice_id?: string
+          payment_amount?: number
+          payment_date?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payment_history_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payment_history_invoice_id_fkey"
+            columns: ["invoice_id"]
+            isOneToOne: false
+            referencedRelation: "invoices"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pending_order_changes: {
+        Row: {
+          comments: string | null
+          id: string
+          new_data: Json
+          order_id: string
+          original_data: Json
+          requested_at: string | null
+          requested_by: string
+          reviewed_at: string | null
+          reviewed_by: string | null
+          status: string
+        }
+        Insert: {
+          comments?: string | null
+          id?: string
+          new_data: Json
+          order_id: string
+          original_data: Json
+          requested_at?: string | null
+          requested_by: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+        }
+        Update: {
+          comments?: string | null
+          id?: string
+          new_data?: Json
+          order_id?: string
+          original_data?: Json
+          requested_at?: string | null
+          requested_by?: string
+          reviewed_at?: string | null
+          reviewed_by?: string | null
+          status?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pending_order_changes_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pending_order_changes_requested_by_fkey"
+            columns: ["requested_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pending_order_changes_reviewed_by_fkey"
+            columns: ["reviewed_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      pending_order_item_changes: {
+        Row: {
+          action: string
+          id: string
+          new_data: Json | null
+          order_item_id: string | null
+          original_data: Json | null
+          pending_order_change_id: string
+        }
+        Insert: {
+          action: string
+          id?: string
+          new_data?: Json | null
+          order_item_id?: string | null
+          original_data?: Json | null
+          pending_order_change_id: string
+        }
+        Update: {
+          action?: string
+          id?: string
+          new_data?: Json | null
+          order_item_id?: string | null
+          original_data?: Json | null
+          pending_order_change_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "pending_order_item_changes_order_item_id_fkey"
+            columns: ["order_item_id"]
+            isOneToOne: false
+            referencedRelation: "order_items"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "pending_order_item_changes_pending_order_change_id_fkey"
+            columns: ["pending_order_change_id"]
+            isOneToOne: false
+            referencedRelation: "pending_order_changes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      shipper_advice_history: {
+        Row: {
+          advice: string
+          created_at: string
+          id: string
+          order_id: string
+          updated_by: string
+        }
+        Insert: {
+          advice: string
+          created_at?: string
+          id: string
+          order_id: string
+          updated_by: string
+        }
+        Update: {
+          advice?: string
+          created_at?: string
+          id?: string
+          order_id?: string
+          updated_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shipper_advice_history_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shipper_advice_history_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      status_history: {
+        Row: {
+          created_at: string
+          id: string
+          order_id: string
+          status: string
+          updated_by: string
+        }
+        Insert: {
+          created_at?: string
+          id: string
+          order_id: string
+          status: string
+          updated_by: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          order_id?: string
+          status?: string
+          updated_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "status_history_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "status_history_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      users: {
+        Row: {
+          active: boolean
+          created_at: string
+          email: string
+          id: string
+          name: string
+          role: string
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          email: string
+          id: string
+          name: string
+          role?: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          email?: string
+          id?: string
+          name?: string
+          role?: string
+        }
+        Relationships: []
+      }
+    }
+    Views: {
+      [_ in never]: never
+    }
+    Functions: {
+      generate_invoice_number: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      generate_tracking_id: {
+        Args: Record<PropertyKey, never>
+        Returns: string
+      }
+      get_summary_data: {
+        Args: { timeframe: string }
+        Returns: Json
+      }
+      is_admin: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      preview_invoice_amount_changes: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          active_orders_count: number
+          cancelled_orders_count: number
+          current_status: string
+          current_total_amount: number
+          current_total_paid: number
+          invoice_id: string
+          invoice_number: string
+          new_status: string
+          new_total_amount: number
+          new_total_paid: number
+        }[]
+      }
+      recalculate_all_invoice_totals: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          invoice_id: string
+          new_status: string
+          new_total_amount: number
+          old_status: string
+          old_total_amount: number
+        }[]
+      }
+      recalculate_invoice_amounts: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          invoice_id: string
+          new_total_amount: number
+          new_total_paid: number
+          old_total_amount: number
+          old_total_paid: number
+          updated: boolean
+        }[]
+      }
+      update_invoice_amounts_for_cancelled_orders: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+    }
+    Enums: {
+      [_ in never]: never
+    }
+    CompositeTypes: {
+      [_ in never]: never
     }
   }
 }
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never = never,
+> = DefaultSchemaEnumNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never,
+> = PublicCompositeTypeNameOrOptions extends {
+  schema: keyof DatabaseWithoutInternals
+}
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
+
+export const Constants = {
+  public: {
+    Enums: {},
+  },
+} as const
