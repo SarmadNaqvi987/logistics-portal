@@ -63,11 +63,12 @@ export default function DashboardPage() {
     (invoice.orders || []).forEach((order: any) => {
       const orderBase = {
         order_status: order.status,
+        comments:order.reason||"",
         Tracking_Number:order.tracking_id||"",
         consignee_name:order.consignee_name,
         consignee_phone:order.consignee_phone,
         consignee_address:order.consignee_address,
-        resaon:order.reason||"",
+        
       };
 
       (order.order_items || []).forEach((item: any) => {
