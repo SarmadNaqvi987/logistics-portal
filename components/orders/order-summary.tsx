@@ -748,10 +748,10 @@ export default function OrderSummary({
       </Grid>
       {/* Cancel Reason Dialog */}
       <Dialog open={cancelDialogOpen} onClose={() => setCancelDialogOpen(false)} maxWidth="sm" fullWidth>
-        <DialogTitle>Cancellation Reason</DialogTitle>
+        <DialogTitle>Cancellation Comments</DialogTitle>
         <DialogContent>
           <TextField
-            label="Reason"
+            label="Comments"
             fullWidth
             multiline
             minRows={3}
