@@ -110,7 +110,7 @@ setTableOrders(prev=>prev.map(o=>o.id===orderId ? {...o,payment_status:newPaymen
               <TableCell>Consignee Phone</TableCell>
               <TableCell>City</TableCell>
               <TableCell>COD Amount</TableCell>
-               <TableCell>Reason</TableCell>
+               <TableCell>Comments</TableCell>
               <TableCell>Status</TableCell>
               <TableCell>Payment</TableCell>
               <TableCell align="center">Actions</TableCell>
