@@ -18,12 +18,18 @@ import {
   Tooltip,
   Select,
   MenuItem,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  TextField,
+  Button,
 } from "@mui/material"
 import { Visibility as VisibilityIcon, Download as DownloadIcon, QrCode as QrCodeIcon } from "@mui/icons-material"
 import type { Order, OrderStatus, PaymentStatus } from "@/types"
 import { formatCurrency, formatDate } from "@/lib/utils"
 import { updateOrderStatus, updatePaymentStatus } from "@/app/app/actions/orders"
-import toast,{Toaster} from 'react-hot-toast'
+import toast, { Toaster } from "react-hot-toast"
 interface OrderTableProps {
   orders: Order[]
   showInvoiceColumn?: boolean
@@ -39,20 +45,40 @@ export default function OrderTable({
   onDownloadPDF,
   onPrintShippingLabel,
 }: OrderTableProps) {
-const [tableorders,setTableOrders]=useState(orders)
+  const [tableOrders, setTableOrders] = useState(orders)
   const [page, setPage] = useState(0)
   const [rowsPerPage, setRowsPerPage] = useState(10)
   const [isPending, startTransition] = useTransition()
   const [editingStatusId, setEditingStatusId] = useState<string | null>(null)
   const [editingPaymentId, setEditingPaymentId] = useState<string | null>(null)
+  const [cancelReason, setCancelReason] = useState("")
+  const [cancelDialogOpen, setCancelDialogOpen] = useState(false)
+  const [cancelOrder, setCancelOrder] = useState<Order | null>(null)
   const handleStatusId = (orderID: string | null) => setEditingStatusId(orderID)
   const handlePaymentId = (orderID: string | null) => setEditingPaymentId(orderID)
-  const handleStatusChange = (orderId: string, newStatus: OrderStatus, currentPath: string) => {
+  const handleStatusChange = (
+    orderId: string,
+    newStatus: OrderStatus,
+    currentPath: string,
+    reason?: string,
+    onSuccess?: () => void
+  ) => {
     startTransition(() => {
-      updateOrderStatus(orderId, newStatus, currentPath)
+      updateOrderStatus(orderId, newStatus, currentPath, reason)
         .then(() => {
           toast.success("Status updated")
-setTableOrders(prev=>prev.map(o=>o.id===orderId ? {...o,status:newStatus}:o))
+          setTableOrders((prev) =>
+            prev.map((o) =>
+              o.id === orderId
+                ? {
+                    ...o,
+                    status: newStatus,
+                    reason: newStatus === "Cancelled" ? (reason ?? "") : "",
+                  }
+                : o
+            )
+          )
+          onSuccess?.()
           //window.location.reload() // optional, not always needed if you're using SWR or revalidatePath
         })
         .catch(() => toast.error("Failed to update status"))
@@ -65,10 +91,42 @@ setTableOrders(prev=>prev.map(o=>o.id===orderId ? {...o,status:newStatus}:o))
         .then(() => {
           toast.success("Payment updated")
           //window.location.reload()
-setTableOrders(prev=>prev.map(o=>o.id===orderId ? {...o,payment_status:newPayment}:o))
+          setTableOrders((prev) =>
+            prev.map((o) => (o.id === orderId ? { ...o, payment_status: newPayment } : o))
+          )
         })
         .catch(() => toast.error("Failed to update payment"))
     })
+  }
+
+  const openCancelDialog = (order: Order) => {
+    setCancelOrder(order)
+    setCancelReason(order.reason ?? "")
+    setCancelDialogOpen(true)
+  }
+
+  const closeCancelDialog = () => {
+    setCancelDialogOpen(false)
+    setCancelOrder(null)
+    setCancelReason("")
+  }
+
+  const handleCancelSubmit = () => {
+    if (!cancelOrder) return
+
+    const trimmedReason = cancelReason.trim()
+    if (!trimmedReason) return
+
+    handleStatusChange(
+      cancelOrder.id,
+      "Cancelled",
+      `/invoices/${cancelOrder.invoice_id}`,
+      trimmedReason,
+      () => {
+        closeCancelDialog()
+        handleStatusId(null)
+      }
+    )
   }
   const handleChangePage = (_: unknown, newPage: number) => {
     setPage(newPage)
@@ -93,12 +151,9 @@ setTableOrders(prev=>prev.map(o=>o.id===orderId ? {...o,payment_status:newPaymen
         return "default"
     }
   }
-
-  console.log(editingStatusId, "edit status")
-
   return (
     <Paper sx={{ width: "100%", overflow: "hidden" }}>
-      <Toaster/>
+      <Toaster />
       <TableContainer sx={{ maxHeight: 440 }}>
         <Table stickyHeader aria-label="orders table">
           <TableHead>
@@ -117,7 +172,7 @@ setTableOrders(prev=>prev.map(o=>o.id===orderId ? {...o,payment_status:newPaymen
             </TableRow>
           </TableHead>
           <TableBody>
-            {tableorders.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage).map((order) => (
+            {tableOrders.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage).map((order) => (
               <TableRow hover key={order.id}>
                 {showTrackingColumn && <TableCell>{order.tracking_id}</TableCell>}
                 {showInvoiceColumn && <TableCell>{order.invoice_number}</TableCell>}
@@ -126,61 +181,77 @@ setTableOrders(prev=>prev.map(o=>o.id===orderId ? {...o,payment_status:newPaymen
                 <TableCell>{order.consignee_phone}</TableCell>
                 <TableCell>{order.consignee_city}</TableCell>
                 <TableCell>{formatCurrency(order.cod_amount)}</TableCell>
-                <TableCell>{order.reason}</TableCell>
+                <TableCell>{order.reason || "N/A"}</TableCell>
                 <TableCell>
-                  {editingStatusId === order.id ?
+                  {editingStatusId === order.id ? (
                     <Select
                       value={order.status}
                       size="small"
                       autoFocus
                       onBlur={() => handleStatusId(null)}
                       onChange={(e) => {
-                        handleStatusChange(order.id, e.target.value as OrderStatus, `/invoices/${order.invoice_id}`)
-                        handleStatusId(null)
+                        const selectedStatus = e.target.value as OrderStatus
+
+                        if (selectedStatus === "Cancelled") {
+                          openCancelDialog(order)
+                          handleStatusId(null)
+                          return
+                        }
+
+                        handleStatusChange(
+                          order.id,
+                          selectedStatus,
+                          `/invoices/${order.invoice_id}`,
+                          undefined,
+                          () => handleStatusId(null)
+                        )
                       }}
                       sx={{ minWidth: 120 }}
                     >
-                      {["Delivered", 'Cancelled', 'In Transit', 'Re Attempt'].map((status) => (
+                      {["Delivered", "Cancelled", "In Transit", "Re Attempt"].map((status) => (
                         <MenuItem key={status} value={status}>
                           {status}
                         </MenuItem>
                       ))}
                     </Select>
-
-                    : <Chip
+                  ) : (
+                    <Chip
                       label={order.status}
                       onClick={() => handleStatusId(order.id)}
                       color={getStatusColor(order.status) as "success" | "info" | "error" | "default"}
                       size="small"
-                      sx={{ cursor: 'pointer' }}
-                    />}
+                      sx={{ cursor: "pointer" }}
+                    />
+                  )}
                 </TableCell>
                 <TableCell>
-                  {editingPaymentId === order.id ?
-                   <Select
+                  {editingPaymentId === order.id ? (
+                    <Select
                       value={order.payment_status}
                       size="small"
                       autoFocus
                       onBlur={() => handlePaymentId(null)}
                       onChange={(e) => {
                         handlePaymentChange(order.id, e.target.value as PaymentStatus, `/invoices/${order.invoice_id}`)
-                        handleStatusId(null)
+                        handlePaymentId(null)
                       }}
                       sx={{ minWidth: 120 }}
                     >
-                      {["Cash", 'Online', 'N/A'].map((status) => (
+                      {["Cash", "Online", "N/A"].map((status) => (
                         <MenuItem key={status} value={status}>
                           {status}
                         </MenuItem>
                       ))}
                     </Select>
-                  :<Chip
-                    label={order.payment_status}
-                    color={(order.payment_status === 'Cash' || order.payment_status === 'Online') ? "success" : "default"}
-                    onClick={() =>  handlePaymentId(order.id) }
-                    sx={{ cursor: 'pointer' }}
-                    size="small"
-                  />}
+                  ) : (
+                    <Chip
+                      label={order.payment_status}
+                      color={order.payment_status === "Cash" || order.payment_status === "Online" ? "success" : "default"}
+                      onClick={() => handlePaymentId(order.id)}
+                      sx={{ cursor: "pointer" }}
+                      size="small"
+                    />
+                  )}
                 </TableCell>
                 <TableCell align="center">
                   <Tooltip title="View Details">
@@ -211,7 +282,7 @@ setTableOrders(prev=>prev.map(o=>o.id===orderId ? {...o,payment_status:newPaymen
         </Table>
       </TableContainer>
       <TablePagination
-        rowsPerPageOptions={[10, 25,50, 100]}
+        rowsPerPageOptions={[10, 25, 50, 100]}
         component="div"
         count={orders.length}
         rowsPerPage={rowsPerPage}
@@ -219,6 +290,35 @@ setTableOrders(prev=>prev.map(o=>o.id===orderId ? {...o,payment_status:newPaymen
         onPageChange={handleChangePage}
         onRowsPerPageChange={handleChangeRowsPerPage}
       />
+      <Dialog open={cancelDialogOpen} onClose={closeCancelDialog} fullWidth maxWidth="sm">
+        <DialogTitle>Cancel Order</DialogTitle>
+        <DialogContent>
+          <TextField
+            autoFocus
+            margin="dense"
+            label="Cancellation Reason"
+            value={cancelReason}
+            onChange={(event) => setCancelReason(event.target.value)}
+            fullWidth
+            multiline
+            minRows={3}
+            disabled={isPending}
+            placeholder="Describe why the order is cancelled"
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={closeCancelDialog} disabled={isPending}>
+            Close
+          </Button>
+          <Button
+            onClick={handleCancelSubmit}
+            disabled={isPending || !cancelReason.trim()}
+            variant="contained"
+          >
+            Save
+          </Button>
+        </DialogActions>
+      </Dialog>
     </Paper>
   )
 }

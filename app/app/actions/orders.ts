@@ -5,8 +5,26 @@ import { revalidatePath } from 'next/cache'
 import { OrderStatus, PaymentStatus } from '@/types'
 import { supabase } from '@/lib/supabase'
 
-export async function updateOrderStatus(orderId: string, status: OrderStatus, pagePath: string) {
-  const { error } = await supabase.from('orders').update({ status }).eq('id', orderId)
+export async function updateOrderStatus(
+  orderId: string,
+  status: OrderStatus,
+  pagePath: string,
+  reason?: string
+) {
+  const updates: {
+    status: OrderStatus
+    reason?: string | null
+  } = {
+    status,
+  }
+
+  if (status === 'Cancelled') {
+    updates.reason = reason ?? null
+  } else {
+    updates.reason = null
+  }
+
+  const { error } = await supabase.from('orders').update(updates).eq('id', orderId)
   if (error) throw error
 
   await supabase.from('status_history').insert({
