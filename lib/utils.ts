@@ -395,7 +395,7 @@ async function addShippingLabelToPDF(doc: jsPDF, order: Order, startY = 0, scale
 
   // QR Code
   // QR Code (Bigger)
-  const qrData = `Tracking Number : ${order.tracking_id}, Name : ${order.consignee_name}, Amount : ${order.cod_amount}`
+  const qrData = `Tracking Number : ${order.tracking_id}, Name : ${order.consignee_name}, Amount : ${order.cod_amount}, Phone : ${order.consignee_phone}, Address : ${order.consignee_address}`
   const qrY = shipmentY + 10 * scale
   const qrCode = await QRCode.toDataURL(JSON.stringify(qrData), {
     errorCorrectionLevel: "M",
