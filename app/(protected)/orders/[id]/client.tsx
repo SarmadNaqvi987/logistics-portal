@@ -1,8 +1,9 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { useParams } from "next/navigation"
+import { useParams, useRouter } from "next/navigation"
 import { Container, Box, CircularProgress, Alert } from "@mui/material"
+import { toast } from "react-hot-toast"
 import { supabase } from "@/lib/supabase"
 import type {
   Order,
@@ -19,10 +20,10 @@ import { useAuth } from "@/components/auth-provider"
 export default function OrderDetailPage({orderData,OrderItemData,adviceData,statusData}: {orderData: Order,OrderItemData: OrderItem[],adviceData: ShipperAdviceHistory[],statusData: StatusHistory[]}) {
   const { id } = useParams()
   const { user } = useAuth()
+  const router = useRouter()
 
   const [order, setOrder] = useState<Order | null>({...orderData,items: OrderItemData})
 
-    console.log("user", order)
   const [orderItems, setOrderItems] = useState<OrderItem[]>(OrderItemData)
   const [statusHistory, setStatusHistory] = useState<StatusHistory[]>(statusData)
   const [shipperAdviceHistory, setShipperAdviceHistory] = useState<ShipperAdviceHistory[]>(adviceData)
@@ -71,7 +72,12 @@ export default function OrderDetailPage({orderData,OrderItemData,adviceData,stat
       if(reason){
         payload.reason = reason
       }
-      const { error: updateError } = await supabase.from("orders").update(payload).eq("id", orderId)
+      let updateQuery = supabase.from("orders").update(payload).eq("id", orderId)
+      const companyId = order?.company_id ?? user?.company_id ?? null
+      if (companyId) {
+        updateQuery = updateQuery.eq("company_id", companyId)
+      }
+      const { error: updateError } = await updateQuery
       if (updateError) throw updateError
 
       // Add to status history
@@ -81,18 +87,21 @@ export default function OrderDetailPage({orderData,OrderItemData,adviceData,stat
         status,
         updated_by: user?.id || "",
         created_at: new Date().toISOString(),
+        company_id: companyId,
       }
       if (reason) {
         insertPayload.reason = reason
       }
+      insertPayload.company_id = companyId
       const { error: historyError } = await supabase.from("status_history").insert(insertPayload)
       if (historyError) throw historyError
 
       // Refresh order details
-      //   fetchOrderDetails(orderId)
-      window.location.reload()
-    } catch (error) {
+      toast.success("Order status updated")
+      router.refresh()
+    } catch (error: any) {
       console.error("Error updating status:", error)
+      toast.error(error.message || "Failed to update status")
       throw error
     }
   }
@@ -105,7 +114,7 @@ export default function OrderDetailPage({orderData,OrderItemData,adviceData,stat
   ) => {
     try {
       // Update order payment status
-      const { error } = await supabase
+      let updateQuery = supabase
         .from("orders")
         .update({
           payment_status: paymentStatus,
@@ -113,20 +122,29 @@ export default function OrderDetailPage({orderData,OrderItemData,adviceData,stat
           payment_id: paymentId || null,
         })
         .eq("id", orderId)
+      const companyId = order?.company_id ?? user?.company_id ?? null
+      if (companyId) {
+        updateQuery = updateQuery.eq("company_id", companyId)
+      }
+
+      const { error } = await updateQuery
 
       if (error) throw error
 
       // Refresh order details
-    //   fetchOrderDetails(orderId)
-     window.location.reload()
-    } catch (error) {
+      toast.success("Payment status updated")
+      router.refresh()
+    } catch (error: any) {
       console.error("Error updating payment status:", error)
+      toast.error(error.message || "Failed to update payment status")
       throw error
     }
   }
 
   const handleUpdateShipperAdvice = async (orderId: string, advice: ShipperAdvice) => {
     try {
+      const companyId = order?.company_id ?? user?.company_id ?? null
+
       // Add to shipper advice history
       const { error } = await supabase.from("shipper_advice_history").insert({
         id: crypto.randomUUID(),
@@ -134,15 +152,17 @@ export default function OrderDetailPage({orderData,OrderItemData,adviceData,stat
         advice,
         updated_by: user?.id || "",
         created_at: new Date().toISOString(),
+        company_id: companyId,
       })
 
       if (error) throw error
 
       // Refresh order details
-    //   fetchOrderDetails(orderId)
-     window.location.reload()
-    } catch (error) {
+      toast.success("Shipper advice updated")
+      router.refresh()
+    } catch (error: any) {
       console.error("Error updating shipper advice:", error)
+      toast.error(error.message || "Failed to update shipper advice")
       throw error
     }
   }

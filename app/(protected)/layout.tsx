@@ -1,30 +1,15 @@
 
-
 import Layout from "@/components/layout/layout"
-import { createServerComponentClient } from "@supabase/auth-helpers-nextjs"
-import { cookies } from "next/headers"
 import { AuthProvider } from "@/components/auth-provider"
+import { getServerUser } from "@/lib/server-auth"
+
 export default async function ProtectedLayout({
   children,
 }: {
   children: React.ReactNode
 }) {
-  const supabase = createServerComponentClient({ cookies })
-  const {
-    data: { session },
-  } = await supabase.auth.getSession()
+  const { user: userFromServer } = await getServerUser()
 
-  let userFromServer = null
-  // console.log("session", session)
-  if (session?.user) {
-    const { data: userData, error } = await supabase
-      .from("users")
-      .select("*")
-      .eq("id", session.user.id).maybeSingle()
-    // console.log("userData", userData,error)
-    userFromServer = userData
-    // console.log("userFromServer", userFromServer)
-  }
   return <AuthProvider userFromServer={userFromServer}>
     {
       !userFromServer ? 

@@ -1,122 +1,151 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useMemo, useState } from "react"
+import { useRouter } from "next/navigation"
+
 import { Container, Typography, Box, CircularProgress, Button, Alert } from "@mui/material"
 import { Add as AddIcon } from "@mui/icons-material"
+import { toast } from "react-hot-toast"
+
 import { supabase, supabaseAdmin } from "@/lib/supabase"
-import type { User } from "@/types"
+import type { Company, User } from "@/types"
 import UserTable from "@/components/users/user-table"
 import UserFormDialog from "@/components/users/user-form-dialog"
 import { useAuth } from "@/components/auth-provider"
 import { createUserOnServer } from "@/app/app/actions/users"
 
-export default function UsersPage({ usersData }: { usersData: User[] }) {
+type UsersPageProps = {
+  usersData: (User & { company?: Company | null })[]
+  companiesData: Company[]
+}
+
+export default function UsersPage({ usersData, companiesData }: UsersPageProps) {
+  const router = useRouter()
   const { user: currentUser } = useAuth()
-  const [users, setUsers] = useState<User[]>(usersData)
+  const [users, setUsers] = useState<(User & { company?: Company | null })[]>(usersData)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
 
+  const canManageUsers = useMemo(
+    () => (currentUser ? currentUser.role === "admin" || currentUser.role === "super_admin" : false),
+    [currentUser],
+  )
+
   useEffect(() => {
-    // Only admin users can access this page
-    console.log("currentUser", currentUser)
-    // setLoading(true)
-    if (currentUser?.role !== "admin") {
-      console.log("currentUser", currentUser)
+    setUsers(usersData)
+  }, [usersData])
+
+  useEffect(() => {
+    if (!currentUser) return
+
+    if (!canManageUsers) {
       setError("You do not have permission to access this page")
       setLoading(false)
       return
     }
+
+    setError(null)
     setLoading(false)
+  }, [currentUser, canManageUsers])
 
-    // fetchUsers()
-  }, [currentUser])
-
-  //   const fetchUsers = async () => {
-
-  //     try {
-
-
-  //     //   setUsers(data as User[])
-  //     } catch (error) {
-  //       console.error("Error fetching users:", error)
-  //       setError("Failed to load users. Please try again.")
-  //     } finally {
-  //       setLoading(false)
-  //     }
-  //   }
-
-  // Update the handleCreateUser function
-  const handleCreateUser = async (userData: Partial<User>, password?: string) => {
-    if (!password) return
-    console.log("userData", userData)
-    try {
-      // Create user in Supabase Auth with metadata
-      const data = await createUserOnServer(userData.email!, password)
-      if (!data) throw new Error("Failed to create user")
-      const { error: updateError } = await supabase
-        .from("users")
-        .update({
-          role: userData.role,
-          active: userData.active,
-        })
-        .eq("id", data.user.id)
-        console.log("data", data) 
-      if (updateError) throw updateError
-      console.log("updateCreateUser")
-      // Refresh users
-      //   fetchUsers()
-      window.location.reload()
-    } catch (error: any) {
-      console.error("Error creating user:", error)
-      throw error
+  const resolveCompanyId = (payload: Partial<User>) => {
+    if (payload.role === "super_admin") {
+      return null
     }
+
+    if (currentUser?.role === "super_admin") {
+      return payload.company_id ?? null
+    }
+
+    return currentUser?.company_id ?? null
   }
 
-  const handleEditUser = async (userData: Partial<User>, password?: string) => {
+  const handleCreateUser = async (userData: Partial<User>, password?: string) => {
+    if (!password) {
+      throw new Error("Password is required")
+    }
+
     try {
-      // Update user in users table
+      const targetCompanyId = resolveCompanyId(userData)
+
+      if (userData.role !== "super_admin" && !targetCompanyId) {
+        throw new Error("Company is required for non super admin users")
+      }
+
+      const result = await createUserOnServer(userData.email!, password)
+      if (!result?.user?.id) {
+        throw new Error("Failed to create user")
+      }
+
       const { error: updateError } = await supabase
         .from("users")
         .update({
           name: userData.name,
           role: userData.role,
           active: userData.active,
+          company_id: targetCompanyId,
+        })
+        .eq("id", result.user.id)
+
+      if (updateError) throw updateError
+
+      toast.success("User created successfully")
+      setCreateDialogOpen(false)
+      router.refresh()
+    } catch (err: any) {
+      console.error("Error creating user:", err)
+      toast.error(err.message || "Failed to create user")
+      throw err
+    }
+  }
+
+  const handleEditUser = async (userData: Partial<User>, password?: string) => {
+    try {
+      const targetCompanyId = resolveCompanyId(userData)
+
+      if (userData.role !== "super_admin" && !targetCompanyId) {
+        throw new Error("Company is required for non super admin users")
+      }
+
+      const { error: updateError } = await supabase
+        .from("users")
+        .update({
+          name: userData.name,
+          role: userData.role,
+          active: userData.active,
+          company_id: targetCompanyId,
         })
         .eq("id", userData.id)
 
       if (updateError) throw updateError
 
-      // Update password if provided
       if (password) {
         const { error: passwordError } = await supabaseAdmin.auth.admin.updateUserById(userData.id!, { password })
-
         if (passwordError) throw passwordError
       }
 
-      // Refresh users
-      window.location.reload()
-    } catch (error) {
-      console.error("Error updating user:", error)
-      throw error
+      toast.success("User updated successfully")
+      router.refresh()
+    } catch (err: any) {
+      console.error("Error updating user:", err)
+      toast.error(err.message || "Failed to update user")
+      throw err
     }
   }
 
   const handleResetPassword = async (userId: string) => {
     try {
-      // Generate a random password
       const tempPassword = Math.random().toString(36).slice(-8)
 
-      // Update user password
       const { error } = await supabaseAdmin.auth.admin.updateUserById(userId, { password: tempPassword })
 
       if (error) throw error
 
-      // Show the temporary password
-      alert(`Password has been reset to: ${tempPassword}`)
-    } catch (error) {
-      console.error("Error resetting password:", error)
-      alert("Failed to reset password. Please try again.")
+      toast.success(`Temporary password: ${tempPassword}`)
+    } catch (err: any) {
+      console.error("Error resetting password:", err)
+      toast.error(err.message || "Failed to reset password")
     }
   }
 
@@ -142,16 +171,31 @@ export default function UsersPage({ usersData }: { usersData: User[] }) {
           </Button>
         </Box>
 
-        {/* {loading ? (
+        {loading ? (
           <Box sx={{ display: "flex", justifyContent: "center", p: 4 }}>
             <CircularProgress />
           </Box>
-        ) : ( */}
-        <UserTable users={users} onEditUser={handleEditUser} onResetPassword={handleResetPassword} />
-        {/* )} */}
+        ) : (
+          <UserTable
+            users={users}
+            onEditUser={handleEditUser}
+            onResetPassword={handleResetPassword}
+            companies={companiesData}
+            showCompanyColumn={currentUser?.role === "super_admin"}
+            currentUserRole={currentUser?.role ?? null}
+            defaultCompanyId={currentUser?.company_id ?? null}
+          />
+        )}
       </Box>
 
-      <UserFormDialog open={createDialogOpen} onClose={() => setCreateDialogOpen(false)} onSubmit={handleCreateUser} />
+      <UserFormDialog
+        open={createDialogOpen}
+        onClose={() => setCreateDialogOpen(false)}
+        onSubmit={handleCreateUser}
+        companies={companiesData}
+        currentUserRole={currentUser?.role ?? null}
+        defaultCompanyId={currentUser?.company_id ?? null}
+      />
     </Container>
   )
 }

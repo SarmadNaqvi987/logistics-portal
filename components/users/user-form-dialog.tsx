@@ -2,7 +2,7 @@
 
 import type React from "react"
 
-import { useState } from "react"
+import { useEffect, useMemo, useState } from "react"
 import {
   Button,
   Dialog,
@@ -18,10 +18,11 @@ import {
   InputLabel,
   Select,
   MenuItem,
+  FormHelperText,
   type SelectChangeEvent,
 } from "@mui/material"
 import { Close as CloseIcon } from "@mui/icons-material"
-import type { User } from "@/types"
+import type { Company, User } from "@/types"
 
 interface UserFormDialogProps {
   open: boolean
@@ -29,18 +30,54 @@ interface UserFormDialogProps {
   onSubmit: (user: Partial<User>, password?: string) => Promise<void>
   user?: User
   isEdit?: boolean
+  companies?: Company[]
+  currentUserRole?: User["role"] | null
+  defaultCompanyId?: string | null
 }
 
-export default function UserFormDialog({ open, onClose, onSubmit, user, isEdit = false }: UserFormDialogProps) {
+export default function UserFormDialog({
+  open,
+  onClose,
+  onSubmit,
+  user,
+  isEdit = false,
+  companies = [],
+  currentUserRole = null,
+  defaultCompanyId = null,
+}: UserFormDialogProps) {
   const [formData, setFormData] = useState<Partial<User> & { password?: string }>({
     name: user?.name || "",
     email: user?.email || "",
     role: user?.role || "user",
     active: user?.active ?? true,
+    company_id: user?.company_id ?? defaultCompanyId ?? null,
     password: "",
   })
   const [loading, setLoading] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
+
+  useEffect(() => {
+    setFormData({
+      name: user?.name || "",
+      email: user?.email || "",
+      role: user?.role || "user",
+      active: user?.active ?? true,
+      company_id: user?.company_id ?? defaultCompanyId ?? null,
+      password: "",
+    })
+    setErrors({})
+  }, [user, defaultCompanyId, isEdit])
+
+  const availableRoles: User["role"][] = useMemo(() => {
+    const baseRoles: User["role"][] = ["viewer", "user", "admin"]
+    if (currentUserRole === "super_admin") {
+      return [...baseRoles, "super_admin"]
+    }
+    return baseRoles
+  }, [currentUserRole])
+
+  const showCompanySelect = companies.length > 0
+  const companySelectDisabled = currentUserRole !== "super_admin"
 
   const validate = () => {
     const newErrors: Record<string, string> = {}
@@ -59,6 +96,10 @@ export default function UserFormDialog({ open, onClose, onSubmit, user, isEdit =
       newErrors.password = "Password is required"
     } else if (!isEdit && formData.password && formData.password.length < 6) {
       newErrors.password = "Password must be at least 6 characters"
+    }
+
+    if (showCompanySelect && !companySelectDisabled && formData.role !== "super_admin" && !formData.company_id) {
+      newErrors.company_id = "Company is required"
     }
 
     setErrors(newErrors)
@@ -91,8 +132,34 @@ export default function UserFormDialog({ open, onClose, onSubmit, user, isEdit =
   const handleRoleChange = (e: SelectChangeEvent<string>) => {
     setFormData({
       ...formData,
-      role: e.target.value as "admin" | "user",
+      role: e.target.value as User["role"],
     })
+  }
+
+  const handleCompanyChange = (e: SelectChangeEvent<string>) => {
+    setFormData({
+      ...formData,
+      company_id: e.target.value || null,
+    })
+
+    if (errors.company_id) {
+      setErrors({
+        ...errors,
+        company_id: "",
+      })
+    }
+  }
+
+  const resetForm = () => {
+    setFormData({
+      name: user?.name || "",
+      email: user?.email || "",
+      role: user?.role || "user",
+      active: user?.active ?? true,
+      company_id: user?.company_id ?? defaultCompanyId ?? null,
+      password: "",
+    })
+    setErrors({})
   }
 
   const handleSubmit = async () => {
@@ -106,9 +173,11 @@ export default function UserFormDialog({ open, onClose, onSubmit, user, isEdit =
         email: formData.email,
         role: formData.role,
         active: formData.active,
+        company_id: formData.role === "super_admin" ? null : formData.company_id ?? defaultCompanyId ?? null,
       }
 
       await onSubmit(userData, !isEdit ? formData.password : undefined)
+      resetForm()
       onClose()
     } catch (error) {
       console.error("Error submitting user:", error)
@@ -198,12 +267,38 @@ export default function UserFormDialog({ open, onClose, onSubmit, user, isEdit =
             <FormControl fullWidth>
               <InputLabel>Role</InputLabel>
               <Select value={formData.role} label="Role" onChange={handleRoleChange}>
-                 <MenuItem value="viewer">Viewer</MenuItem>
-                <MenuItem value="user">User</MenuItem>
-                <MenuItem value="admin">Admin</MenuItem>
+                {availableRoles.map((roleOption) => (
+                  <MenuItem key={roleOption} value={roleOption}>
+                    {roleOption.replace("_", " ")}
+                  </MenuItem>
+                ))}
               </Select>
             </FormControl>
           </Grid>
+
+          {showCompanySelect && (
+            <Grid size={{ xs: 12 }}>
+              <FormControl fullWidth disabled={companySelectDisabled}>
+                <InputLabel>Company</InputLabel>
+                <Select
+                  value={formData.company_id ?? ""}
+                  label="Company"
+                  onChange={handleCompanyChange}
+                  error={!!errors.company_id}
+                >
+                  <MenuItem value="">
+                    <em>Select company</em>
+                  </MenuItem>
+                  {companies.map((company) => (
+                    <MenuItem key={company.id} value={company.id}>
+                      {company.name}
+                    </MenuItem>
+                  ))}
+                </Select>
+                {errors.company_id && <FormHelperText error>{errors.company_id}</FormHelperText>}
+              </FormControl>
+            </Grid>
+          )}
 
           <Grid size={{xs:12}}>
             <FormControlLabel

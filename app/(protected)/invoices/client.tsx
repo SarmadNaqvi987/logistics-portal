@@ -1,8 +1,8 @@
 
 "use client"
 
-import { useEffect, useState } from "react"
-import { Container, Typography, Box, CircularProgress, Button } from "@mui/material"
+import { useState } from "react"
+import { Container, Typography, Box, Button } from "@mui/material"
 import { CloudUpload as CloudUploadIcon } from "@mui/icons-material"
 import { supabase } from "@/lib/supabase"
 import type { Invoice } from "@/types"
@@ -10,6 +10,7 @@ import InvoiceTable from "@/components/invoices/invoice-table"
 import UploadExcelDialog from '@/components/invoices/upload-invoice-dialog'
 import { useAuth } from "@/components/auth-provider"
 import { useRouter } from "next/navigation"
+import { toast } from "react-hot-toast"
 
 export default function InvoicesPage({ invoicesdata }: { invoicesdata: Invoice[] }) {
     const { user } = useAuth()
@@ -41,38 +42,64 @@ export default function InvoicesPage({ invoicesdata }: { invoicesdata: Invoice[]
 
     const handleUploadExcel = async (data: { invoice: Invoice; orders: any[]; items: any[] }) => {
         try {
+            const companyId = user?.company_id || null
+
+            if (!companyId && user?.role !== "super_admin") {
+                throw new Error("You must be assigned to a company before uploading invoices.")
+            }
+
+            if (!companyId && user?.role === "super_admin") {
+                throw new Error("Select a company before uploading invoices.")
+            }
+
+            const invoicePayload = { ...data.invoice, company_id: companyId }
+            const ordersPayload = data.orders.map((order) => ({
+                ...order,
+                company_id: companyId,
+            }))
+            const itemsPayload = data.items.map((item) => ({
+                ...item,
+                company_id: companyId,
+            }))
+
             // Insert invoice
-            const { error: invoiceError } = await supabase.from("invoices").insert(data.invoice)
+            const { error: invoiceError } = await supabase.from("invoices").insert(invoicePayload)
 
             if (invoiceError) throw invoiceError
 
             // Insert orders
-            const { error: ordersError } = await supabase.from("orders").insert(data.orders)
+            const { error: ordersError } = await supabase.from("orders").insert(ordersPayload)
 
             if (ordersError) throw ordersError
 
             // Insert order items
-            const { error: itemsError } = await supabase.from("order_items").insert(data.items)
+            const { error: itemsError } = await supabase.from("order_items").insert(itemsPayload)
 
             if (itemsError) throw itemsError
 
             // Insert status history for each order
-            const statusHistory = data.orders.map((order) => ({
+            const statusHistory = ordersPayload.map((order) => ({
                 id: crypto.randomUUID(),
                 order_id: order.id,
                 status: order.status,
                 updated_by: user?.id || "",
                 created_at: new Date().toISOString(),
+                company_id: companyId,
             }))
 
             const { error: statusError } = await supabase.from("status_history").insert(statusHistory)
 
             if (statusError) throw statusError
-            window.location.reload()
+            toast.success("Invoice data uploaded successfully")
+            setUploadDialogOpen(false)
+            router.refresh()
             // Refresh invoices
             //   fetchInvoices()
         } catch (error) {
             console.error("Error uploading Excel data:", error)
+            if (error instanceof Error) {
+                toast.error(error.message)
+            }
             throw error
         }
     }

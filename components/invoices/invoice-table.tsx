@@ -63,7 +63,7 @@ export default function InvoiceTable({ invoices, onInvoiceUpdated }: InvoiceTabl
 
         // if (error) throw error
 
-        setIsAdmin(user.role === "admin")
+        setIsAdmin(user.role === "admin" || user.role === "super_admin")
       } catch (error) {
         console.error("Error checking user role:", error)
         setIsAdmin(false)
@@ -105,7 +105,7 @@ export default function InvoiceTable({ invoices, onInvoiceUpdated }: InvoiceTabl
       onInvoiceUpdated()
     }
   }
-
+  console.log("Rendering InvoiceTable with invoices:", invoices)
   return (
     <>
       <Paper sx={{ width: "100%", overflow: "hidden" }}>

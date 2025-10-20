@@ -76,7 +76,8 @@ export default function PartialPaymentDialog({ open, onClose, invoice, onInvoice
   const fetchPaymentHistory = async () => {
     setLoadingHistory(true)
     try {
-      const { data, error } = await supabase
+      const companyId = invoice.company_id ?? user?.company_id ?? null
+      let historyQuery = supabase
         .from("payment_history")
         .select(`
           *,
@@ -84,6 +85,12 @@ export default function PartialPaymentDialog({ open, onClose, invoice, onInvoice
         `)
         .eq("invoice_id", invoice.id)
         .order("created_at", { ascending: false })
+
+      if (companyId) {
+        historyQuery = historyQuery.eq("company_id", companyId)
+      }
+
+      const { data, error } = await historyQuery
 
       if (error) throw error
 
@@ -137,13 +144,20 @@ export default function PartialPaymentDialog({ open, onClose, invoice, onInvoice
       }
 
       // Update invoice
-      const { error: updateError } = await supabase
+      let updateQuery = supabase
         .from("invoices")
         .update({
           total_paid: newTotalPaid,
           status: newStatus,
         })
         .eq("id", invoice.id)
+
+      const companyId = invoice.company_id ?? user?.company_id ?? null
+      if (companyId) {
+        updateQuery = updateQuery.eq("company_id", companyId)
+      }
+
+      const { error: updateError } = await updateQuery
 
       if (updateError) throw updateError
 
@@ -155,6 +169,7 @@ export default function PartialPaymentDialog({ open, onClose, invoice, onInvoice
         cheque_date: formData.cheque_date || null,
         payment_date: new Date().toISOString(),
         created_by: user?.id,
+        company_id: companyId,
       })
 
       if (historyError) throw historyError

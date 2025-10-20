@@ -44,6 +44,7 @@ interface OrderEditDialogProps {
 export default function OrderEditDialog({ open, onClose, order, onOrderUpdated }: OrderEditDialogProps) {
     const { user } = useAuth()
     const [userRole, setUserRole] = useState<string | null>(null)
+    const canManageDirectly = userRole === "admin" || userRole === "super_admin"
     const [loading, setLoading] = useState(false)
     const [error, setError] = useState<string | null>(null)
     const [success, setSuccess] = useState(false)
@@ -166,10 +167,11 @@ export default function OrderEditDialog({ open, onClose, order, onOrderUpdated }
         setSuccessMessage("")
 
         try {
+            const companyId = order.company_id ?? user?.company_id ?? null
             // If admin, update directly
-            if (userRole === "admin") {
+            if (canManageDirectly) {
                 // Update order
-                const { error: orderError } = await supabase
+                let orderUpdate = supabase
                     .from("orders")
                     .update({
                         consignee_name: formData.consignee_name,
@@ -185,10 +187,20 @@ export default function OrderEditDialog({ open, onClose, order, onOrderUpdated }
                     })
                     .eq("id", order.id)
 
+                if (companyId) {
+                    orderUpdate = orderUpdate.eq("company_id", companyId)
+                }
+
+                const { error: orderError } = await orderUpdate
+
                 if (orderError) throw orderError
 
                 // Delete existing items
-                const { error: deleteError } = await supabase.from("order_items").delete().eq("order_id", order.id)
+                let deleteQuery = supabase.from("order_items").delete().eq("order_id", order.id)
+                if (companyId) {
+                    deleteQuery = deleteQuery.eq("company_id", companyId)
+                }
+                const { error: deleteError } = await deleteQuery
 
                 if (deleteError) throw deleteError
 
@@ -200,6 +212,7 @@ export default function OrderEditDialog({ open, onClose, order, onOrderUpdated }
                     quantity: item.quantity,
                     weight: item.weight,
                     created_at: new Date().toISOString(),
+                    company_id: companyId,
                 }))
 
                 const { error: insertError } = await supabase.from("order_items").insert(itemsToInsert)
@@ -214,6 +227,7 @@ export default function OrderEditDialog({ open, onClose, order, onOrderUpdated }
                         status: formData.status,
                         updated_by: user?.id || "",
                         created_at: new Date().toISOString(),
+                        company_id: companyId,
                     })
 
                     if (historyError) throw historyError
@@ -251,6 +265,7 @@ export default function OrderEditDialog({ open, onClose, order, onOrderUpdated }
                         new_data: newOrder,
                         requested_by: user?.id || "",
                         status: "Pending",
+                        company_id: companyId,
                     })
                     .select()
 
@@ -274,6 +289,7 @@ export default function OrderEditDialog({ open, onClose, order, onOrderUpdated }
                             pending_order_change_id: pendingChangeId,
                             action: "add",
                             new_data: newItem,
+                            company_id: companyId,
                         })
                     } else if (
                         originalItem.product_description !== newItem.product_description ||
@@ -287,6 +303,7 @@ export default function OrderEditDialog({ open, onClose, order, onOrderUpdated }
                             action: "update",
                             original_data: originalItem,
                             new_data: newItem,
+                            company_id: companyId,
                         })
                     }
                 }
@@ -300,6 +317,7 @@ export default function OrderEditDialog({ open, onClose, order, onOrderUpdated }
                             order_item_id: originalItem.id,
                             action: "delete",
                             original_data: originalItem,
+                            company_id: companyId,
                         })
                     }
                 }
@@ -365,7 +383,7 @@ export default function OrderEditDialog({ open, onClose, order, onOrderUpdated }
     return (
         <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
             <DialogTitle>
-                {userRole === "admin" ? "Edit Order" : "Request Order Changes"}
+                {canManageDirectly ? "Edit Order" : "Request Order Changes"}
                 <IconButton aria-label="close" onClick={onClose} sx={{ position: "absolute", right: 8, top: 8 }}>
                     <CloseIcon />
                 </IconButton>
@@ -382,7 +400,7 @@ export default function OrderEditDialog({ open, onClose, order, onOrderUpdated }
                     </Alert>
                 )}
 
-                {userRole !== "admin" && (
+                {!canManageDirectly && (
                     <Alert severity="info" sx={{ mb: 2 }}>
                         As a {userRole}, your changes will be submitted for approval by an administrator.
                     </Alert>
@@ -614,7 +632,7 @@ export default function OrderEditDialog({ open, onClose, order, onOrderUpdated }
                     disabled={loading}
                     startIcon={loading ? <CircularProgress size={20} /> : <EditIcon />}
                 >
-                    {loading ? "Saving..." : userRole === "admin" ? "Save Changes" : "Submit for Approval"}
+                    {loading ? "Saving..." : canManageDirectly ? "Save Changes" : "Submit for Approval"}
                 </Button>
             </DialogActions>
         </Dialog>

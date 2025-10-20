@@ -2,7 +2,7 @@
 
 import type React from "react"
 
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import {
   Paper,
   Table,
@@ -17,7 +17,7 @@ import {
   Tooltip,
 } from "@mui/material"
 import { Edit as EditIcon, Key as KeyIcon } from "@mui/icons-material"
-import type { User } from "@/types"
+import type { Company, User } from "@/types"
 import { formatDate } from "@/lib/utils"
 import UserFormDialog from "./user-form-dialog"
 
@@ -25,14 +25,33 @@ interface UserTableProps {
   users: User[]
   onEditUser: (user: Partial<User>, password?: string) => Promise<void>
   onResetPassword: (userId: string) => Promise<void>
+  companies?: Company[]
+  showCompanyColumn?: boolean
+  currentUserRole: User["role"] | null
+  defaultCompanyId?: string | null
 }
 
-export default function UserTable({ users, onEditUser, onResetPassword }: UserTableProps) {
+export default function UserTable({
+  users,
+  onEditUser,
+  onResetPassword,
+  companies = [],
+  showCompanyColumn = false,
+  currentUserRole,
+  defaultCompanyId = null,
+}: UserTableProps) {
   const [page, setPage] = useState(0)
   const [rowsPerPage, setRowsPerPage] = useState(10)
   const [editDialogOpen, setEditDialogOpen] = useState(false)
   const [selectedUser, setSelectedUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(false)
+  const companyById = useMemo(() => {
+    const map = new Map<string, string>()
+    companies.forEach((company) => {
+      map.set(company.id, company.name)
+    })
+    return map
+  }, [companies])
 
   const handleChangePage = (event: unknown, newPage: number) => {
     setPage(newPage)
@@ -84,6 +103,7 @@ export default function UserTable({ users, onEditUser, onResetPassword }: UserTa
               <TableRow>
                 <TableCell>Name</TableCell>
                 <TableCell>Email</TableCell>
+                {showCompanyColumn && <TableCell>Company</TableCell>}
                 <TableCell>Role</TableCell>
                 <TableCell>Status</TableCell>
                 <TableCell>Created At</TableCell>
@@ -95,8 +115,15 @@ export default function UserTable({ users, onEditUser, onResetPassword }: UserTa
                 <TableRow hover key={user.id}>
                   <TableCell>{user.name}</TableCell>
                   <TableCell>{user.email}</TableCell>
+                  {showCompanyColumn && (
+                    <TableCell>{user.company?.name ?? (user.company_id ? companyById.get(user.company_id) : "—")}</TableCell>
+                  )}
                   <TableCell>
-                    <Chip label={user.role} color={user.role === "admin" ? "secondary" : "default"} size="small" />
+                    <Chip
+                      label={user.role.replace("_", " ")}
+                      color={user.role === "admin" || user.role === "super_admin" ? "secondary" : "default"}
+                      size="small"
+                    />
                   </TableCell>
                   <TableCell>
                     <Chip
@@ -149,6 +176,9 @@ export default function UserTable({ users, onEditUser, onResetPassword }: UserTa
           onSubmit={handleEditSubmit}
           user={selectedUser}
           isEdit
+          companies={companies}
+          currentUserRole={currentUserRole}
+          defaultCompanyId={defaultCompanyId ?? selectedUser.company_id ?? null}
         />
       )}
     </>

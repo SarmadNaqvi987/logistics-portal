@@ -14,6 +14,38 @@ export type Database = {
   }
   public: {
     Tables: {
+      companies: {
+        Row: {
+          active: boolean
+          created_at: string
+          created_by: string | null
+          id: string
+          name: string
+        }
+        Insert: {
+          active?: boolean
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name: string
+        }
+        Update: {
+          active?: boolean
+          created_at?: string
+          created_by?: string | null
+          id?: string
+          name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "companies_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       contact_submissions: {
         Row: {
           created_at: string | null
@@ -75,6 +107,7 @@ export type Database = {
         Row: {
           cheque_date: string | null
           cheque_number: string | null
+          company_id: string | null
           created_at: string | null
           created_by: string
           id: string
@@ -87,6 +120,7 @@ export type Database = {
         Insert: {
           cheque_date?: string | null
           cheque_number?: string | null
+          company_id?: string | null
           created_at?: string | null
           created_by: string
           id?: string
@@ -99,6 +133,7 @@ export type Database = {
         Update: {
           cheque_date?: string | null
           cheque_number?: string | null
+          company_id?: string | null
           created_at?: string | null
           created_by?: string
           id?: string
@@ -108,10 +143,19 @@ export type Database = {
           total_paid?: number
           total_shipments?: number
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "invoices_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       order_items: {
         Row: {
+          company_id: string | null
           created_at: string
           id: string
           order_id: string
@@ -121,6 +165,7 @@ export type Database = {
           weight: number
         }
         Insert: {
+          company_id?: string | null
           created_at?: string
           id: string
           order_id: string
@@ -130,6 +175,7 @@ export type Database = {
           weight: number
         }
         Update: {
+          company_id?: string | null
           created_at?: string
           id?: string
           order_id?: string
@@ -139,6 +185,13 @@ export type Database = {
           weight?: number
         }
         Relationships: [
+          {
+            foreignKeyName: "order_items_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "order_items_order_id_fkey"
             columns: ["order_id"]
@@ -152,6 +205,7 @@ export type Database = {
         Row: {
           booking_date: string
           cod_amount: number
+          company_id: string | null
           consignee_address: string
           consignee_city: string
           consignee_name: string
@@ -174,6 +228,7 @@ export type Database = {
         Insert: {
           booking_date: string
           cod_amount: number
+          company_id?: string | null
           consignee_address: string
           consignee_city: string
           consignee_name: string
@@ -196,6 +251,7 @@ export type Database = {
         Update: {
           booking_date?: string
           cod_amount?: number
+          company_id?: string | null
           consignee_address?: string
           consignee_city?: string
           consignee_name?: string
@@ -217,6 +273,13 @@ export type Database = {
         }
         Relationships: [
           {
+            foreignKeyName: "orders_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "orders_updated_by_fkey"
             columns: ["updated_by"]
             isOneToOne: false
@@ -229,6 +292,7 @@ export type Database = {
         Row: {
           cheque_date: string | null
           cheque_number: string | null
+          company_id: string | null
           created_at: string | null
           created_by: string
           id: string
@@ -240,6 +304,7 @@ export type Database = {
         Insert: {
           cheque_date?: string | null
           cheque_number?: string | null
+          company_id?: string | null
           created_at?: string | null
           created_by: string
           id?: string
@@ -251,6 +316,7 @@ export type Database = {
         Update: {
           cheque_date?: string | null
           cheque_number?: string | null
+          company_id?: string | null
           created_at?: string | null
           created_by?: string
           id?: string
@@ -260,6 +326,13 @@ export type Database = {
           updated_at?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "payment_history_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "payment_history_created_by_fkey"
             columns: ["created_by"]
@@ -279,6 +352,7 @@ export type Database = {
       pending_order_changes: {
         Row: {
           comments: string | null
+          company_id: string | null
           id: string
           new_data: Json
           order_id: string
@@ -291,6 +365,7 @@ export type Database = {
         }
         Insert: {
           comments?: string | null
+          company_id?: string | null
           id?: string
           new_data: Json
           order_id: string
@@ -303,6 +378,7 @@ export type Database = {
         }
         Update: {
           comments?: string | null
+          company_id?: string | null
           id?: string
           new_data?: Json
           order_id?: string
@@ -314,6 +390,13 @@ export type Database = {
           status?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "pending_order_changes_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "pending_order_changes_order_id_fkey"
             columns: ["order_id"]
@@ -340,6 +423,7 @@ export type Database = {
       pending_order_item_changes: {
         Row: {
           action: string
+          company_id: string | null
           id: string
           new_data: Json | null
           order_item_id: string | null
@@ -348,6 +432,7 @@ export type Database = {
         }
         Insert: {
           action: string
+          company_id?: string | null
           id?: string
           new_data?: Json | null
           order_item_id?: string | null
@@ -356,6 +441,7 @@ export type Database = {
         }
         Update: {
           action?: string
+          company_id?: string | null
           id?: string
           new_data?: Json | null
           order_item_id?: string | null
@@ -363,6 +449,13 @@ export type Database = {
           pending_order_change_id?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "pending_order_item_changes_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "pending_order_item_changes_order_item_id_fkey"
             columns: ["order_item_id"]
@@ -382,6 +475,7 @@ export type Database = {
       shipper_advice_history: {
         Row: {
           advice: string
+          company_id: string | null
           created_at: string
           id: string
           order_id: string
@@ -389,6 +483,7 @@ export type Database = {
         }
         Insert: {
           advice: string
+          company_id?: string | null
           created_at?: string
           id: string
           order_id: string
@@ -396,12 +491,20 @@ export type Database = {
         }
         Update: {
           advice?: string
+          company_id?: string | null
           created_at?: string
           id?: string
           order_id?: string
           updated_by?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "shipper_advice_history_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "shipper_advice_history_order_id_fkey"
             columns: ["order_id"]
@@ -420,6 +523,7 @@ export type Database = {
       }
       status_history: {
         Row: {
+          company_id: string | null
           created_at: string
           id: string
           order_id: string
@@ -427,6 +531,7 @@ export type Database = {
           updated_by: string
         }
         Insert: {
+          company_id?: string | null
           created_at?: string
           id: string
           order_id: string
@@ -434,6 +539,7 @@ export type Database = {
           updated_by: string
         }
         Update: {
+          company_id?: string | null
           created_at?: string
           id?: string
           order_id?: string
@@ -441,6 +547,13 @@ export type Database = {
           updated_by?: string
         }
         Relationships: [
+          {
+            foreignKeyName: "status_history_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "status_history_order_id_fkey"
             columns: ["order_id"]
@@ -460,6 +573,7 @@ export type Database = {
       users: {
         Row: {
           active: boolean
+          company_id: string | null
           created_at: string
           email: string
           id: string
@@ -468,6 +582,7 @@ export type Database = {
         }
         Insert: {
           active?: boolean
+          company_id?: string | null
           created_at?: string
           email: string
           id: string
@@ -476,13 +591,22 @@ export type Database = {
         }
         Update: {
           active?: boolean
+          company_id?: string | null
           created_at?: string
           email?: string
           id?: string
           name?: string
           role?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "users_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+        ]
       }
     }
     Views: {
@@ -502,6 +626,7 @@ export type Database = {
         Returns: {
           booking_date: string
           cod_amount: number
+          company_id: string | null
           consignee_address: string
           consignee_city: string
           consignee_name: string

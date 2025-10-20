@@ -13,6 +13,7 @@ import { useAuth } from "@/components/auth-provider"
 
 import * as XLSX from 'xlsx'
 import { saveAs } from 'file-saver'
+import { toast } from "react-hot-toast"
 
 export default function DashboardPage() {
   const { user } = useAuth()
@@ -22,26 +23,35 @@ export default function DashboardPage() {
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
   const fetchInvoices = async () => {
-    const { data, error } = await supabase.rpc('get_summary_data_by_date_range', {
+    const params: Record<string, any> = {
       start_date: startDate,
       end_date: endDate,
-    });
+    }
+
+    // if (user?.role !== "super_admin") {
+    //   if (!user?.company_id) {
+    //     toast.error("You must be assigned to a company to view the summary.")
+    //     return
+    //   }
+    //   params.company_id = user.company_id
+    // }
+
+    const { data, error } = await supabase.rpc("get_summary_data_by_date_range", params)
 
     if (error) {
-      console.error('Error fetching filtered invoices:', error);
+      console.error("Error fetching filtered invoices:", error)
+      toast.error("Failed to fetch summary")
     } else {
-      setDataSummary(data);
-      console.log(data, "dat")
+      setDataSummary(data)
     }
-    const { data:invoice, error:invError } = await supabase.rpc('export_nested_invoices_with_users', {
-      start_date: startDate,
-      end_date: endDate,
-    });
-    console.log(invoice,invError)
-    if(invError){
-       console.error('Error fetching filtered invoices:', error);
-    }else{
-     setInvoices((invoice|| []).sort((a:any, b:any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()))
+
+    const { data: invoice, error: invError } = await supabase.rpc("export_nested_invoices_with_users", params)
+
+    if (invError) {
+      console.error("Error fetching filtered invoices:", invError)
+      toast.error("Failed to fetch invoices")
+    } else {
+      setInvoices((invoice || []).sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()))
     }
   };
 

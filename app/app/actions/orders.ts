@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 
 import { OrderStatus, PaymentStatus } from '@/types'
-import { supabase } from '@/lib/supabase'
+import { getServerUser } from '@/lib/server-auth'
 
 export async function updateOrderStatus(
   orderId: string,
@@ -11,6 +11,12 @@ export async function updateOrderStatus(
   pagePath: string,
   reason?: string
 ) {
+  const { user, supabase } = await getServerUser()
+
+  if (!user) {
+    throw new Error('You must be signed in to update orders')
+  }
+
   const updates: {
     status: OrderStatus
     reason?: string | null
@@ -24,7 +30,13 @@ export async function updateOrderStatus(
     updates.reason = null
   }
 
-  const { error } = await supabase.from('orders').update(updates).eq('id', orderId)
+  let updateQuery = supabase.from('orders').update(updates).eq('id', orderId)
+
+  if (user.role !== 'super_admin' && user.company_id) {
+    updateQuery = updateQuery.eq('company_id', user.company_id)
+  }
+
+  const { error } = await updateQuery
   if (error) throw error
 
   await supabase.from('status_history').insert({
@@ -32,6 +44,8 @@ export async function updateOrderStatus(
     order_id: orderId,
     status,
     created_at: new Date().toISOString(),
+    updated_by: user.id,
+    company_id: user.company_id ?? null,
   })
 
   revalidatePath(pagePath) // this could be: `/orders`, `/invoices/[id]`, etc.
@@ -42,10 +56,22 @@ export async function updatePaymentStatus(
   status: PaymentStatus,
   pagePath: string
 ) {
-  const { error } = await supabase
+  const { user, supabase } = await getServerUser()
+
+  if (!user) {
+    throw new Error('You must be signed in to update payments')
+  }
+
+  let updateQuery = supabase
     .from('orders')
     .update({ payment_status: status })
     .eq('id', orderId)
+
+  if (user.role !== 'super_admin' && user.company_id) {
+    updateQuery = updateQuery.eq('company_id', user.company_id)
+  }
+
+  const { error } = await updateQuery
 
   if (error) throw error
 

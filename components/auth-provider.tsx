@@ -31,6 +31,10 @@ export function AuthProvider({
   const [isPending, startTransition] = useTransition()
 
   useEffect(() => {
+    setUser(userFromServer)
+  }, [userFromServer])
+
+  useEffect(() => {
     const { data: authListener } = supabase.auth.onAuthStateChange(async (event, session) => {
       setLoading(true)
       if (!userFromServer) {

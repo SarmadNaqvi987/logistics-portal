@@ -15,6 +15,8 @@ import {
 } from "@mui/material"
 import { supabase } from "@/lib/supabase"
 import type { Invoice } from "@/types"
+import { useAuth } from "@/components/auth-provider"
+import { toast } from "react-hot-toast"
 
 interface DeleteInvoiceDialogProps {
   open: boolean
@@ -26,6 +28,7 @@ interface DeleteInvoiceDialogProps {
 export default function DeleteInvoiceDialog({ open, onClose, invoice, onInvoiceDeleted }: DeleteInvoiceDialogProps) {
   const [isDeleting, setIsDeleting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const { user } = useAuth()
 
   const handleDelete = async () => {
     if (!invoice) return
@@ -35,10 +38,14 @@ export default function DeleteInvoiceDialog({ open, onClose, invoice, onInvoiceD
 
     try {
       // Step 1: Delete status history records related to the invoice's orders
-      const { data: orders, error: ordersError } = await supabase
-        .from("orders")
-        .select("id")
-        .eq("invoice_id", invoice.id)
+      const companyId = invoice.company_id ?? user?.company_id ?? null
+
+      let ordersQuery = supabase.from("orders").select("id").eq("invoice_id", invoice.id)
+      if (companyId) {
+        ordersQuery = ordersQuery.eq("company_id", companyId)
+      }
+
+      const { data: orders, error: ordersError } = await ordersQuery
 
       if (ordersError) throw ordersError
 
@@ -46,29 +53,49 @@ export default function DeleteInvoiceDialog({ open, onClose, invoice, onInvoiceD
         const orderIds = orders.map((order) => order.id)
 
         // Delete status history
-        const { error: statusHistoryError } = await supabase.from("status_history").delete().in("order_id", orderIds)
+        let statusDelete = supabase.from("status_history").delete().in("order_id", orderIds)
+        if (companyId) {
+          statusDelete = statusDelete.eq("company_id", companyId)
+        }
+
+        const { error: statusHistoryError } = await statusDelete
 
         if (statusHistoryError) throw statusHistoryError
 
         // Delete order items
-        const { error: orderItemsError } = await supabase.from("order_items").delete().in("order_id", orderIds)
+        let itemsDelete = supabase.from("order_items").delete().in("order_id", orderIds)
+        if (companyId) {
+          itemsDelete = itemsDelete.eq("company_id", companyId)
+        }
+
+        const { error: orderItemsError } = await itemsDelete
 
         if (orderItemsError) throw orderItemsError
 
         // Delete orders
-        const { error: deleteOrdersError } = await supabase.from("orders").delete().eq("invoice_id", invoice.id)
+        let ordersDelete = supabase.from("orders").delete().eq("invoice_id", invoice.id)
+        if (companyId) {
+          ordersDelete = ordersDelete.eq("company_id", companyId)
+        }
+
+        const { error: deleteOrdersError } = await ordersDelete
 
         if (deleteOrdersError) throw deleteOrdersError
       }
 
       // Finally, delete the invoice
-      const { error: deleteInvoiceError } = await supabase.from("invoices").delete().eq("id", invoice.id)
+      let invoiceDelete = supabase.from("invoices").delete().eq("id", invoice.id)
+      if (companyId) {
+        invoiceDelete = invoiceDelete.eq("company_id", companyId)
+      }
+
+      const { error: deleteInvoiceError } = await invoiceDelete
 
       if (deleteInvoiceError) throw deleteInvoiceError
 
       // Call the callback to refresh the invoices list
       onInvoiceDeleted()
-      window.location.reload()
+      toast.success("Invoice deleted")
       onClose()
     } catch (err: any) {
       console.error("Error deleting invoice:", err)

@@ -1,7 +1,19 @@
-import { supabase } from "@/lib/supabase"
+import { redirect } from "next/navigation"
+
 import InvoicePage from "./client"
+import { getServerUser } from "@/lib/server-auth"
 
 const Page = async () => {
+  const { user, supabase } = await getServerUser()
+
+  if (!user) {
+    redirect("/login")
+  }
+
+  if (user.role !== "admin" && user.role !== "super_admin") {
+    redirect("/dashboard")
+  }
+
   const { data, error } = await supabase
     .from("contact_submissions")
     .select("*")
@@ -9,7 +21,6 @@ const Page = async () => {
   if (error) {
     throw error
   }
-
 
   return (
     <InvoicePage submissionsData={data} />

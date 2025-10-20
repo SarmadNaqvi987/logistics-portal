@@ -18,7 +18,8 @@ import {
   Receipt as InvoiceIcon,
   People as UsersIcon,
   ChevronLeft as ChevronLeftIcon,
-  WorkHistory
+  WorkHistory,
+  Business as BusinessIcon,
 } from "@mui/icons-material"
 import { useAuth } from "../auth-provider"
 import { ContactIcon } from "lucide-react"
@@ -43,8 +44,10 @@ export default function Sidebar({ mobileOpen, handleDrawerToggle }: SidebarProps
      menuItems.push({ text: "Find Consignee", icon: <InvoiceIcon />, href: "/find-condignee" })
   }
   // Only show user management for admins
-  if (user?.role === "admin") {
-
+  if (user?.role === "admin" || user?.role === "super_admin") {
+    if (user?.role === "super_admin") {
+      menuItems.push({ text: "Companies", icon: <BusinessIcon />, href: "/companies" })
+    }
     menuItems.push({ text: "User Management", icon: <UsersIcon />, href: "/users" })
     menuItems.push({ text: "Pending Changes", icon: <WorkHistory />, href: "/admin/pending-changes" })
     menuItems.push({ text: "Contact Submissions", icon: <ContactIcon />, href: "/contact-submissions" })

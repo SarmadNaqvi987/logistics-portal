@@ -2,10 +2,8 @@
 
 import { useEffect, useState } from "react"
 import { Container, Typography, Box, Alert, CircularProgress } from "@mui/material"
-import { supabase } from "@/lib/supabase"
 import { useAuth } from "@/components/auth-provider"
 import PendingChangesDashboard from "@/components/admin/pending-changes-dashboard"
-import { User } from "@/types"
 
 export default function PendingChangesPage() {
   const { user } = useAuth()
@@ -22,7 +20,7 @@ export default function PendingChangesPage() {
 
       try {
 
-        setIsAdmin(user.role === "admin")
+        setIsAdmin(user.role === "admin" || user.role === "super_admin")
       } catch (error) {
         console.error("Error checking user role:", error)
         setIsAdmin(false)

@@ -1,37 +1,66 @@
-import { supabase } from "@/lib/supabase"
-import InvoicePage from "./client"
+import { notFound, redirect } from "next/navigation"
 
-const Page = async ({ params, }: { params: Promise<{ id?: string | undefined }> }) => {
-  const _params = await params
-  const orderId = _params.id;
-  // Run all Supabase queries concurrently
+import InvoicePage from "./client"
+import { getServerUser } from "@/lib/server-auth"
+
+const Page = async ({ params }: { params: Promise<{ id?: string }> }) => {
+  const resolvedParams = await params
+  const orderId = resolvedParams.id
+
+  if (!orderId) {
+    notFound()
+  }
+
+  const { user, supabase } = await getServerUser()
+
+  if (!user) {
+    redirect("/login")
+  }
+
+  const companyFilter =
+    user.role !== "super_admin" && user.company_id ? { company_id: user.company_id } : undefined
+
   const [
     { data: orderData, error: orderError },
     { data: itemsData, error: itemsError },
     { data: statusData, error: statusError },
-    { data: adviceData, error: adviceError }
+    { data: adviceData, error: adviceError },
   ] = await Promise.all([
-    supabase.from("orders").select("*").eq("id", orderId).single(),
-    supabase.from("order_items").select("*").eq("order_id", orderId),
-    supabase.from("status_history").select("*").eq("order_id", orderId).order("created_at", { ascending: false }),
-    supabase.from("shipper_advice_history").select("*").eq("order_id", orderId).order("created_at", { ascending: false }),
-  ]);
+    supabase
+      .from("orders")
+      .select("*")
+      .eq("id", orderId)
+      .match(companyFilter ?? {})
+      .single(),
+    supabase
+      .from("order_items")
+      .select("*")
+      .eq("order_id", orderId)
+      .match(companyFilter ?? {}),
+    supabase
+      .from("status_history")
+      .select("*")
+      .eq("order_id", orderId)
+      .match(companyFilter ?? {})
+      .order("created_at", { ascending: false }),
+    supabase
+      .from("shipper_advice_history")
+      .select("*")
+      .eq("order_id", orderId)
+      .match(companyFilter ?? {})
+      .order("created_at", { ascending: false }),
+  ])
 
-  console.log("orderData", itemsData)
-  // Collect and throw errors if any
   if (orderError || itemsError || statusError || adviceError) {
-    throw orderError || itemsError || statusError || adviceError;
+    throw orderError || itemsError || statusError || adviceError
   }
 
+  if (!orderData) {
+    notFound()
+  }
 
   return (
-    <InvoicePage
-      orderData={orderData}
-      OrderItemData={itemsData}
-      statusData={statusData}
-      adviceData={adviceData}
-
-    />
+    <InvoicePage orderData={orderData} OrderItemData={itemsData} statusData={statusData} adviceData={adviceData} />
   )
 }
 

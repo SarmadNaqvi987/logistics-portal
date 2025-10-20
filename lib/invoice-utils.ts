@@ -34,6 +34,7 @@ export async function createInvoiceFromOrders(
   items: OrderItem[],
   createdBy: string,
   notes?: string,
+  companyId?: string | null,
 ): Promise<string> {
   // Start a transaction
   const { data: client } = await supabase.rpc("begin_transaction")
@@ -56,6 +57,7 @@ export async function createInvoiceFromOrders(
         total_amount: totalAmount,
         notes: notes || null,
         status: "Active",
+        company_id: companyId ?? null,
       })
       .select("id")
       .single()
@@ -70,18 +72,26 @@ export async function createInvoiceFromOrders(
       }
 
       // Update order with invoice reference
-      const { error: orderError } = await supabase.from("orders").insert({
-        ...order,
-        invoice_id: invoice.id,
-        invoice_number: invoiceNumber,
-      })
+      const { error: orderError } = await supabase
+        .from("orders")
+        .insert({
+          ...order,
+          invoice_id: invoice.id,
+          invoice_number: invoiceNumber,
+          company_id: order.company_id ?? companyId ?? null,
+        })
 
       if (orderError) throw orderError
     }
 
     // Insert order items
     if (items.length > 0) {
-      const { error: itemsError } = await supabase.from("order_items").insert(items)
+      const itemsWithCompany = items.map((item) => ({
+        ...item,
+        company_id: item.company_id ?? companyId ?? null,
+      }))
+
+      const { error: itemsError } = await supabase.from("order_items").insert(itemsWithCompany)
       if (itemsError) throw itemsError
     }
 

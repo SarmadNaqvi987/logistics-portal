@@ -105,7 +105,7 @@ export default function OrderSummary({
 
         // if (error) throw error
         // console.log(data,"data")
-        setIsAdmin(user.role === "admin")
+        setIsAdmin(user.role === "admin" || user.role === "super_admin")
       } catch (error) {
         console.error("Error checking user role:", error)
         setIsAdmin(false)

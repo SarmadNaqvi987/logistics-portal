@@ -1,17 +1,34 @@
-import { supabase } from "@/lib/supabase"
+import { notFound, redirect } from "next/navigation"
+
 import InvoicePage from "./client"
 import { Invoice, Order } from "@/types"
+import { getServerUser } from "@/lib/server-auth"
 
 const Page = async ({ params, }: { params: Promise<{ id?: string|undefined }> }) => {
   const _params = await params
-  const { data: invoiceData, error: invoiceError } = await supabase
-    .from("invoices")
-    .select("*")
-    .eq("id", _params.id)
-    .maybeSingle()
-  console.log("invoiceData", invoiceData)
+  const invoiceId = _params.id
+
+  if (!invoiceId) {
+    notFound()
+  }
+
+  const { user, supabase } = await getServerUser()
+
+  if (!user) {
+    redirect("/login")
+  }
+
+  let invoiceQuery = supabase.from("invoices").select("*").eq("id", invoiceId).maybeSingle()
+  if (user.role !== "super_admin" && user.company_id) {
+    invoiceQuery = invoiceQuery.eq("company_id", user.company_id)
+  }
+
+  const { data: invoiceData, error: invoiceError } = await invoiceQuery
+
   if (invoiceError) throw invoiceError
-  const { data: ordersData, error: ordersError } = await supabase
+  if (!invoiceData) notFound()
+
+  let ordersQuery = supabase
     .from("orders")
     .select(
       `
@@ -19,12 +36,17 @@ const Page = async ({ params, }: { params: Promise<{ id?: string|undefined }> })
             items:order_items(*)
           `,
     )
-    .eq("invoice_id", _params.id)
+    .eq("invoice_id", invoiceId)
     .order("created_at", { ascending: false })
+
+  if (user.role !== "super_admin" && user.company_id) {
+    ordersQuery = ordersQuery.eq("company_id", user.company_id)
+  }
+
+  const { data: ordersData, error: ordersError } = await ordersQuery
   if (ordersError) throw ordersError
-  return (
-    <InvoicePage invoiceData={invoiceData as unknown as Invoice} orderData={ordersData as Order[]}/>
-  )
+
+  return <InvoicePage invoiceData={invoiceData as unknown as Invoice} orderData={(ordersData as Order[]) ?? []} />
 }
 
 export default Page

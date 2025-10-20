@@ -3,6 +3,8 @@
 import { useEffect, useState } from "react"
 import { Container, Typography, Box, CircularProgress, Button } from "@mui/material"
 import { Add as AddIcon, CloudUpload as CloudUploadIcon } from "@mui/icons-material"
+import { toast } from "react-hot-toast"
+
 import { supabase } from "@/lib/supabase"
 import type { Order } from "@/types"
 import OrderTable from "@/components/orders/order-table"
@@ -18,21 +20,33 @@ export default function OrdersPage() {
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false)
 
   useEffect(() => {
+    if (!user) return
     fetchOrders()
-  }, [])
+  }, [user])
 
   const fetchOrders = async () => {
     setLoading(true)
     try {
-      const { data, error } = await supabase.from("orders").select("*").order("created_at", { ascending: false })
+      let query = supabase.from("orders").select("*").order("created_at", { ascending: false })
+
+      if (user?.role !== "super_admin") {
+        if (!user?.company_id) {
+          throw new Error("You are not assigned to a company.")
+        }
+        query = query.eq("company_id", user.company_id)
+      }
+
+      const { data, error } = await query
 
       if (error) {
         throw error
       }
 
       setOrders(data as Order[])
-    } catch (error) {
+    } catch (error: any) {
       console.error("Error fetching orders:", error)
+      toast.error(error.message || "Failed to fetch orders")
+      setOrders([])
     } finally {
       setLoading(false)
     }
@@ -40,13 +54,29 @@ export default function OrdersPage() {
 
   const handleCreateOrder = async (order: Order, items: any[]) => {
     try {
+      const companyId = user?.company_id || null
+
+      if (!companyId) {
+        throw new Error("You must be assigned to a company before creating orders.")
+      }
+
+      const orderPayload = {
+        ...order,
+        company_id: companyId,
+      }
+
+      const itemsPayload = items.map((item) => ({
+        ...item,
+        company_id: companyId,
+      }))
+
       // Insert order
-      const { error: orderError } = await supabase.from("orders").insert(order)
+      const { error: orderError } = await supabase.from("orders").insert(orderPayload)
 
       if (orderError) throw orderError
 
       // Insert order items
-      const { error: itemsError } = await supabase.from("order_items").insert(items)
+      const { error: itemsError } = await supabase.from("order_items").insert(itemsPayload)
 
       if (itemsError) throw itemsError
 
@@ -57,37 +87,57 @@ export default function OrdersPage() {
         status: order.status,
         updated_by: user?.id || "",
         created_at: new Date().toISOString(),
+        company_id: companyId,
       })
 
       if (statusError) throw statusError
 
       // Refresh orders
       fetchOrders()
-    } catch (error) {
+      toast.success("Order created")
+    } catch (error: any) {
       console.error("Error creating order:", error)
+      toast.error(error.message || "Failed to create order")
       throw error
     }
   }
 
   const handleUploadExcel = async (data: { orders: Order[]; items: any[] }) => {
     try {
+      const companyId = user?.company_id || null
+
+      if (!companyId) {
+        throw new Error("You must be assigned to a company before uploading orders.")
+      }
+
+      const ordersPayload = data.orders.map((order) => ({
+        ...order,
+        company_id: companyId,
+      }))
+
+      const itemsPayload = data.items.map((item) => ({
+        ...item,
+        company_id: companyId,
+      }))
+
       // Insert orders
-      const { error: ordersError } = await supabase.from("orders").insert(data.orders)
+      const { error: ordersError } = await supabase.from("orders").insert(ordersPayload)
 
       if (ordersError) throw ordersError
 
       // Insert order items
-      const { error: itemsError } = await supabase.from("order_items").insert(data.items)
+      const { error: itemsError } = await supabase.from("order_items").insert(itemsPayload)
 
       if (itemsError) throw itemsError
 
       // Insert status history for each order
-      const statusHistory = data.orders.map((order) => ({
+      const statusHistory = ordersPayload.map((order) => ({
         id: crypto.randomUUID(),
         order_id: order.id,
         status: order.status,
         updated_by: user?.id || "",
         created_at: new Date().toISOString(),
+        company_id: companyId,
       }))
 
       const { error: statusError } = await supabase.from("status_history").insert(statusHistory)
@@ -96,8 +146,10 @@ export default function OrdersPage() {
 
       // Refresh orders
       fetchOrders()
-    } catch (error) {
+      toast.success("Orders uploaded successfully")
+    } catch (error: any) {
       console.error("Error uploading Excel data:", error)
+      toast.error(error.message || "Failed to upload orders")
       throw error
     }
   }

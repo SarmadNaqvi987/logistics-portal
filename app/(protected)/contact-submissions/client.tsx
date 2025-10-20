@@ -40,7 +40,7 @@ export default function ContactSubmissionsPage({submissionsData}:{submissionsDat
 
   useEffect(() => {
     // Only admin users can access this page
-    if (user?.role !== "admin") {
+    if (user?.role !== "admin" && user?.role !== "super_admin") {
       setError("You do not have permission to access this page")
       setLoading(false)
       return

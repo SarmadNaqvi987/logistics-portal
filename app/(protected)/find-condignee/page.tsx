@@ -20,12 +20,14 @@ import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
 import dayjs from "dayjs"
 import Link from "next/link"
 import OrderTable from "@/components/orders/order-table"
-import InvoiceSummaryCards from "@/components/invoices/invoice-summary-cards"
 import { Invoice, Order } from "@/types"
 import { supabase } from "@/lib/supabase"
+import { useAuth } from "@/components/auth-provider"
+import { toast } from "react-hot-toast"
 
 export default function InvoiceDetailPage() {
   const { id } = useParams()
+  const { user } = useAuth()
   const [invoice, setInvoice] = useState<Invoice | null>(null)
   const [orders, setOrders] = useState<Order[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -39,6 +41,7 @@ export default function InvoiceDetailPage() {
   const router = useRouter()
 
   useEffect(() => {
+    if (!user) return
     const urlPhone = searchParams.get("phone") || ""
     setPhone(urlPhone)
 
@@ -46,7 +49,7 @@ export default function InvoiceDetailPage() {
       fetchOrders(urlPhone)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [user])
 
   const fetchOrders = async (overridePhone?: string) => {
     const actualPhone = overridePhone ?? phone
@@ -57,14 +60,26 @@ export default function InvoiceDetailPage() {
     router.replace(`?${params.toString()}`)
 
     setLoading(true)
-    const { data, error } = await supabase
+    let query = supabase
       .from("orders")
       .select("*")
       .ilike("consignee_phone", `%${actualPhone}%`)
+
+    if (user?.role !== "super_admin") {
+      if (!user?.company_id) {
+        toast.error("You must be assigned to a company to search orders.")
+        setLoading(false)
+        return
+      }
+      query = query.eq("company_id", user.company_id)
+    }
+
+    const { data, error } = await query
     setLoading(false)
 
     if (error) {
       setError(error.message)
+      toast.error("Failed to fetch orders")
       setOrders([])
     } else {
       setOrders(data || [])

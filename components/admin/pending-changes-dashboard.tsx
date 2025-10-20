@@ -57,7 +57,7 @@ export default function PendingChangesDashboard() {
     setLoading(true)
     try {
       // Fetch pending changes
-      const { data: changesData, error: changesError } = await supabase
+      let changesQuery = supabase
         .from("pending_order_changes")
         .select(
           `
@@ -69,15 +69,27 @@ export default function PendingChangesDashboard() {
         .eq("status", "Pending")
         .order("requested_at", { ascending: false })
 
+      if (user?.role !== "super_admin" && user?.company_id) {
+        changesQuery = changesQuery.eq("company_id", user.company_id)
+      }
+
+      const { data: changesData, error: changesError } = await changesQuery
+
       if (changesError) throw changesError
 
       // Fetch item changes for each pending change
       const pendingChangesWithItems = await Promise.all(
         changesData.map(async (change) => {
-          const { data: itemChanges, error: itemChangesError } = await supabase
+          let itemChangesQuery = supabase
             .from("pending_order_item_changes")
             .select("*")
             .eq("pending_order_change_id", change.id)
+
+          if (user?.role !== "super_admin" && user?.company_id) {
+            itemChangesQuery = itemChangesQuery.eq("company_id", user.company_id)
+          }
+
+          const { data: itemChanges, error: itemChangesError } = await itemChangesQuery
 
           if (itemChangesError) throw itemChangesError
 
@@ -127,12 +139,14 @@ export default function PendingChangesDashboard() {
     setReviewSuccess(false)
 
     try {
+      const companyId = selectedChange.company_id || user.company_id || null
+
       if (reviewAction === "approve") {
         // Get the updated order data
         const newOrderData = selectedChange.new_data
 
         // Update the order
-        const { error: orderError } = await supabase
+        let orderUpdate = supabase
           .from("orders")
           .update({
             consignee_name: newOrderData.consignee_name,
@@ -148,6 +162,12 @@ export default function PendingChangesDashboard() {
           })
           .eq("id", selectedChange.order_id)
 
+        if (companyId) {
+          orderUpdate = orderUpdate.eq("company_id", companyId)
+        }
+
+        const { error: orderError } = await orderUpdate
+
         if (orderError) throw orderError
 
         // Process item changes
@@ -158,7 +178,11 @@ export default function PendingChangesDashboard() {
             .map((change: any) => change.order_item_id)
 
           if (itemsToDelete.length > 0) {
-            const { error: deleteError } = await supabase.from("order_items").delete().in("id", itemsToDelete)
+            let deleteQuery = supabase.from("order_items").delete().in("id", itemsToDelete)
+            if (companyId) {
+              deleteQuery = deleteQuery.eq("company_id", companyId)
+            }
+            const { error: deleteError } = await deleteQuery
 
             if (deleteError) throw deleteError
           }
@@ -176,7 +200,7 @@ export default function PendingChangesDashboard() {
 
           if (itemsToUpdate.length > 0) {
             for (const item of itemsToUpdate) {
-              const { error: updateError } = await supabase
+              let itemUpdate = supabase
                 .from("order_items")
                 .update({
                   product_description: item.product_description,
@@ -184,6 +208,12 @@ export default function PendingChangesDashboard() {
                   weight: item.weight,
                 })
                 .eq("id", item.id)
+
+              if (companyId) {
+                itemUpdate = itemUpdate.eq("company_id", companyId)
+              }
+
+              const { error: updateError } = await itemUpdate
 
               if (updateError) throw updateError
             }
@@ -199,6 +229,7 @@ export default function PendingChangesDashboard() {
               quantity: change.new_data.quantity,
               weight: change.new_data.weight,
               created_at: new Date().toISOString(),
+              company_id: companyId,
             }))
 
           if (itemsToAdd.length > 0) {
@@ -216,6 +247,7 @@ export default function PendingChangesDashboard() {
             status: newOrderData.status,
             updated_by: user.id,
             created_at: new Date().toISOString(),
+            company_id: companyId,
           })
 
           if (historyError) throw historyError
