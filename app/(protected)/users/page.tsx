@@ -12,20 +12,46 @@ const Page = async () => {
     redirect("/login")
   }
 
-  if (user.role !== "admin" && user.role !== "super_admin") {
+  const ALLOWED_ROLES = new Set(["super_admin", "admin", "supervisor"])
+
+  if (!ALLOWED_ROLES.has(user.role)) {
     redirect("/dashboard")
   }
 
-  let usersQuery = supabase.from("users").select("*, company:companies(*)").order("created_at", { ascending: false })
+  let usersQuery = supabase
+    .from("users")
+    .select("*, company:companies!users_company_id_fkey(*)")
+    .order("created_at", { ascending: false })
 
-  if (user.role !== "super_admin" && user.company_id) {
-    usersQuery = usersQuery.eq("company_id", user.company_id)
+  if (user.role === "super_admin") {
+    // no filter
+  } else if (user.role === "admin") {
+    if (user.company_id) {
+      usersQuery = usersQuery.eq("company_id", user.company_id)
+    }
+  } else if (user.role === "supervisor") {
+    usersQuery = usersQuery.eq("role", "rider")
+
+    if (user.company_id) {
+      usersQuery = usersQuery.eq("company_id", user.company_id)
+    }
   }
 
-  const { data, error } = await usersQuery
+  let usersData: (User & { company?: Company | null })[] = []
 
-  if (error) {
-    throw error
+  const shouldFetchUsers = !(
+    (user.role === "admin" || user.role === "supervisor") &&
+    !user.company_id
+  )
+
+  if (shouldFetchUsers) {
+    const { data, error } = await usersQuery
+
+    if (error) {
+      throw error
+    }
+
+    usersData = (data as (User & { company?: Company | null })[]) ?? []
   }
 
   let companies: Company[] = []
@@ -45,9 +71,7 @@ const Page = async () => {
     companies = [user.company]
   }
 
-  return (
-    <UsersPage usersData={(data as (User & { company?: Company | null })[]) ?? []} companiesData={companies} />
-  )
+  return <UsersPage usersData={usersData} companiesData={companies} />
 }
 
 export default Page

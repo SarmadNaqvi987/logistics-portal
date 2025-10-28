@@ -5,8 +5,6 @@ import { PrinterManifestView } from "@/components/printer/manifest-view"
 import { fetchApprovedRiders } from "@/lib/riders-server"
 import { getServerUser } from "@/lib/server-auth"
 
-const PRINTER_ROLES = new Set(["printer", "supervisor", "admin", "super_admin"])
-
 export default async function PrinterDashboardPage() {
   const { user } = await getServerUser()
 
@@ -14,7 +12,7 @@ export default async function PrinterDashboardPage() {
     redirect("/login")
   }
 
-  if (!PRINTER_ROLES.has(user.role)) {
+  if (user.role !== "printer") {
     redirect("/dashboard")
   }
 

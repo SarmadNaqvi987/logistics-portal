@@ -23,17 +23,19 @@ export default function LoginPage() {
     setLoading(true)
 
     try {
-      const {data,error}  =  await serverSignIn(email, password)
-      // console.log("data",data,error)
-      if (error) {
-        console.log("data",data,error)
-        toast.error(error.message)
+      const { data, error } = await serverSignIn(email, password)
+      if (error || !data) {
+        if (error) {
+          toast.error(error.message)
+        } else {
+          toast.error("Unable to sign in. Please try again.")
+        }
         return
-      }else{
-        // console.log("data",data)
-        toast.success('Login successful! Redirecting...')
-        router.push("/dashboard")
       }
+
+      const destination = data.redirectTo ?? "/dashboard"
+      toast.success("Login successful! Redirecting...")
+      router.push(destination)
     } catch (err) {
       setError("An error occurred. Please try again.")
       console.error("Login error:", err)

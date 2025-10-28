@@ -5,8 +5,6 @@ import { SupervisorReviewList } from "@/components/rider/supervisor-review-list"
 import { getServerUser } from "@/lib/server-auth"
 import { fetchRiderProfiles } from "@/lib/riders-server"
 
-const APPROVER_ROLES = new Set(["supervisor", "admin", "super_admin"])
-
 export default async function RiderApprovalsPage() {
   const { user } = await getServerUser()
 
@@ -14,7 +12,7 @@ export default async function RiderApprovalsPage() {
     redirect("/login")
   }
 
-  if (!APPROVER_ROLES.has(user.role)) {
+  if (user.role !== "supervisor") {
     redirect("/dashboard")
   }
 

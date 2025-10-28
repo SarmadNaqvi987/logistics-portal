@@ -1,7 +1,7 @@
 "use client"
 
 import { createContext, useContext, useEffect, useState, useTransition } from "react"
-import { useRouter } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { supabase } from "@/lib/supabase"
 import { CircularProgress, Box } from "@mui/material"
 import type { User } from "@/types"
@@ -28,6 +28,7 @@ export function AuthProvider({
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const router = useRouter()
+  const pathname = usePathname()
   const [isPending, startTransition] = useTransition()
 
   useEffect(() => {
@@ -47,15 +48,25 @@ export function AuthProvider({
       authListener.subscription.unsubscribe()
     }
   }, [])
+
+  useEffect(() => {
+    if (!user) return
+
+    if (user.role === "rider" && !pathname?.startsWith("/rider")) {
+      router.replace("/rider")
+    } else if (user.role === "printer" && !pathname?.startsWith("/printer")) {
+      router.replace("/printer")
+    }
+  }, [user, pathname, router])
   const signIn = (email: string, password: string) => {
     startTransition(async () => {
       try {
-        const { error } = await serverSignIn(email, password)
+        const { data, error } = await serverSignIn(email, password)
         if (error) {
           throw new Error(error.message)
         }
-        console.log(user, "user")
-        router.push("/dashboard")
+        const destination = data?.redirectTo ?? "/dashboard"
+        router.push(destination)
       } catch (err) {
         console.error(err)
         toast.error("Invalid email or password")

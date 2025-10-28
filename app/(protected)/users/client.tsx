@@ -27,10 +27,15 @@ export default function UsersPage({ usersData, companiesData }: UsersPageProps) 
   const [error, setError] = useState<string | null>(null)
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
 
-  const canManageUsers = useMemo(
-    () => (currentUser ? currentUser.role === "admin" || currentUser.role === "super_admin" : false),
-    [currentUser],
-  )
+  const canAccessUsersPage = useMemo(() => {
+    if (!currentUser) return false
+    return currentUser.role === "super_admin" || currentUser.role === "admin" || currentUser.role === "supervisor"
+  }, [currentUser])
+
+  const canManageUsers = useMemo(() => {
+    if (!currentUser) return false
+    return currentUser.role === "admin" || currentUser.role === "super_admin"
+  }, [currentUser])
 
   useEffect(() => {
     setUsers(usersData)
@@ -39,7 +44,7 @@ export default function UsersPage({ usersData, companiesData }: UsersPageProps) 
   useEffect(() => {
     if (!currentUser) return
 
-    if (!canManageUsers) {
+    if (!canAccessUsersPage) {
       setError("You do not have permission to access this page")
       setLoading(false)
       return
@@ -47,7 +52,7 @@ export default function UsersPage({ usersData, companiesData }: UsersPageProps) 
 
     setError(null)
     setLoading(false)
-  }, [currentUser, canManageUsers])
+  }, [currentUser, canAccessUsersPage])
 
   const resolveCompanyId = (payload: Partial<User>) => {
     if (payload.role === "super_admin") {
@@ -166,9 +171,11 @@ export default function UsersPage({ usersData, companiesData }: UsersPageProps) 
           <Typography variant="h4" component="h1" gutterBottom>
             User Management
           </Typography>
-          <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreateDialogOpen(true)}>
-            Create New User
-          </Button>
+          {canManageUsers && (
+            <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreateDialogOpen(true)}>
+              Create New User
+            </Button>
+          )}
         </Box>
 
         {loading ? (
@@ -184,18 +191,21 @@ export default function UsersPage({ usersData, companiesData }: UsersPageProps) 
             showCompanyColumn={currentUser?.role === "super_admin"}
             currentUserRole={currentUser?.role ?? null}
             defaultCompanyId={currentUser?.company_id ?? null}
+            canManageUsers={canManageUsers}
           />
         )}
       </Box>
 
-      <UserFormDialog
-        open={createDialogOpen}
-        onClose={() => setCreateDialogOpen(false)}
-        onSubmit={handleCreateUser}
-        companies={companiesData}
-        currentUserRole={currentUser?.role ?? null}
-        defaultCompanyId={currentUser?.company_id ?? null}
-      />
+      {canManageUsers && (
+        <UserFormDialog
+          open={createDialogOpen}
+          onClose={() => setCreateDialogOpen(false)}
+          onSubmit={handleCreateUser}
+          companies={companiesData}
+          currentUserRole={currentUser?.role ?? null}
+          defaultCompanyId={currentUser?.company_id ?? null}
+        />
+      )}
     </Container>
   )
 }

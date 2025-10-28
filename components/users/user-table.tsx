@@ -29,6 +29,7 @@ interface UserTableProps {
   showCompanyColumn?: boolean
   currentUserRole: User["role"] | null
   defaultCompanyId?: string | null
+  canManageUsers?: boolean
 }
 
 export default function UserTable({
@@ -39,6 +40,7 @@ export default function UserTable({
   showCompanyColumn = false,
   currentUserRole,
   defaultCompanyId = null,
+  canManageUsers = true,
 }: UserTableProps) {
   const [page, setPage] = useState(0)
   const [rowsPerPage, setRowsPerPage] = useState(10)
@@ -63,11 +65,13 @@ export default function UserTable({
   }
 
   const handleEditClick = (user: User) => {
+    if (!canManageUsers) return
     setSelectedUser(user)
     setEditDialogOpen(true)
   }
 
   const handleResetPassword = async (userId: string) => {
+    if (!canManageUsers) return
     setLoading(true)
     try {
       await onResetPassword(userId)
@@ -107,7 +111,7 @@ export default function UserTable({
                 <TableCell>Role</TableCell>
                 <TableCell>Status</TableCell>
                 <TableCell>Created At</TableCell>
-                <TableCell>Actions</TableCell>
+                {canManageUsers && <TableCell>Actions</TableCell>}
               </TableRow>
             </TableHead>
             <TableBody>
@@ -133,23 +137,25 @@ export default function UserTable({
                     />
                   </TableCell>
                   <TableCell>{formatDate(user.created_at)}</TableCell>
-                  <TableCell>
-                    <Tooltip title="Edit User">
-                      <IconButton size="small" onClick={() => handleEditClick(user)} color="primary">
-                        <EditIcon fontSize="small" />
-                      </IconButton>
-                    </Tooltip>
-                    <Tooltip title="Reset Password">
-                      <IconButton
-                        size="small"
-                        onClick={() => handleResetPassword(user.id)}
-                        color="secondary"
-                        disabled={loading}
-                      >
-                        <KeyIcon fontSize="small" />
-                      </IconButton>
-                    </Tooltip>
-                  </TableCell>
+                  {canManageUsers && (
+                    <TableCell>
+                      <Tooltip title="Edit User">
+                        <IconButton size="small" onClick={() => handleEditClick(user)} color="primary">
+                          <EditIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                      <Tooltip title="Reset Password">
+                        <IconButton
+                          size="small"
+                          onClick={() => handleResetPassword(user.id)}
+                          color="secondary"
+                          disabled={loading}
+                        >
+                          <KeyIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                    </TableCell>
+                  )}
                 </TableRow>
               ))}
             </TableBody>
@@ -166,7 +172,7 @@ export default function UserTable({
         />
       </Paper>
 
-      {selectedUser && (
+      {canManageUsers && selectedUser && (
         <UserFormDialog
           open={editDialogOpen}
           onClose={() => {
