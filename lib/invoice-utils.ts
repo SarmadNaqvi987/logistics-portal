@@ -1,9 +1,13 @@
 import { supabase } from "./supabase"
 import type { Order, OrderItem } from "@/types"
 
-export async function getNextInvoiceNumber(): Promise<string> {
-  const { data, error } = await supabase.rpc("get_next_counter_value", {
-    counter_name: "invoice_number",
+export async function getNextInvoiceNumber(companyId: string): Promise<string> {
+  if (!companyId) {
+    throw new Error("Company ID is required to generate an invoice number.")
+  }
+
+  const { data, error } = await supabase.rpc("generate_company_invoice_number", {
+    company_id: companyId,
   })
 
   if (error) {
@@ -11,22 +15,24 @@ export async function getNextInvoiceNumber(): Promise<string> {
     throw error
   }
 
-  // Format as AJN-INV-000001
-  return `AJN-INV-${data.toString().padStart(6, "0")}`
+  return data
 }
 
-export async function getNextTrackingNumber(): Promise<string> {
-  const { data, error } = await supabase.rpc("get_next_counter_value", {
-    counter_name: "tracking_number",
+export async function getNextOrderNumber(companyId: string): Promise<string> {
+  if (!companyId) {
+    throw new Error("Company ID is required to generate an order number.")
+  }
+
+  const { data, error } = await supabase.rpc("generate_company_order_number", {
+    company_id: companyId,
   })
 
   if (error) {
-    console.error("Error getting next tracking number:", error)
+    console.error("Error getting next order number:", error)
     throw error
   }
 
-  // Format as AJN000001
-  return `AJN${data.toString().padStart(6, "0")}`
+  return data
 }
 
 export async function createInvoiceFromOrders(
@@ -34,14 +40,18 @@ export async function createInvoiceFromOrders(
   items: OrderItem[],
   createdBy: string,
   notes?: string,
-  companyId?: string | null,
+  companyId: string,
 ): Promise<string> {
+  if (!companyId) {
+    throw new Error("Company ID is required to create an invoice.")
+  }
+
   // Start a transaction
   const { data: client } = await supabase.rpc("begin_transaction")
 
   try {
     // Get next invoice number
-    const invoiceNumber = await getNextInvoiceNumber()
+    const invoiceNumber = await getNextInvoiceNumber(companyId)
 
     // Calculate totals
     const totalOrders = orders.length
@@ -57,7 +67,7 @@ export async function createInvoiceFromOrders(
         total_amount: totalAmount,
         notes: notes || null,
         status: "Active",
-        company_id: companyId ?? null,
+        company_id: companyId,
       })
       .select("id")
       .single()
@@ -68,7 +78,7 @@ export async function createInvoiceFromOrders(
     for (const order of orders) {
       // Get next tracking number if not provided
       if (!order.tracking_id) {
-        order.tracking_id = await getNextTrackingNumber()
+        order.tracking_id = await getNextOrderNumber(companyId)
       }
 
       // Update order with invoice reference
@@ -78,7 +88,7 @@ export async function createInvoiceFromOrders(
           ...order,
           invoice_id: invoice.id,
           invoice_number: invoiceNumber,
-          company_id: order.company_id ?? companyId ?? null,
+          company_id: order.company_id ?? companyId,
         })
 
       if (orderError) throw orderError
@@ -88,7 +98,7 @@ export async function createInvoiceFromOrders(
     if (items.length > 0) {
       const itemsWithCompany = items.map((item) => ({
         ...item,
-        company_id: item.company_id ?? companyId ?? null,
+        company_id: item.company_id ?? companyId,
       }))
 
       const { error: itemsError } = await supabase.from("order_items").insert(itemsWithCompany)

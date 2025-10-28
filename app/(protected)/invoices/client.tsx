@@ -126,6 +126,7 @@ export default function InvoicesPage({ invoicesdata }: { invoicesdata: Invoice[]
                 onClose={() => setUploadDialogOpen(false)}
                 onUpload={handleUploadExcel}
                 userEmail={user?.email || ""}
+                companyId={user?.company_id || null}
             />
         </Container>
     )

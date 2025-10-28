@@ -25,9 +25,10 @@ interface UploadExcelDialogProps {
   onClose: () => void
   onUpload: (data: { invoice: Invoice; orders: Order[]; items: OrderItem[] }) => Promise<void>
   userEmail: string
+  companyId: string | null
 }
 
-export default function UploadExcelDialog({ open, onClose, onUpload, userEmail }: UploadExcelDialogProps) {
+export default function UploadExcelDialog({ open, onClose, onUpload, userEmail, companyId }: UploadExcelDialogProps) {
   const [file, setFile] = useState<File | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -51,12 +52,16 @@ export default function UploadExcelDialog({ open, onClose, onUpload, userEmail }
 
   const handleUpload = async () => {
     if (!file) return
+    if (!companyId) {
+      setError("A company must be selected before uploading.")
+      return
+    }
 
     setLoading(true)
     setError(null)
 
     try {
-      const data = await parseExcelFile(file, userEmail)
+      const data = await parseExcelFile(file, userEmail, companyId)
       await onUpload(data)
 
     //   // Generate shipping labels if option is selected

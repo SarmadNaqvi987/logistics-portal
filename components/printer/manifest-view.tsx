@@ -1,0 +1,258 @@
+"use client"
+
+import { useMemo, useState, useTransition } from "react"
+import dayjs, { type Dayjs } from "dayjs"
+import {
+  Box,
+  Button,
+  FormControl,
+  InputLabel,
+  MenuItem,
+  Paper,
+  Select,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableContainer,
+  TableHead,
+  TableRow,
+  Typography,
+} from "@mui/material"
+import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs"
+import { DatePicker, LocalizationProvider } from "@mui/x-date-pickers"
+import { toast } from "react-hot-toast"
+
+import type { RiderManifestRecord } from "@/types"
+import { getRiderManifest } from "@/app/app/actions/printer"
+import { generateRiderManifestPdf } from "@/lib/utils"
+
+type RiderOption = {
+  rider_id: string
+  rider_name: string
+  contact: string | null
+  email: string | null
+}
+
+type PrinterManifestViewProps = {
+  riders: RiderOption[]
+  defaultDate?: string
+}
+
+type ManifestState = {
+  riderName: string
+  scheduledDate: string
+  assignments: RiderManifestRecord[]
+}
+
+const initialManifestState: ManifestState = {
+  riderName: "",
+  scheduledDate: "",
+  assignments: [],
+}
+
+export function PrinterManifestView({ riders, defaultDate }: PrinterManifestViewProps) {
+  const [selectedRiderId, setSelectedRiderId] = useState<string>(riders[0]?.rider_id ?? "")
+  const [selectedDate, setSelectedDate] = useState<Dayjs | null>(
+    defaultDate ? dayjs(defaultDate) : dayjs().startOf("day"),
+  )
+  const [manifest, setManifest] = useState<ManifestState>(initialManifestState)
+  const [isPending, startTransition] = useTransition()
+
+  const totalCodAmount = useMemo(
+    () => manifest.assignments.reduce((sum, assignment) => sum + (assignment.cod_amount ?? 0), 0),
+    [manifest.assignments],
+  )
+
+  const handleLoadManifest = () => {
+    if (!selectedRiderId || !selectedDate) {
+      toast.error("Select a rider and date first.")
+      return
+    }
+
+    startTransition(async () => {
+      try {
+        const scheduledDate = selectedDate.startOf("day").format("YYYY-MM-DD")
+        const nextManifest = await getRiderManifest({
+          riderId: selectedRiderId,
+          scheduledDate,
+        })
+
+        if (nextManifest.assignments.length === 0) {
+          toast("No assignments found for that rider and date.", { icon: "ℹ️" })
+        }
+
+        setManifest(nextManifest)
+      } catch (error) {
+        console.error("Failed to load manifest:", error)
+        toast.error(error instanceof Error ? error.message : "Unable to load rider manifest.")
+        setManifest(initialManifestState)
+      }
+    })
+  }
+
+  const handleDownloadPdf = async () => {
+    if (manifest.assignments.length === 0) {
+      toast.error("Load assignments before downloading.")
+      return
+    }
+
+    try {
+      const blob = await generateRiderManifestPdf(manifest.assignments, {
+        riderName: manifest.riderName,
+        scheduledDate: manifest.scheduledDate,
+        totalCodAmount,
+      })
+
+      const url = URL.createObjectURL(blob)
+      const anchor = document.createElement("a")
+      anchor.href = url
+      anchor.download = `AJN_Rider_Manifest_${manifest.riderName.replace(/\s+/g, "_")}_${manifest.scheduledDate}.pdf`
+      anchor.click()
+      URL.revokeObjectURL(url)
+      toast.success("Manifest downloaded.")
+    } catch (error) {
+      console.error("Failed to generate manifest PDF:", error)
+      toast.error("Unable to generate manifest PDF.")
+    }
+  }
+
+  const selectedRider = riders.find((option) => option.rider_id === selectedRiderId)
+
+  return (
+    <LocalizationProvider dateAdapter={AdapterDayjs}>
+      <Paper sx={{ p: 4 }}>
+        <Stack spacing={3}>
+          <Box>
+            <Typography component="h1" variant="h5" fontWeight={600}>
+              Rider Delivery Manifest
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              Choose a rider and delivery date to generate a printable manifest. Each PDF renders two records per row
+              on an A4 sheet.
+            </Typography>
+          </Box>
+
+          <Stack direction={{ xs: "column", md: "row" }} spacing={2}>
+            <FormControl sx={{ minWidth: 240 }}>
+              <InputLabel id="printer-rider-select-label">Rider</InputLabel>
+              <Select
+                labelId="printer-rider-select-label"
+                label="Rider"
+                value={selectedRiderId}
+                onChange={(event) => setSelectedRiderId(event.target.value)}
+                disabled={riders.length === 0}
+              >
+                {riders.map((option) => (
+                  <MenuItem key={option.rider_id} value={option.rider_id}>
+                    {option.rider_name}
+                  </MenuItem>
+                ))}
+              </Select>
+            </FormControl>
+
+            <DatePicker
+              label="Delivery Date"
+              value={selectedDate}
+              onChange={(value) => setSelectedDate(value)}
+              slotProps={{ textField: { fullWidth: true } }}
+            />
+
+            <Button
+              variant="contained"
+              color="primary"
+              onClick={handleLoadManifest}
+              disabled={isPending || riders.length === 0}
+              sx={{ minWidth: 160 }}
+            >
+              {isPending ? "Loading..." : "Load Assignments"}
+            </Button>
+
+            <Button
+              variant="outlined"
+              color="secondary"
+              onClick={handleDownloadPdf}
+              disabled={manifest.assignments.length === 0}
+              sx={{ minWidth: 160 }}
+            >
+              Download PDF
+            </Button>
+          </Stack>
+
+          {riders.length === 0 ? (
+            <Typography variant="body2" color="text.secondary">
+              No approved riders available yet. Approve a rider profile before printing manifests.
+            </Typography>
+          ) : (
+          selectedRider && (
+            <Box>
+              <Typography variant="subtitle1" fontWeight={600}>
+                Rider Details
+              </Typography>
+              <Typography variant="body2">
+                {selectedRider.rider_name}
+                {selectedRider.contact ? ` • ${selectedRider.contact}` : ""}
+                {selectedRider.email ? ` • ${selectedRider.email}` : ""}
+              </Typography>
+            </Box>
+          ))}
+
+          <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+            <SummaryStat label="Total Assignments" value={manifest.assignments.length} />
+            <SummaryStat label="Total COD Amount" value={`PKR ${totalCodAmount.toLocaleString("en-PK")}`} />
+          </Stack>
+
+          <TableContainer component={Paper} variant="outlined">
+            <Table size="small">
+              <TableHead>
+                <TableRow>
+                  <TableCell>#</TableCell>
+                  <TableCell>Consignee Name</TableCell>
+                  <TableCell>Address</TableCell>
+                  <TableCell>Tracking ID</TableCell>
+                  <TableCell align="right">COD Amount</TableCell>
+                  <TableCell>Phone</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {manifest.assignments.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={6} align="center">
+                      {isPending ? "Loading assignments…" : "No assignments loaded yet."}
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  manifest.assignments.map((assignment, index) => (
+                    <TableRow key={assignment.assignment_id}>
+                      <TableCell>{assignment.sequence || index + 1}</TableCell>
+                      <TableCell>{assignment.consignee_name}</TableCell>
+                      <TableCell>{assignment.consignee_address}</TableCell>
+                      <TableCell>{assignment.tracking_id ?? assignment.tracking_number ?? "—"}</TableCell>
+                      <TableCell align="right">
+                        {assignment.cod_amount ? assignment.cod_amount.toLocaleString("en-PK") : "0"}
+                      </TableCell>
+                      <TableCell>{assignment.consignee_phone}</TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        </Stack>
+      </Paper>
+    </LocalizationProvider>
+  )
+}
+
+function SummaryStat({ label, value }: { label: string; value: string | number }) {
+  return (
+    <Paper variant="outlined" sx={{ p: 2, flex: 1, minWidth: 180 }}>
+      <Typography variant="caption" color="text.secondary">
+        {label.toUpperCase()}
+      </Typography>
+      <Typography variant="h6" fontWeight={600}>
+        {value}
+      </Typography>
+    </Paper>
+  )
+}

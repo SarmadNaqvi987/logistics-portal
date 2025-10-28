@@ -69,7 +69,7 @@ export default function UserFormDialog({
   }, [user, defaultCompanyId, isEdit])
 
   const availableRoles: User["role"][] = useMemo(() => {
-    const baseRoles: User["role"][] = ["viewer", "user", "admin"]
+    const baseRoles: User["role"][] = ["viewer", "user", "supervisor", "printer", "admin"]
     if (currentUserRole === "super_admin") {
       return [...baseRoles, "super_admin"]
     }

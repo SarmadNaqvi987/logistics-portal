@@ -1,7 +1,7 @@
 import { type ClassValue, clsx } from "clsx"
 import { twMerge } from "tailwind-merge"
 import * as XLSX from "xlsx"
-import type { Order, OrderItem, Invoice } from "@/types"
+import type { Order, OrderItem, Invoice, RiderManifestRecord } from "@/types"
 import jsPDF from "jspdf"
 import "jspdf-autotable"
 import QRCode from "qrcode"
@@ -26,8 +26,14 @@ export function formatDate(date: string): string {
   })
 }
 
-export async function generateInvoiceNumber(): Promise<string> {
-  const { data, error } = await supabase.rpc("generate_invoice_number")
+export async function generateInvoiceNumber(companyId: string): Promise<string> {
+  if (!companyId) {
+    throw new Error("Company ID is required to generate an invoice number.")
+  }
+
+  const { data, error } = await supabase.rpc("generate_company_invoice_number", {
+    company_id: companyId,
+  })
 
   if (error) {
     console.error("Error generating invoice number:", error)
@@ -37,11 +43,17 @@ export async function generateInvoiceNumber(): Promise<string> {
   return data
 }
 
-export async function generateTrackingId(): Promise<string> {
-  const { data, error } = await supabase.rpc("generate_tracking_id")
+export async function generateOrderNumber(companyId: string): Promise<string> {
+  if (!companyId) {
+    throw new Error("Company ID is required to generate an order number.")
+  }
+
+  const { data, error } = await supabase.rpc("generate_company_order_number", {
+    company_id: companyId,
+  })
 
   if (error) {
-    console.error("Error generating tracking ID:", error)
+    console.error("Error generating order number:", error)
     throw error
   }
 
@@ -57,6 +69,7 @@ function normalizeRowKeys(row: Record<string, any>): Record<string, any> {
 export async function parseExcelFile(
   file: File,
   userEmail: string,
+  companyId: string,
 ): Promise<{ invoice: Invoice; orders: Order[]; items: OrderItem[] }> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
@@ -72,7 +85,7 @@ export async function parseExcelFile(
         console.log("Parsed JSON Data:", jsonData)
 
         // Generate invoice number
-        const invoiceNumber = await generateInvoiceNumber()
+        const invoiceNumber = await generateInvoiceNumber(companyId)
         console.log("Parsed JSON Data:", invoiceNumber)
         // Create invoice
         const invoiceId = crypto.randomUUID()
@@ -95,7 +108,7 @@ export async function parseExcelFile(
         for (const rawRow of jsonData) {
           // Generate tracking ID for each order
           const row = normalizeRowKeys(rawRow)
-          const trackingId = await generateTrackingId()
+          const trackingId = await generateOrderNumber(companyId)
           console.log("Parsed JSON Data:", trackingId)
           const orderId = crypto.randomUUID()
           console.log("Parsed JSON Data:", orderId)
@@ -269,18 +282,7 @@ export async function generatePDF(order: Order): Promise<Blob> {
   })
 
   // Add footer
-  const pageCount = doc.internal.getNumberOfPages()
-  for (let i = 1; i <= pageCount; i++) {
-    doc.setPage(i)
-    doc.setFontSize(8)
-    doc.setTextColor(150, 150, 150)
-    doc.text(
-      `Generated on ${new Date().toLocaleString()} - Page ${i} of ${pageCount}`,
-      105,
-      doc.internal.pageSize.height - 10,
-      { align: "center" },
-    )
-  }
+  addPdfFooter(doc)
 
   // Return the PDF as a blob
   return doc.output("blob")
@@ -376,14 +378,14 @@ async function addShippingLabelToPDF(doc: jsPDF, order: Order, startY = 0, scale
   doc.text("Production Detail", 15, shipmentY + 40 * scale)
    doc.text("Quantity", 15, shipmentY + 50 * scale)
   doc.setFont("helvetica", "normal")
-  doc.text(order.tracking_id || "0", 50, shipmentY)
+  doc.text(order.tracking_id ?? order.tracking_number ?? "—", 50, shipmentY)
   doc.text(formatDate(order.booking_date), 50, shipmentY + 10 * scale)
   doc.text(`${order.total_weight} kg`, 50, shipmentY + 20 * scale)
   doc.text(`PKR ${order.cod_amount.toFixed(2)}`, 50, shipmentY + 30 * scale)
   doc.text(`${order.items?.[0]?.product_description || "N/A"}`, 50, shipmentY + 40 * scale)
- doc.text(`${order.items?.[0]?.quantity || "N/A"}`, 50, shipmentY + 50 * scale)
+  doc.text(`${order.items?.[0]?.quantity || "N/A"}`, 50, shipmentY + 50 * scale)
   // Tracking Info
-  const trackingId = `${order.tracking_id.toUpperCase()}`
+  const trackingId = `${(order.tracking_id ?? order.tracking_number ?? "").toUpperCase()}`
   // doc.setFont("helvetica", "bold")
   // doc.text("Tracking Number:", 110, shipmentY)
   // doc.text("Origin:", 110, shipmentY + 10 * scale)
@@ -395,7 +397,7 @@ async function addShippingLabelToPDF(doc: jsPDF, order: Order, startY = 0, scale
 
   // QR Code
   // QR Code (Bigger)
-  const qrData = `Tracking Number : ${order.tracking_id}, Name : ${order.consignee_name}, Amount : ${order.cod_amount}, Phone : ${order.consignee_phone}, Address : ${order.consignee_address}`
+  const qrData = `Tracking Number : ${order.tracking_id ?? order.tracking_number ?? ""}, Name : ${order.consignee_name}, Amount : ${order.cod_amount}, Phone : ${order.consignee_phone}, Address : ${order.consignee_address}`
   const qrY = shipmentY + 10 * scale
   const qrCode = await QRCode.toDataURL(JSON.stringify(qrData), {
     errorCorrectionLevel: "M",
@@ -424,6 +426,149 @@ async function addShippingLabelToPDF(doc: jsPDF, order: Order, startY = 0, scale
   doc.text("www.ajnlogistics.com", 30, footerY + 5 * scale)
   doc.text("Customer Service: +1 (555) 123-4567", 105, footerY + 5 * scale, { align: "center" })
   doc.text(`Generated: ${new Date().toLocaleString()}`, 190, footerY + 5 * scale, { align: "right" })
+}
+
+export async function generateRiderManifestPdf(
+  assignments: RiderManifestRecord[],
+  meta: { riderName: string; scheduledDate: string; totalCodAmount?: number },
+): Promise<Blob> {
+  const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" })
+  const pageWidth = doc.internal.pageSize.getWidth()
+  const pageHeight = doc.internal.pageSize.getHeight()
+  const margin = 12
+  const gutter = 6
+  const cardWidth = (pageWidth - margin * 2 - gutter) / 2
+  const cardHeight = 50
+
+  const formattedDate = new Date(meta.scheduledDate).toLocaleDateString("en-PK", {
+    weekday: "short",
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+  })
+  const totalAmountText =
+    typeof meta.totalCodAmount === "number"
+      ? `PKR ${meta.totalCodAmount.toLocaleString("en-PK")}`
+      : "PKR 0"
+
+  doc.setFontSize(16)
+  doc.setFont("helvetica", "bold")
+  doc.text("AJN Logistics — Rider Manifest", pageWidth / 2, margin, { align: "center" })
+
+  doc.setFontSize(11)
+  doc.setFont("helvetica", "normal")
+  doc.text(`Rider: ${meta.riderName}`, margin, margin + 8)
+  doc.text(`Date: ${formattedDate}`, margin, margin + 14)
+  doc.text(`Total COD: ${totalAmountText}`, margin, margin + 20)
+  doc.text(`Total Shipments: ${assignments.length}`, margin, margin + 26)
+
+  let x = margin
+  let y = margin + 32
+
+  assignments.forEach((assignment, index) => {
+    drawManifestCard(doc, {
+      assignment,
+      index,
+      x,
+      y,
+      width: cardWidth,
+      height: cardHeight,
+    })
+
+    if (x + cardWidth + gutter + cardWidth <= pageWidth - margin * 0.9) {
+      x += cardWidth + gutter
+    } else {
+      x = margin
+      y += cardHeight + gutter
+    }
+
+    if (y + cardHeight > pageHeight - margin) {
+      doc.addPage()
+      x = margin
+      y = margin + 10
+      doc.setFontSize(12)
+      doc.setFont("helvetica", "bold")
+      doc.text(`Rider: ${meta.riderName}`, margin, margin)
+      doc.setFont("helvetica", "normal")
+    }
+  })
+
+  addPdfFooter(doc)
+
+  return doc.output("blob")
+}
+
+function drawManifestCard(
+  doc: jsPDF,
+  params: {
+    assignment: RiderManifestRecord
+    index: number
+    x: number
+    y: number
+    width: number
+    height: number
+  },
+) {
+  const { assignment, index, x, y, width, height } = params
+  doc.setDrawColor(41, 98, 255)
+  doc.setLineWidth(0.4)
+  doc.rect(x, y, width, height)
+
+  doc.setFillColor(41, 98, 255)
+  doc.rect(x, y, width, 8, "F")
+  doc.setTextColor(255, 255, 255)
+  doc.setFontSize(10)
+  doc.setFont("helvetica", "bold")
+  doc.text(`#${assignment.sequence || index + 1}`, x + 4, y + 5.5)
+  doc.text(
+    `${assignment.tracking_id ?? assignment.tracking_number ?? "No Tracking"}`,
+    x + width - 4,
+    y + 5.5,
+    { align: "right" },
+  )
+
+  doc.setTextColor(0, 0, 0)
+  doc.setFontSize(11)
+  doc.setFont("helvetica", "bold")
+  doc.text(assignment.consignee_name || "—", x + 4, y + 15)
+
+  doc.setFontSize(9)
+  doc.setFont("helvetica", "normal")
+  const addressLines = doc.splitTextToSize(assignment.consignee_address || "—", width - 8)
+  addressLines.forEach((line: string, lineIndex: number) => {
+    doc.text(line, x + 4, y + 21 + lineIndex * 4)
+  })
+
+  const addressHeight = Math.min(addressLines.length, 3) * 4
+  const nextLineY = y + 21 + addressHeight + 2
+
+  doc.text(`Phone: ${assignment.consignee_phone || "—"}`, x + 4, nextLineY)
+  doc.text(
+    `COD: PKR ${(assignment.cod_amount ?? 0).toLocaleString("en-PK")}`,
+    x + 4,
+    nextLineY + 5,
+  )
+  if (assignment.invoice_number) {
+    doc.text(`Invoice: ${assignment.invoice_number}`, x + 4, nextLineY + 10)
+  }
+}
+
+function addPdfFooter(doc: jsPDF) {
+  const pageCount =
+    typeof (doc as any).getNumberOfPages === "function"
+      ? (doc as any).getNumberOfPages()
+      : (doc.internal as any).getNumberOfPages()
+  for (let pageNumber = 1; pageNumber <= pageCount; pageNumber++) {
+    doc.setPage(pageNumber)
+    doc.setFontSize(8)
+    doc.setTextColor(120, 120, 120)
+    doc.text(
+      `Generated on ${new Date().toLocaleString("en-PK")} | Page ${pageNumber} of ${pageCount}`,
+      doc.internal.pageSize.getWidth() / 2,
+      doc.internal.pageSize.getHeight() - 8,
+      { align: "center" },
+    )
+  }
 }
 export async function generateShippingLabelPDF(order: Order): Promise<Blob> {
   // Create a new PDF document in landscape orientation

@@ -20,6 +20,7 @@ import {
   ChevronLeft as ChevronLeftIcon,
   WorkHistory,
   Business as BusinessIcon,
+  FactCheck as FactCheckIcon,
 } from "@mui/icons-material"
 import { useAuth } from "../auth-provider"
 import { ContactIcon } from "lucide-react"
@@ -42,6 +43,12 @@ export default function Sidebar({ mobileOpen, handleDrawerToggle }: SidebarProps
   if (user?.role !== 'viewer') {
     menuItems.push({ text: "Data Summary", icon: <InvoiceIcon />, href: "/data-summary" })
      menuItems.push({ text: "Find Consignee", icon: <InvoiceIcon />, href: "/find-condignee" })
+  }
+  if (user && (user.role === "printer" || user.role === "supervisor" || user.role === "admin" || user.role === "super_admin")) {
+    menuItems.push({ text: "Printer Manifest", icon: <InvoiceIcon />, href: "/printer" })
+  }
+  if (user?.role === "supervisor" || user?.role === "admin" || user?.role === "super_admin") {
+    menuItems.push({ text: "Rider Approvals", icon: <FactCheckIcon />, href: "/rider-approvals" })
   }
   // Only show user management for admins
   if (user?.role === "admin" || user?.role === "super_admin") {

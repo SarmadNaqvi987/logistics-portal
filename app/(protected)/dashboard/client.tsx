@@ -153,6 +153,7 @@ export default function DashboardPage({ invoice, sort, summary }: { invoice: Inv
         onClose={() => setUploadDialogOpen(false)}
         onUpload={handleUploadExcel}
         userEmail={user?.email || ""}
+        companyId={user?.company_id || null}
       />
     </Container>
   )

@@ -570,6 +570,206 @@ export type Database = {
           },
         ]
       }
+      rider_assignments: {
+        Row: {
+          created_at: string
+          id: string
+          last_scan_event_id: string | null
+          order_id: string
+          rider_id: string
+          scheduled_date: string
+          sequence: number
+          status: string
+          status_locked_at: string | null
+          status_locked_reason: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          last_scan_event_id?: string | null
+          order_id: string
+          rider_id: string
+          scheduled_date: string
+          sequence: number
+          status?: string
+          status_locked_at?: string | null
+          status_locked_reason?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          last_scan_event_id?: string | null
+          order_id?: string
+          rider_id?: string
+          scheduled_date?: string
+          sequence?: number
+          status?: string
+          status_locked_at?: string | null
+          status_locked_reason?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rider_assignments_last_scan_event_id_fkey"
+            columns: ["last_scan_event_id"]
+            isOneToOne: false
+            referencedRelation: "rider_scan_events"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rider_assignments_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rider_assignments_rider_id_fkey"
+            columns: ["rider_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      rider_profiles: {
+        Row: {
+          approved_at: string | null
+          approved_by: string | null
+          bike_registration_number: string
+          cnic_address: string
+          cnic_number: string
+          date_of_birth: string
+          declaration_confirmed: boolean
+          driving_license_number: string | null
+          emergency_contact_name: string
+          emergency_contact_phone: string
+          emergency_contact_relation: string
+          id: string
+          name: string
+          phone: string
+          rejection_reason: string | null
+          status: string
+          submitted_at: string
+          user_id: string
+        }
+        Insert: {
+          approved_at?: string | null
+          approved_by?: string | null
+          bike_registration_number: string
+          cnic_address: string
+          cnic_number: string
+          date_of_birth: string
+          declaration_confirmed: boolean
+          driving_license_number?: string | null
+          emergency_contact_name: string
+          emergency_contact_phone: string
+          emergency_contact_relation: string
+          id?: string
+          name: string
+          phone: string
+          rejection_reason?: string | null
+          status?: string
+          submitted_at?: string
+          user_id: string
+        }
+        Update: {
+          approved_at?: string | null
+          approved_by?: string | null
+          bike_registration_number?: string
+          cnic_address?: string
+          cnic_number?: string
+          date_of_birth?: string
+          declaration_confirmed?: boolean
+          driving_license_number?: string | null
+          emergency_contact_name?: string
+          emergency_contact_phone?: string
+          emergency_contact_relation?: string
+          id?: string
+          name?: string
+          phone?: string
+          rejection_reason?: string | null
+          status?: string
+          submitted_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rider_profiles_approved_by_fkey"
+            columns: ["approved_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rider_profiles_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      rider_scan_events: {
+        Row: {
+          assignment_id: string
+          created_at: string
+          id: string
+          metadata: Json | null
+          order_id: string
+          rider_id: string
+          scan_type: string
+          scanned_at: string
+          status_after_scan: string
+        }
+        Insert: {
+          assignment_id: string
+          created_at?: string
+          id?: string
+          metadata?: Json | null
+          order_id: string
+          rider_id: string
+          scan_type: string
+          scanned_at: string
+          status_after_scan: string
+        }
+        Update: {
+          assignment_id?: string
+          created_at?: string
+          id?: string
+          metadata?: Json | null
+          order_id?: string
+          rider_id?: string
+          scan_type?: string
+          scanned_at?: string
+          status_after_scan?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rider_scan_events_assignment_id_fkey"
+            columns: ["assignment_id"]
+            isOneToOne: false
+            referencedRelation: "rider_assignments"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rider_scan_events_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "rider_scan_events_rider_id_fkey"
+            columns: ["rider_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       users: {
         Row: {
           active: boolean
@@ -646,6 +846,14 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }[]
+      }
+      generate_company_invoice_number: {
+        Args: { company_id: string }
+        Returns: string
+      }
+      generate_company_order_number: {
+        Args: { company_id: string }
+        Returns: string
       }
       generate_invoice_number: {
         Args: Record<PropertyKey, never>

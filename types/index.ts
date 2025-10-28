@@ -2,7 +2,7 @@ export type User = {
   id: string
   email: string
   name: string
-  role: "super_admin" | "admin" | "user" | "viewer"
+  role: "super_admin" | "admin" | "supervisor" | "printer" | "rider" | "user" | "viewer"
   active: boolean
   company_id: string | null
   company?: Company | null
@@ -23,6 +23,8 @@ export type PaymentStatus = "Cash" | "Online" | "N/A" | "No"
 export type ShipperAdvice = "Reattempt" | "Fake Reason" | "Return Accepted" | "Reattempt with change address"
 export type InvoiceStatus = "Pending" | "Partial" | "Paid" | "Overdue"
 export type ApprovalStatus = "Pending" | "Approved" | "Rejected"
+export type RiderProfileStatus = "Pending" | "Approved" | "Rejected"
+export type RiderAssignmentStatus = "queued" | "in_progress" | "completed" | "locked"
 export type OrderItem = {
   id: string
   order_id: string
@@ -54,6 +56,89 @@ export type Order = {
   items?: OrderItem[]
   reason?: string | null
   company_id?: string | null
+}
+
+export type RiderProfile = {
+  id: string
+  user_id: string
+  name: string
+  phone: string
+  cnic_address: string
+  emergency_contact_name: string
+  emergency_contact_relation: string
+  emergency_contact_phone: string
+  cnic_number: string
+  date_of_birth: string
+  driving_license_number?: string | null
+  bike_registration_number: string
+  declaration_confirmed: boolean
+  status: RiderProfileStatus
+  submitted_at: string
+  approved_at?: string | null
+  approved_by?: string | null
+  rejection_reason?: string | null
+}
+
+export type RiderProfileWithUser = RiderProfile & {
+  user?: Pick<User, "id" | "name" | "email" | "role"> | null
+}
+
+export type RiderAssignment = {
+  id: string
+  order_id: string
+  rider_id: string
+  scheduled_date: string
+  sequence: number
+  status: RiderAssignmentStatus
+  status_locked_at?: string | null
+  status_locked_reason?: string | null
+  last_scan_event_id?: string | null
+  created_at: string
+  updated_at: string
+}
+
+export type RiderScanEvent = {
+  id: string
+  assignment_id: string
+  rider_id: string
+  order_id: string
+  scanned_at: string
+  scan_type: "initial" | "progress" | "complete" | "reattempt"
+  status_after_scan: OrderStatus
+  metadata?: Record<string, any> | null
+  created_at: string
+}
+
+export type RiderAssignmentWithOrder = RiderAssignment & {
+  order?: Pick<
+    Order,
+    | "id"
+    | "tracking_id"
+    | "tracking_number"
+    | "consignee_name"
+    | "consignee_address"
+    | "consignee_phone"
+    | "cod_amount"
+    | "invoice_number"
+    | "status"
+  > | null
+  scan_events?: RiderScanEvent[]
+}
+
+export type RiderManifestRecord = {
+  assignment_id: string
+  rider_id: string
+  rider_name: string
+  scheduled_date: string
+  sequence: number
+  order_id: string
+  tracking_id?: string | null
+  tracking_number?: string | null
+  consignee_name: string
+  consignee_address: string
+  consignee_phone: string
+  cod_amount: number
+  invoice_number?: string | null
 }
 
 export type Invoice = {
