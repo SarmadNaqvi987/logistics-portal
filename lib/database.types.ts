@@ -84,18 +84,21 @@ export type Database = {
       }
       counters: {
         Row: {
+          company_id: string | null
           current_value: number
           id: string
           name: string
           updated_at: string | null
         }
         Insert: {
+          company_id?: string | null
           current_value?: number
           id?: string
           name: string
           updated_at?: string | null
         }
         Update: {
+          company_id?: string | null
           current_value?: number
           id?: string
           name?: string
@@ -472,104 +475,6 @@ export type Database = {
           },
         ]
       }
-      shipper_advice_history: {
-        Row: {
-          advice: string
-          company_id: string | null
-          created_at: string
-          id: string
-          order_id: string
-          updated_by: string
-        }
-        Insert: {
-          advice: string
-          company_id?: string | null
-          created_at?: string
-          id: string
-          order_id: string
-          updated_by: string
-        }
-        Update: {
-          advice?: string
-          company_id?: string | null
-          created_at?: string
-          id?: string
-          order_id?: string
-          updated_by?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "shipper_advice_history_company_id_fkey"
-            columns: ["company_id"]
-            isOneToOne: false
-            referencedRelation: "companies"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "shipper_advice_history_order_id_fkey"
-            columns: ["order_id"]
-            isOneToOne: false
-            referencedRelation: "orders"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "shipper_advice_history_updated_by_fkey"
-            columns: ["updated_by"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      status_history: {
-        Row: {
-          company_id: string | null
-          created_at: string
-          id: string
-          order_id: string
-          status: string
-          updated_by: string
-        }
-        Insert: {
-          company_id?: string | null
-          created_at?: string
-          id: string
-          order_id: string
-          status: string
-          updated_by: string
-        }
-        Update: {
-          company_id?: string | null
-          created_at?: string
-          id?: string
-          order_id?: string
-          status?: string
-          updated_by?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "status_history_company_id_fkey"
-            columns: ["company_id"]
-            isOneToOne: false
-            referencedRelation: "companies"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "status_history_order_id_fkey"
-            columns: ["order_id"]
-            isOneToOne: false
-            referencedRelation: "orders"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "status_history_updated_by_fkey"
-            columns: ["updated_by"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       rider_assignments: {
         Row: {
           created_at: string
@@ -662,7 +567,7 @@ export type Database = {
           cnic_address: string
           cnic_number: string
           date_of_birth: string
-          declaration_confirmed: boolean
+          declaration_confirmed?: boolean
           driving_license_number?: string | null
           emergency_contact_name: string
           emergency_contact_phone: string
@@ -770,6 +675,104 @@ export type Database = {
           },
         ]
       }
+      shipper_advice_history: {
+        Row: {
+          advice: string
+          company_id: string | null
+          created_at: string
+          id: string
+          order_id: string
+          updated_by: string
+        }
+        Insert: {
+          advice: string
+          company_id?: string | null
+          created_at?: string
+          id: string
+          order_id: string
+          updated_by: string
+        }
+        Update: {
+          advice?: string
+          company_id?: string | null
+          created_at?: string
+          id?: string
+          order_id?: string
+          updated_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "shipper_advice_history_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shipper_advice_history_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "shipper_advice_history_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      status_history: {
+        Row: {
+          company_id: string | null
+          created_at: string
+          id: string
+          order_id: string
+          status: string
+          updated_by: string
+        }
+        Insert: {
+          company_id?: string | null
+          created_at?: string
+          id: string
+          order_id: string
+          status: string
+          updated_by: string
+        }
+        Update: {
+          company_id?: string | null
+          created_at?: string
+          id?: string
+          order_id?: string
+          status?: string
+          updated_by?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "status_history_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "status_history_order_id_fkey"
+            columns: ["order_id"]
+            isOneToOne: false
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "status_history_updated_by_fkey"
+            columns: ["updated_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       users: {
         Row: {
           active: boolean
@@ -813,6 +816,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      company_code_from_name: {
+        Args: { company_name: string }
+        Returns: string
+      }
       export_data_by_date_range: {
         Args: { end_date: string; start_date: string }
         Returns: Json
@@ -846,6 +853,12 @@ export type Database = {
           updated_at: string
           updated_by: string | null
         }[]
+        SetofOptions: {
+          from: "*"
+          to: "orders"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
       generate_company_invoice_number: {
         Args: { company_id: string }
@@ -855,32 +868,27 @@ export type Database = {
         Args: { company_id: string }
         Returns: string
       }
-      generate_invoice_number: {
-        Args: Record<PropertyKey, never>
-        Returns: string
+      generate_invoice_number: { Args: never; Returns: string }
+      generate_tracking_id: { Args: never; Returns: string }
+      get_next_counter_value: {
+        Args: { counter_company_id?: string; counter_name: string }
+        Returns: number
       }
-      generate_tracking_id: {
-        Args: Record<PropertyKey, never>
-        Returns: string
-      }
-      get_summary_data: {
-        Args: { timeframe: string }
-        Returns: Json
-      }
-      get_summary_data_by_date_range: {
-        Args: { end_date: string; start_date: string }
-        Returns: Json
-      }
-      is_admin: {
-        Args: Record<PropertyKey, never>
-        Returns: boolean
+      get_summary_data: { Args: { timeframe: string }; Returns: Json }
+      get_summary_data_by_date_range:
+        | { Args: { end_date: string; start_date: string }; Returns: Json }
+        | { Args: { end_date: string; start_date: string }; Returns: Json }
+      is_admin: { Args: never; Returns: boolean }
+      lock_overdue_rider_assignments: {
+        Args: { target_date?: string }
+        Returns: undefined
       }
       nested_invoice_export: {
         Args: { end_date: string; start_date: string }
         Returns: Json
       }
       preview_invoice_amount_changes: {
-        Args: Record<PropertyKey, never>
+        Args: never
         Returns: {
           active_orders_count: number
           cancelled_orders_count: number
@@ -895,7 +903,7 @@ export type Database = {
         }[]
       }
       recalculate_all_invoice_totals: {
-        Args: Record<PropertyKey, never>
+        Args: never
         Returns: {
           invoice_id: string
           new_status: string
@@ -905,7 +913,7 @@ export type Database = {
         }[]
       }
       recalculate_invoice_amounts: {
-        Args: Record<PropertyKey, never>
+        Args: never
         Returns: {
           invoice_id: string
           new_total_amount: number
@@ -916,9 +924,10 @@ export type Database = {
         }[]
       }
       update_invoice_amounts_for_cancelled_orders: {
-        Args: Record<PropertyKey, never>
+        Args: never
         Returns: number
       }
+      user_company_id: { Args: never; Returns: string }
     }
     Enums: {
       [_ in never]: never

@@ -56,6 +56,7 @@ export type Order = {
   items?: OrderItem[]
   reason?: string | null
   company_id?: string | null
+  tracking_number?: string | null
 }
 
 export type RiderProfile = {
