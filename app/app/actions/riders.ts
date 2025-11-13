@@ -14,6 +14,16 @@ export type RiderOnboardingInput = RiderProfilePayload
 
 const PENDING_STATUS: RiderProfileStatus = 'Pending'
 
+const CNIC_REGEX = /^\d{5}-\d{7}-\d$/
+const PHONE_REGEX = /^\d{11}$/
+const BIKE_REG_REGEX = /^[A-Za-z]{3}-\d{4}$/i
+
+function validatePhone(value: string, label: string) {
+  if (!PHONE_REGEX.test(value)) {
+    throw new Error(`${label} must be 11 digits (e.g. 03001234567).`)
+  }
+}
+
 export async function submitRiderOnboarding(form: RiderOnboardingInput) {
   if (!form.declaration_confirmed) {
     throw new Error('You must confirm the legal declaration to proceed.')
@@ -49,21 +59,34 @@ export async function submitRiderOnboarding(form: RiderOnboardingInput) {
     await supabase.from('users').update({ name: form.name }).eq('id', user.id)
   }
 
+  const phone = form.phone.trim()
+  const emergencyContactPhone = form.emergency_contact_phone.trim()
+  validatePhone(phone, 'Phone number')
+  validatePhone(emergencyContactPhone, 'Emergency contact number')
+
+  const cnicNumber = form.cnic_number.trim()
+  if (!CNIC_REGEX.test(cnicNumber)) {
+    throw new Error('CNIC must match 12345-1234567-1 format.')
+  }
+
   const drivingLicenseNumber =
     typeof form.driving_license_number === 'string'
       ? form.driving_license_number.trim() || null
       : form.driving_license_number ?? null
-  const bikeRegistrationNumber = form.bike_registration_number.trim()
+  const bikeRegistrationNumber = form.bike_registration_number.trim().toUpperCase()
+  if (!BIKE_REG_REGEX.test(bikeRegistrationNumber)) {
+    throw new Error('Bike registration number must match ABC-1234 format.')
+  }
   const cnicAddress = form.cnic_address.trim()
 
   const riderProfilePayload: RiderProfilePayload = {
     name: form.name,
-    phone: form.phone,
+    phone,
     cnic_address: cnicAddress,
     emergency_contact_name: form.emergency_contact_name,
     emergency_contact_relation: form.emergency_contact_relation,
-    emergency_contact_phone: form.emergency_contact_phone,
-    cnic_number: form.cnic_number,
+    emergency_contact_phone: emergencyContactPhone,
+    cnic_number: cnicNumber,
     date_of_birth: form.date_of_birth,
     driving_license_number: drivingLicenseNumber,
     bike_registration_number: bikeRegistrationNumber,

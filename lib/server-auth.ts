@@ -7,7 +7,7 @@ import type { Company, User } from "@/types"
 type UserWithCompany = User & { company?: Company | null }
 
 export async function getServerClient() {
-  const cookieStore = cookies()
+  const cookieStore = await cookies()
   return createServerComponentClient<Database>({ cookies: () => cookieStore })
 }
 

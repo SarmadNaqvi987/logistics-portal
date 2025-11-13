@@ -43,6 +43,10 @@ const defaultFormState: FormState = {
 
 const sectionSpacing = { gap: 2, width: "100%" } as const
 
+const CNIC_REGEX = /^\d{5}-\d{7}-\d$/
+const PHONE_REGEX = /^\d{11}$/
+const BIKE_REG_REGEX = /^[A-Za-z]{3}-\d{4}$/i
+
 export function RiderOnboardingForm({ profile, locked = false }: RiderOnboardingFormProps) {
   const router = useRouter()
   const initialState = useMemo<FormState>(() => {
@@ -103,6 +107,8 @@ export function RiderOnboardingForm({ profile, locked = false }: RiderOnboarding
 
     if (!formState.name.trim()) nextErrors.name = "Name is required"
     if (!formState.phone.trim()) nextErrors.phone = "Phone number is required"
+    else if (!PHONE_REGEX.test(formState.phone.trim()))
+      nextErrors.phone = "Phone number must be 11 digits (e.g. 03001234567)"
     if (!formState.cnic_address.trim()) nextErrors.cnic_address = "CNIC address is required"
     if (!formState.emergency_contact_name.trim())
       nextErrors.emergency_contact_name = "Emergency contact name is required"
@@ -110,10 +116,16 @@ export function RiderOnboardingForm({ profile, locked = false }: RiderOnboarding
       nextErrors.emergency_contact_relation = "Relationship is required"
     if (!formState.emergency_contact_phone.trim())
       nextErrors.emergency_contact_phone = "Emergency contact number is required"
+    else if (!PHONE_REGEX.test(formState.emergency_contact_phone.trim()))
+      nextErrors.emergency_contact_phone = "Emergency contact must be 11 digits"
     if (!formState.cnic_number.trim()) nextErrors.cnic_number = "CNIC is required"
+    else if (!CNIC_REGEX.test(formState.cnic_number.trim()))
+      nextErrors.cnic_number = "Use CNIC format 12345-1234567-1"
     if (!formState.date_of_birth.trim()) nextErrors.date_of_birth = "Date of birth is required"
     if (!formState.bike_registration_number.trim())
       nextErrors.bike_registration_number = "Bike registration number is required"
+    else if (!BIKE_REG_REGEX.test(formState.bike_registration_number.trim()))
+      nextErrors.bike_registration_number = "Format must be 3 letters-4 digits (e.g. KHI-1234)"
     if (!formState.declaration_confirmed)
       nextErrors.declaration_confirmed = "You must confirm the declaration to continue"
 

@@ -65,10 +65,26 @@ export async function ensureRiderUserRecord(): Promise<EnsureRiderResult> {
 
   if (existingUser) {
     if (existingUser.role !== "rider") {
-      // The account already exists but isn't tagged as a rider; leave as-is so we can handle authorization higher up.
+      const { data: promotedUser, error: promoteError } = await supabase
+        .from("users")
+        .update({ role: "rider", active: true })
+        .eq("id", sessionUserId)
+        .select("id, email, name, role, active, company_id, created_at")
+        .maybeSingle()
+
+      if (promoteError) {
+        console.error("Failed to promote user to rider:", promoteError)
+        return {
+          supabase,
+          user: existingUser as User,
+          sessionUserId,
+          sessionEmail,
+        }
+      }
+
       return {
         supabase,
-        user: existingUser as User,
+        user: (promotedUser ?? existingUser) as User,
         sessionUserId,
         sessionEmail,
       }

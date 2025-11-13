@@ -1,8 +1,8 @@
-import { supabase } from '@/lib/supabase'
+
 import { NextResponse } from 'next/server'
 // The client you created from the Server-Side Auth instructions
-
-
+import { createClient } from '@/lib/server'
+import { cookies } from 'next/headers'
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url)
   const code = searchParams.get('code')
@@ -14,7 +14,9 @@ export async function GET(request: Request) {
   }
 
   if (code) {
-    const { error } = await supabase.auth.exchangeCodeForSession(code)
+    const cookieStore = await cookies()
+    const supabase = createClient(cookieStore)
+    const { data, error } = await supabase.auth.exchangeCodeForSession(code)
     if (!error) {
       const forwardedHost = request.headers.get('x-forwarded-host') // original origin before load balancer
       const isLocalEnv = process.env.NODE_ENV === 'development'
@@ -27,6 +29,7 @@ export async function GET(request: Request) {
         return NextResponse.redirect(`${origin}${next}`)
       }
     }
+    console.error("exchangeCodeForSession error", error, data)
   }
 
   // return the user to an error page with instructions

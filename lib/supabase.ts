@@ -1,4 +1,7 @@
+import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
 import { createClient } from "@supabase/supabase-js"
+
+import type { Database } from "@/lib/database.types"
 
 // Check if environment variables are defined
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
@@ -14,8 +17,19 @@ if (!supabaseAnonKey) {
   console.error("Missing environment variable: NEXT_PUBLIC_SUPABASE_ANON_KEY")
 }
 
-// Create a Supabase client with the anonymous key for client-side operations
-export const supabase = createClient(supabaseUrl || "", supabaseAnonKey || "")
+const clientOptions = {
+  auth: {
+    flowType: "pkce",
+    detectSessionInUrl: true,
+  },
+}
+
+// Use the Next.js auth helper so PKCE verifier & sessions round-trip via cookies
+export const supabase = createClientComponentClient<Database>({
+  supabaseUrl: supabaseUrl ?? "",
+  supabaseKey: supabaseAnonKey ?? "",
+  options: clientOptions,
+})
 
 // Create a Supabase admin client with the service role key for server-side operations
 export const supabaseAdmin = supabaseServiceKey ? createClient(supabaseUrl || "", supabaseServiceKey) : supabase // Fallback to regular client if service key is not available

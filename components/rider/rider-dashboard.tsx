@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, useTransition } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import dayjs, { type Dayjs } from "dayjs"
 import duration from "dayjs/plugin/duration"
+import { Add as AddIcon } from "@mui/icons-material"
 import {
   Box,
   Button,
@@ -32,10 +33,12 @@ import { Toaster, toast } from "react-hot-toast"
 
 import type { RiderAssignmentWithOrder } from "@/types"
 import {
+  claimShipmentForRider,
   completeRiderAssignment,
   flagAssignmentForReattempt,
   loadAssignmentsForDate,
 } from "@/app/app/actions/rider-assignments"
+import { RiderQrScanner } from "@/components/rider/qr-scanner"
 
 dayjs.extend(duration)
 
@@ -46,7 +49,7 @@ type RiderDashboardProps = {
 }
 
 type DialogState = {
-  type: "complete" | "reattempt" | null
+  type: "complete" | "reattempt" | "add" | null
   assignment?: RiderAssignmentWithOrder | null
 }
 
@@ -66,6 +69,7 @@ export function RiderDashboard({ riderName, initialDate, initialAssignments }: R
   const [isSubmitting, startSubmitTransition] = useTransition()
   const [dialog, setDialog] = useState<DialogState>({ type: null })
   const [scanInput, setScanInput] = useState("")
+  const [addTrackingInput, setAddTrackingInput] = useState("")
   const [reasonOption, setReasonOption] = useState<string>("")
   const [customReason, setCustomReason] = useState("")
 
@@ -123,15 +127,19 @@ export function RiderDashboard({ riderName, initialDate, initialAssignments }: R
     setAssignments(result.assignments)
   }
 
-  const openDialog = (type: DialogState["type"], assignment: RiderAssignmentWithOrder) => {
+  const openDialog = (type: DialogState["type"], assignment?: RiderAssignmentWithOrder) => {
     setDialog({ type, assignment })
     setScanInput("")
     setReasonOption("")
     setCustomReason("")
+    if (type === "add") {
+      setAddTrackingInput("")
+    }
   }
 
   const closeDialog = () => {
     setDialog({ type: null })
+    setAddTrackingInput("")
   }
 
   const handleComplete = () => {
@@ -183,6 +191,32 @@ export function RiderDashboard({ riderName, initialDate, initialAssignments }: R
     })
   }
 
+  const handleAddShipment = (overrideInput?: string) => {
+    const payload = (overrideInput ?? addTrackingInput).trim()
+    if (overrideInput) {
+      setAddTrackingInput(overrideInput.trim())
+    }
+    if (!payload) {
+      toast.error("Enter or scan the tracking ID.")
+      return
+    }
+
+    startSubmitTransition(async () => {
+      try {
+        await claimShipmentForRider({
+          trackingInput: payload,
+          scheduledDate: selectedDateString,
+        })
+        toast.success("Shipment added to your assignments.")
+        await refreshAssignments(selectedDateString)
+        closeDialog()
+      } catch (error) {
+        console.error("Failed to add shipment:", error)
+        toast.error(error instanceof Error ? error.message : "Unable to add shipment.")
+      }
+    })
+  }
+
   return (
     <LocalizationProvider dateAdapter={AdapterDayjs}>
       <Toaster position="top-center" />
@@ -197,22 +231,37 @@ export function RiderDashboard({ riderName, initialDate, initialAssignments }: R
               carried over as reattempts.
             </Typography>
 
-            <Stack direction={{ xs: "column", md: "row" }} spacing={2} alignItems={{ md: "center" }}>
-              <DatePicker
-                label="Delivery Date"
-                value={selectedDate}
-                onChange={handleDateChange}
-                slotProps={{ textField: { sx: { minWidth: 200 } } }}
-              />
-              <SummaryChip label="Assignments" value={assignments.length} />
-              <SummaryChip label="Completed" value={completedCount} />
-              <SummaryChip label="Locked" value={lockedCount} />
-              <SummaryChip label="COD Total" value={`PKR ${totalCodAmount.toLocaleString("en-PK")}`} />
-              <SummaryChip
-                label="Cutoff"
-                value={midnightCountdown}
-                color={midnightCountdown === "Cutoff passed" ? "error" : "info"}
-              />
+            <Stack direction={{ xs: "column", md: "row" }} spacing={2} justifyContent="space-between">
+              <Stack
+                direction={{ xs: "column", md: "row" }}
+                spacing={2}
+                alignItems={{ md: "center" }}
+                sx={{ flexWrap: "wrap", flexGrow: 1 }}
+              >
+                <DatePicker
+                  label="Delivery Date"
+                  value={selectedDate}
+                  onChange={handleDateChange}
+                  slotProps={{ textField: { sx: { minWidth: 200 } } }}
+                />
+                <SummaryChip label="Assignments" value={assignments.length} />
+                <SummaryChip label="Completed" value={completedCount} />
+                <SummaryChip label="Locked" value={lockedCount} />
+                <SummaryChip label="COD Total" value={`PKR ${totalCodAmount.toLocaleString("en-PK")}`} />
+                <SummaryChip
+                  label="Cutoff"
+                  value={midnightCountdown}
+                  color={midnightCountdown === "Cutoff passed" ? "error" : "info"}
+                />
+              </Stack>
+              <Button
+                variant="contained"
+                startIcon={<AddIcon />}
+                onClick={() => openDialog("add")}
+                sx={{ alignSelf: { xs: "stretch", md: "center" } }}
+              >
+                Add Shipment
+              </Button>
             </Stack>
           </Stack>
         </Paper>
@@ -350,6 +399,35 @@ export function RiderDashboard({ riderName, initialDate, initialAssignments }: R
           <Button onClick={closeDialog}>Cancel</Button>
           <Button onClick={handleComplete} variant="contained" disabled={isSubmitting}>
             {isSubmitting ? "Saving..." : "Confirm Delivered"}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={dialog.type === "add"} onClose={closeDialog} fullWidth maxWidth="sm">
+        <DialogTitle>Add Shipment</DialogTitle>
+        <DialogContent sx={{ display: "flex", flexDirection: "column", gap: 2, pt: 2 }}>
+          <Typography variant="body2">
+            Scan the QR or type the tracking ID to add the shipment to your{" "}
+            {dayjs(selectedDateString).format("DD MMM YYYY")} route.
+          </Typography>
+          <RiderQrScanner
+            active={dialog.type === "add" && !isSubmitting}
+            onScan={(value) => handleAddShipment(value)}
+            onError={(message) => toast.error(message)}
+          />
+          <TextField
+            label="Scanned QR / Tracking ID"
+            value={addTrackingInput}
+            onChange={(event) => setAddTrackingInput(event.target.value)}
+            autoFocus
+            required
+            disabled={isSubmitting}
+          />
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={closeDialog}>Cancel</Button>
+          <Button onClick={handleAddShipment} variant="contained" disabled={isSubmitting}>
+            {isSubmitting ? "Adding..." : "Add to Route"}
           </Button>
         </DialogActions>
       </Dialog>

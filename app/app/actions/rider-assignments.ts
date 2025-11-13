@@ -27,6 +27,112 @@ export async function loadAssignmentsForDate(date: string): Promise<LoadAssignme
   return { assignments }
 }
 
+function extractTrackingValue(rawInput: string) {
+  const trimmed = rawInput.trim()
+  if (!trimmed) return ''
+
+  const labeledMatch = trimmed.match(/tracking\s*(?:number|id)\s*[:\-]?\s*([A-Za-z0-9-]+)/i)
+  if (labeledMatch?.[1]) {
+    return labeledMatch[1].toUpperCase()
+  }
+
+  const genericMatch = trimmed.match(/([A-Za-z0-9-]*\d[A-Za-z0-9-]*)/)
+  if (genericMatch?.[1]) {
+    return genericMatch[1].toUpperCase()
+  }
+
+  return trimmed.toUpperCase()
+}
+
+export async function claimShipmentForRider(options: { trackingInput: string; scheduledDate: string }) {
+  const { trackingInput, scheduledDate } = options
+  if (!trackingInput.trim()) {
+    throw new Error('Provide a tracking ID or scan payload.')
+  }
+  if (!scheduledDate) {
+    throw new Error('Delivery date is required.')
+  }
+
+  const { user, supabase } = await getServerUser()
+
+  if (!user || user.role !== 'rider') {
+    throw new Error('Only riders can claim shipments.')
+  }
+
+  const trackingValue = extractTrackingValue(trackingInput)
+  if (!trackingValue) {
+    throw new Error('Unable to read the tracking ID from the scanned code.')
+  }
+
+  const { data: order, error: orderLookupError } = await supabase
+    .from('orders')
+    .select('id, tracking_id, tracking_number, status')
+    .or(`tracking_id.ilike.${trackingValue},tracking_number.ilike.${trackingValue}`)
+    .maybeSingle()
+
+  if (orderLookupError) {
+    console.error('Failed to look up order for tracking code:', orderLookupError)
+    throw new Error('Unable to lookup shipment. Please try again.')
+  }
+
+  if (!order) {
+    throw new Error('No shipment found for that tracking ID.')
+  }
+
+  const { data: conflictingAssignments, error: conflictError } = await supabase
+    .from('rider_assignments')
+    .select('id, rider_id, scheduled_date, status')
+    .eq('order_id', order.id)
+    .in('status', ['queued', 'in_progress', 'locked'])
+
+  if (conflictError) {
+    console.error('Failed to verify assignment conflicts:', conflictError)
+    throw new Error('Unable to verify assignment status.')
+  }
+
+  if (conflictingAssignments?.length) {
+    const ownedConflict = conflictingAssignments.find((assignment) => assignment.rider_id === user.id)
+    if (ownedConflict) {
+      throw new Error('This shipment is already on your route.')
+    }
+
+    throw new Error('Shipment already assigned to another rider.')
+  }
+
+  const { data: currentSequenceRow, error: sequenceError } = await supabase
+    .from('rider_assignments')
+    .select('sequence')
+    .eq('rider_id', user.id)
+    .eq('scheduled_date', scheduledDate)
+    .order('sequence', { ascending: false })
+    .limit(1)
+    .maybeSingle()
+
+  if (sequenceError) {
+    console.error('Failed to fetch rider sequence for date:', sequenceError)
+    throw new Error('Unable to determine assignment order.')
+  }
+
+  const nextSequence = (currentSequenceRow?.sequence ?? 0) + 1
+
+  const { error: insertError } = await supabase.from('rider_assignments').insert({
+    id: crypto.randomUUID(),
+    order_id: order.id,
+    rider_id: user.id,
+    scheduled_date: scheduledDate,
+    sequence: nextSequence,
+    status: 'queued',
+  })
+
+  if (insertError) {
+    console.error('Failed to insert rider assignment:', insertError)
+    throw new Error('Unable to add shipment to your route.')
+  }
+
+  revalidatePath('/rider')
+  return { success: true }
+}
+
 export async function completeRiderAssignment(options: {
   assignmentId: string
   scanPayload: string

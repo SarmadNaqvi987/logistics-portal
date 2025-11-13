@@ -19,6 +19,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
 
   return (
     <html lang="en">
+      <script src="https://accounts.google.com/gsi/client" async></script>
       <body className={inter.className}>
         <ThemeRegistry>
             {children}
