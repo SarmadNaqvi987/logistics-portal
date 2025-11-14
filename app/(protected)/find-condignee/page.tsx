@@ -23,11 +23,13 @@ import OrderTable from "@/components/orders/order-table"
 import { Invoice, Order } from "@/types"
 import { supabase } from "@/lib/supabase"
 import { useAuth } from "@/components/auth-provider"
+import { useCompanySelection } from "@/components/company-selection/company-selection-context"
 import { toast } from "react-hot-toast"
 
 export default function InvoiceDetailPage() {
   const { id } = useParams()
   const { user } = useAuth()
+  const { selectedCompanyId } = useCompanySelection()
   const [invoice, setInvoice] = useState<Invoice | null>(null)
   const [orders, setOrders] = useState<Order[]>([])
   const [error, setError] = useState<string | null>(null)
@@ -65,13 +67,16 @@ export default function InvoiceDetailPage() {
       .select("*")
       .ilike("consignee_phone", `%${actualPhone}%`)
 
-    if (user?.role !== "super_admin") {
-      if (!user?.company_id) {
-        toast.error("You must be assigned to a company to search orders.")
-        setLoading(false)
-        return
-      }
-      query = query.eq("company_id", user.company_id)
+    const companyIdForFilter = selectedCompanyId ?? user?.company_id ?? null
+
+    if (!companyIdForFilter && user?.role !== "super_admin") {
+      toast.error("Select a company to search orders.")
+      setLoading(false)
+      return
+    }
+
+    if (companyIdForFilter) {
+      query = query.eq("company_id", companyIdForFilter)
     }
 
     const { data, error } = await query

@@ -34,9 +34,12 @@ import {
 import { supabase } from "@/lib/supabase"
 import { formatDate } from "@/lib/utils"
 import { useAuth } from "@/components/auth-provider"
+import { useCompanySelection } from "@/components/company-selection/company-selection-context"
 
 export default function PendingChangesDashboard() {
   const { user } = useAuth()
+  const { selectedCompanyId } = useCompanySelection()
+  const companyIdForFilter = selectedCompanyId ?? user?.company_id ?? null
   const [pendingChanges, setPendingChanges] = useState<any[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -51,7 +54,7 @@ export default function PendingChangesDashboard() {
 
   useEffect(() => {
     fetchPendingChanges()
-  }, [])
+  }, [companyIdForFilter])
 
   const fetchPendingChanges = async () => {
     setLoading(true)
@@ -69,8 +72,12 @@ export default function PendingChangesDashboard() {
         .eq("status", "Pending")
         .order("requested_at", { ascending: false })
 
-      if (user?.role !== "super_admin" && user?.company_id) {
-        changesQuery = changesQuery.eq("company_id", user.company_id)
+      if (companyIdForFilter) {
+        changesQuery = changesQuery.eq("company_id", companyIdForFilter)
+      } else if (user?.role !== "super_admin") {
+        setPendingChanges([])
+        setLoading(false)
+        return
       }
 
       const { data: changesData, error: changesError } = await changesQuery
@@ -85,8 +92,8 @@ export default function PendingChangesDashboard() {
             .select("*")
             .eq("pending_order_change_id", change.id)
 
-          if (user?.role !== "super_admin" && user?.company_id) {
-            itemChangesQuery = itemChangesQuery.eq("company_id", user.company_id)
+          if (companyIdForFilter) {
+            itemChangesQuery = itemChangesQuery.eq("company_id", companyIdForFilter)
           }
 
           const { data: itemChanges, error: itemChangesError } = await itemChangesQuery
@@ -139,7 +146,7 @@ export default function PendingChangesDashboard() {
     setReviewSuccess(false)
 
     try {
-      const companyId = selectedChange.company_id || user.company_id || null
+      const companyId = selectedChange.company_id ?? companyIdForFilter
 
       if (reviewAction === "approve") {
         // Get the updated order data

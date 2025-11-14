@@ -10,6 +10,7 @@ import InvoiceTable from "@/components/invoices/invoice-table"
 import UploadExcelDialog from "@/components/invoices/upload-invoice-dialog"
 import OrderTable from "@/components/orders/order-table" // Import OrderTable
 import { useAuth } from "@/components/auth-provider"
+import { useCompanySelection } from "@/components/company-selection/company-selection-context"
 
 import * as XLSX from 'xlsx'
 import { saveAs } from 'file-saver'
@@ -17,24 +18,28 @@ import { toast } from "react-hot-toast"
 
 export default function DashboardPage() {
   const { user } = useAuth()
+  const { selectedCompanyId } = useCompanySelection()
   const [invoices, setInvoices] = useState<Invoice[]>([])
   const [dataSummary, setDataSummary] = useState<DashboardSummary|null>(null)
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false)
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
   const fetchInvoices = async () => {
+    const companyId = selectedCompanyId ?? user?.company_id ?? null
+
+    if (!companyId && user?.role !== "super_admin") {
+      toast.error("Select a company to view the summary.")
+      return
+    }
+
     const params: Record<string, any> = {
       start_date: startDate,
       end_date: endDate,
     }
 
-    // if (user?.role !== "super_admin") {
-    //   if (!user?.company_id) {
-    //     toast.error("You must be assigned to a company to view the summary.")
-    //     return
-    //   }
-    //   params.company_id = user.company_id
-    // }
+    if (companyId) {
+      params.company_id = companyId
+    }
 
     const { data, error } = await supabase.rpc("get_summary_data_by_date_range", params)
 

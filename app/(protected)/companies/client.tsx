@@ -168,12 +168,8 @@ export default function CompaniesClient({ companies, users }: CompaniesClientPro
 
   const eligibleUsers = useMemo(() => {
     if (!assignDialog.companyId) return []
-
-    const currentCompanyUsers = usersByCompany.get(assignDialog.companyId) || []
-    const unassignedUsers = usersByCompany.get("unassigned") || []
-
-    return [...currentCompanyUsers, ...unassignedUsers].filter((user) => user.role !== "super_admin")
-  }, [assignDialog.companyId, usersByCompany])
+    return users.filter((user) => user.role !== "super_admin" && user.role !== "rider")
+  }, [assignDialog.companyId, users])
 
   return (
     <Box sx={{ my: 4 }}>
@@ -373,6 +369,7 @@ export default function CompaniesClient({ companies, users }: CompaniesClientPro
                         <Typography variant="body1">{user.name || user.email}</Typography>
                         <Typography variant="caption" color="text.secondary">
                           {user.email}
+                          {user.role && user.role !== "user" ? ` · ${user.role}` : ""}
                         </Typography>
                       </Stack>
                     </MenuItem>

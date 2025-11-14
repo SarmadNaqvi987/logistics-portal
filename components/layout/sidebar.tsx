@@ -1,4 +1,5 @@
 "use client"
+import type { ReactNode } from "react"
 import { usePathname } from "next/navigation"
 import Link from "next/link"
 import {
@@ -27,6 +28,89 @@ import { ContactIcon } from "lucide-react"
 
 const drawerWidth = 240
 
+type MenuItemConfig = {
+  text: string
+  icon: ReactNode
+  href: string
+  allowedRoles?: string[]
+  excludedRoles?: string[]
+}
+
+const SIDEBAR_MENU_ITEMS: MenuItemConfig[] = [
+  {
+    text: "Dashboard",
+    icon: <DashboardIcon />,
+    href: "/dashboard",
+    allowedRoles: ["super_admin", "admin"],
+  },
+  {
+    text: "Invoices",
+    icon: <InvoiceIcon />,
+    href: "/invoices",
+    allowedRoles: ["super_admin", "admin"],
+  },
+  {
+    text: "Data Summary",
+    icon: <InvoiceIcon />,
+    href: "/data-summary",
+    allowedRoles: ["super_admin", "admin"],
+  },
+  {
+    text: "Find Consignee",
+    icon: <InvoiceIcon />,
+    href: "/find-condignee",
+    allowedRoles: ["super_admin", "admin"],
+  },
+  {
+    text: "Printer Manifest",
+    icon: <InvoiceIcon />,
+    href: "/printer",
+    allowedRoles: ["printer"],
+  },
+  {
+    text: "Rider Approvals",
+    icon: <FactCheckIcon />,
+    href: "/rider-approvals",
+    allowedRoles: ["supervisor"],
+  },
+  {
+    text: "Companies",
+    icon: <BusinessIcon />,
+    href: "/companies",
+    allowedRoles: ["super_admin"],
+  },
+  {
+    text: "User Management",
+    icon: <UsersIcon />,
+    href: "/users",
+    allowedRoles: ["super_admin", "admin", "supervisor"],
+  },
+  {
+    text: "Pending Changes",
+    icon: <WorkHistory />,
+    href: "/admin/pending-changes",
+    allowedRoles: ["admin", "super_admin"],
+  },
+  {
+    text: "Contact Submissions",
+    icon: <ContactIcon />,
+    href: "/contact-submissions",
+    allowedRoles: ["admin", "super_admin"],
+  },
+]
+
+const isMenuItemVisible = (role: string | undefined, item: MenuItemConfig) => {
+  if (item.allowedRoles && (!role || !item.allowedRoles.includes(role))) {
+    return false
+  }
+
+  if (item.excludedRoles && role && item.excludedRoles.includes(role)) {
+    return false
+  }
+
+  return true
+}
+
 interface SidebarProps {
   mobileOpen: boolean
   handleDrawerToggle: () => void
@@ -36,29 +120,9 @@ export default function Sidebar({ mobileOpen, handleDrawerToggle }: SidebarProps
   const pathname = usePathname()
   const { user } = useAuth()
 
-  const menuItems = [
-    { text: "Dashboard", icon: <DashboardIcon />, href: "/dashboard" },
-    { text: "Invoices", icon: <InvoiceIcon />, href: "/invoices" },
-  ]
-  if (user?.role !== 'viewer') {
-    menuItems.push({ text: "Data Summary", icon: <InvoiceIcon />, href: "/data-summary" })
-     menuItems.push({ text: "Find Consignee", icon: <InvoiceIcon />, href: "/find-condignee" })
-  }
-  if (user && (user.role === "printer" || user.role === "supervisor" || user.role === "admin" || user.role === "super_admin")) {
-    menuItems.push({ text: "Printer Manifest", icon: <InvoiceIcon />, href: "/printer" })
-  }
-  if (user?.role === "supervisor" || user?.role === "admin" || user?.role === "super_admin") {
-    menuItems.push({ text: "Rider Approvals", icon: <FactCheckIcon />, href: "/rider-approvals" })
-  }
-  // Only show user management for admins
-  if (user?.role === "admin" || user?.role === "super_admin") {
-    if (user?.role === "super_admin") {
-      menuItems.push({ text: "Companies", icon: <BusinessIcon />, href: "/companies" })
-    }
-    menuItems.push({ text: "User Management", icon: <UsersIcon />, href: "/users" })
-    menuItems.push({ text: "Pending Changes", icon: <WorkHistory />, href: "/admin/pending-changes" })
-    menuItems.push({ text: "Contact Submissions", icon: <ContactIcon />, href: "/contact-submissions" })
-  }
+  const visibleMenuItems = SIDEBAR_MENU_ITEMS.filter((item) =>
+    isMenuItemVisible(user?.role ?? undefined, item),
+  )
 
   const drawer = (
     <div>
@@ -69,7 +133,7 @@ export default function Sidebar({ mobileOpen, handleDrawerToggle }: SidebarProps
       </Toolbar>
       <Divider />
       <List>
-        {menuItems.map((item) => (
+        {visibleMenuItems.map((item) => (
           <ListItem key={item.text} disablePadding>
             <ListItemButton component={Link} href={item.href} selected={pathname === item.href}>
               <ListItemIcon>{item.icon}</ListItemIcon>

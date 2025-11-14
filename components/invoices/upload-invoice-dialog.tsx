@@ -26,9 +26,17 @@ interface UploadExcelDialogProps {
   onUpload: (data: { invoice: Invoice; orders: Order[]; items: OrderItem[] }) => Promise<void>
   userEmail: string
   companyId: string | null
+  companyName?: string | null
 }
 
-export default function UploadExcelDialog({ open, onClose, onUpload, userEmail, companyId }: UploadExcelDialogProps) {
+export default function UploadExcelDialog({
+  open,
+  onClose,
+  onUpload,
+  userEmail,
+  companyId,
+  companyName,
+}: UploadExcelDialogProps) {
   const [file, setFile] = useState<File | null>(null)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -104,6 +112,11 @@ export default function UploadExcelDialog({ open, onClose, onUpload, userEmail, 
           <CloseIcon />
         </IconButton>
       </DialogTitle>
+      <Box sx={{ px: 3, mb: 1 }}>
+        <Typography variant="subtitle2" color="text.secondary">
+          Company: {companyName ?? "Not selected"}
+        </Typography>
+      </Box>
       <DialogContent>
         <Box sx={{ textAlign: "center", py: 3 }}>
           <input

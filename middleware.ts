@@ -1,0 +1,57 @@
+import { NextResponse, type NextRequest } from "next/server"
+import { getServerUser } from "@/lib/server-auth"
+
+const IGNORED_PREFIXES = [
+  "/_next",
+  "/api",
+  "/rider",
+  "/printer",
+  "/auth",
+  "/login",
+  "/favicon.ico",
+]
+
+const SUPERVISOR_PAGES = ["/users", "/rider-approvals"]
+
+const isIgnoredPath = (pathname: string) => {
+  return IGNORED_PREFIXES.some((prefix) => pathname.startsWith(prefix))
+}
+
+const isAllowedSupervisorPath = (pathname: string) => {
+  if (SUPERVISOR_PAGES.some((path) => pathname === path || pathname === `${path}/`)) {
+    return true
+  }
+
+  if (pathname.startsWith("/users/")) {
+    return true
+  }
+
+  if (pathname.startsWith("/rider-performance")) {
+    return true
+  }
+
+  return false
+}
+
+export async function middleware(request: NextRequest) {
+  const { pathname } = request.nextUrl
+
+  if (isIgnoredPath(pathname)) {
+    return NextResponse.next()
+  }
+
+  const { user } = await getServerUser()
+
+  if (user?.role === "supervisor" && !isAllowedSupervisorPath(pathname)) {
+    const redirectUrl = request.nextUrl.clone()
+    redirectUrl.pathname = "/users"
+    redirectUrl.search = ""
+    return NextResponse.redirect(redirectUrl)
+  }
+
+  return NextResponse.next()
+}
+
+export const config = {
+  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+}

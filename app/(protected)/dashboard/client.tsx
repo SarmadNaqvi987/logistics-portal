@@ -10,17 +10,25 @@ import InvoiceTable from "@/components/invoices/invoice-table"
 import UploadExcelDialog from "@/components/invoices/upload-invoice-dialog"
 import OrderTable from "@/components/orders/order-table" // Import OrderTable
 import { useAuth } from "@/components/auth-provider"
+import { useCompanySelection } from "@/components/company-selection/company-selection-context"
 import { toast } from "react-hot-toast"
 import { useRouter } from "next/navigation"
 
 export default function DashboardPage({ invoice, sort, summary }: { invoice: Invoice[], sort: string, summary: DashboardSummary }) {
   const { user } = useAuth()
+  const { selectedCompanyId, availableCompanies } = useCompanySelection()
   const router = useRouter()
   const [invoices, setInvoices] = useState<Invoice[]>(invoice)
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false)
   const [sortOrder, setSortOrder] = useState(sort || 'daily');
+  useEffect(() => {
+    setInvoices(invoice)
+  }, [invoice])
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
+  const selectedCompany = availableCompanies.find((company) => company.id === selectedCompanyId)
+  const selectedCompanyName = selectedCompany?.name ?? null
+
   const handleSortChange = (event: any) => {
     const newSort = event.target.value;
     setSortOrder(newSort);
@@ -31,22 +39,35 @@ export default function DashboardPage({ invoice, sort, summary }: { invoice: Inv
     window.location.search = params.toString();
   };
       const fetchInvoices = async () => {
-        const { data, error } = await supabase.rpc('get_summary_data_by_date_range', {
+        const companyId = selectedCompanyId ?? user?.company_id ?? null
+
+        if (!companyId && user?.role !== "super_admin") {
+          toast.error("Select a company to view the summary.")
+          return
+        }
+
+        const params: Record<string, any> = {
           start_date: startDate,
           end_date: endDate,
-        });
+        }
+
+        if (companyId) {
+          params.company_id = companyId
+        }
+
+        const { data, error } = await supabase.rpc("get_summary_data_by_date_range", params)
 
         if (error) {
-          console.error('Error fetching filtered invoices:', error);
+          console.error("Error fetching filtered invoices:", error)
         } else {
           // setInvoices(data ||invoice);
-          console.log(data,"dat")
+          console.log(data, "dat")
         }
-      };
+      }
 
   const handleUploadExcel = async (data: { invoice: Invoice; orders: any[]; items: any[] }) => {
     try {
-      const companyId = user?.company_id || null
+      const companyId = selectedCompanyId ?? user?.company_id ?? null
 
       if (!companyId && user?.role !== "super_admin") {
         throw new Error("You must be assigned to a company before uploading invoices.")
@@ -153,7 +174,8 @@ export default function DashboardPage({ invoice, sort, summary }: { invoice: Inv
         onClose={() => setUploadDialogOpen(false)}
         onUpload={handleUploadExcel}
         userEmail={user?.email || ""}
-        companyId={user?.company_id || null}
+        companyId={selectedCompanyId ?? user?.company_id ?? null}
+        companyName={selectedCompanyName}
       />
     </Container>
   )

@@ -98,7 +98,13 @@ export default function UserFormDialog({
       newErrors.password = "Password must be at least 6 characters"
     }
 
-    if (showCompanySelect && !companySelectDisabled && formData.role !== "super_admin" && !formData.company_id) {
+    if (
+      showCompanySelect &&
+      !companySelectDisabled &&
+      formData.role !== "super_admin" &&
+      formData.role !== "supervisor" &&
+      !formData.company_id
+    ) {
       newErrors.company_id = "Company is required"
     }
 
@@ -173,7 +179,10 @@ export default function UserFormDialog({
         email: formData.email,
         role: formData.role,
         active: formData.active,
-        company_id: formData.role === "super_admin" ? null : formData.company_id ?? defaultCompanyId ?? null,
+        company_id:
+          formData.role === "super_admin" || formData.role === "supervisor"
+            ? null
+            : formData.company_id ?? defaultCompanyId ?? null,
       }
 
       await onSubmit(userData, !isEdit ? formData.password : undefined)

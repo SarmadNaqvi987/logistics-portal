@@ -825,7 +825,7 @@ export type Database = {
         Returns: Json
       }
       export_nested_invoices_with_users: {
-        Args: { end_date: string; start_date: string }
+        Args: { end_date: string; start_date: string; company_id?: string | null }
         Returns: Json
       }
       find_orders_by_phone_and_date: {
@@ -874,10 +874,10 @@ export type Database = {
         Args: { counter_company_id?: string; counter_name: string }
         Returns: number
       }
-      get_summary_data: { Args: { timeframe: string }; Returns: Json }
+      get_summary_data: { Args: { timeframe: string; company_id?: string | null }; Returns: Json }
       get_summary_data_by_date_range:
-        | { Args: { end_date: string; start_date: string }; Returns: Json }
-        | { Args: { end_date: string; start_date: string }; Returns: Json }
+        | { Args: { end_date: string; start_date: string; company_id?: string | null }; Returns: Json }
+        | { Args: { end_date: string; start_date: string; company_id?: string | null }; Returns: Json }
       is_admin: { Args: never; Returns: boolean }
       lock_overdue_rider_assignments: {
         Args: { target_date?: string }

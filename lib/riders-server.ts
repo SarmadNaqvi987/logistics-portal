@@ -273,7 +273,7 @@ export async function fetchRiderAssignmentsForDate(
           invoice_number,
           status
         ),
-        scan_events:rider_scan_events (
+        scan_events:rider_scan_events!rider_scan_events_assignment_id_fkey (
           id,
           assignment_id,
           rider_id,

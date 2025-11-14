@@ -3,6 +3,7 @@ import { redirect } from "next/navigation"
 import DashboardPage from "./client"
 import { getServerUser } from "@/lib/server-auth"
 import type { DashboardSummary } from "@/types"
+import { readSelectedCompanyIdFromCookies } from "@/lib/company-selection-server"
 
 const Page = async ({ searchParams }: { searchParams: Promise<{ sort?: string }> }) => {
   const resolvedParams = await searchParams;
@@ -14,14 +15,17 @@ const Page = async ({ searchParams }: { searchParams: Promise<{ sort?: string }>
     redirect("/login")
   }
 
+  const selectedCompanyId = readSelectedCompanyIdFromCookies()
+  const companyIdForFilter = selectedCompanyId ?? (user.role !== "super_admin" ? user.company_id : null)
+
   let invoicesQuery = supabase
     .from("invoices")
     .select("*")
     .order("created_at", { ascending: false })
     .limit(10)
 
-  if (user.role !== "super_admin" && user.company_id) {
-    invoicesQuery = invoicesQuery.eq("company_id", user.company_id)
+  if (companyIdForFilter) {
+    invoicesQuery = invoicesQuery.eq("company_id", companyIdForFilter)
   }
 
   const { data: invoicesData, error: invoicesError } = await invoicesQuery
@@ -32,6 +36,10 @@ const Page = async ({ searchParams }: { searchParams: Promise<{ sort?: string }>
 
   const summaryParams: Record<string, any> = {
     timeframe: sort,
+  }
+
+  if (companyIdForFilter) {
+    summaryParams.company_id = companyIdForFilter
   }
 
   // if (user.role !== "super_admin" && user.company_id) {

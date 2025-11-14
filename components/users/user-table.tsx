@@ -3,6 +3,7 @@
 import type React from "react"
 
 import { useMemo, useState } from "react"
+import Link from "next/link"
 import {
   Paper,
   Table,
@@ -16,7 +17,12 @@ import {
   IconButton,
   Tooltip,
 } from "@mui/material"
-import { Edit as EditIcon, Key as KeyIcon } from "@mui/icons-material"
+import {
+  Block as BlockIcon,
+  Edit as EditIcon,
+  Key as KeyIcon,
+  Visibility as VisibilityIcon,
+} from "@mui/icons-material"
 import type { Company, User } from "@/types"
 import { formatDate } from "@/lib/utils"
 import UserFormDialog from "./user-form-dialog"
@@ -25,28 +31,35 @@ interface UserTableProps {
   users: User[]
   onEditUser: (user: Partial<User>, password?: string) => Promise<void>
   onResetPassword: (userId: string) => Promise<void>
+  onToggleActive?: (user: User) => Promise<void>
   companies?: Company[]
   showCompanyColumn?: boolean
   currentUserRole: User["role"] | null
   defaultCompanyId?: string | null
   canManageUsers?: boolean
+  canToggleActive?: boolean
+  canViewPerformance?: boolean
 }
 
 export default function UserTable({
   users,
   onEditUser,
   onResetPassword,
+  onToggleActive,
   companies = [],
   showCompanyColumn = false,
   currentUserRole,
   defaultCompanyId = null,
   canManageUsers = true,
+  canToggleActive = false,
+  canViewPerformance = false,
 }: UserTableProps) {
   const [page, setPage] = useState(0)
   const [rowsPerPage, setRowsPerPage] = useState(10)
   const [editDialogOpen, setEditDialogOpen] = useState(false)
   const [selectedUser, setSelectedUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(false)
+  const [activeToggleId, setActiveToggleId] = useState<string | null>(null)
   const companyById = useMemo(() => {
     const map = new Map<string, string>()
     companies.forEach((company) => {
@@ -80,6 +93,19 @@ export default function UserTable({
     }
   }
 
+  const handleToggleActiveClick = async (user: User) => {
+    if (!onToggleActive) return
+
+    setActiveToggleId(user.id)
+    try {
+      await onToggleActive(user)
+    } finally {
+      setActiveToggleId(null)
+    }
+  }
+
+  const showActionsColumn = canManageUsers || canToggleActive || canViewPerformance
+
   const handleEditSubmit = async (userData: Partial<User>, password?: string) => {
     if (!selectedUser) return
 
@@ -111,7 +137,7 @@ export default function UserTable({
                 <TableCell>Role</TableCell>
                 <TableCell>Status</TableCell>
                 <TableCell>Created At</TableCell>
-                {canManageUsers && <TableCell>Actions</TableCell>}
+                {showActionsColumn && <TableCell>Actions</TableCell>}
               </TableRow>
             </TableHead>
             <TableBody>
@@ -137,23 +163,51 @@ export default function UserTable({
                     />
                   </TableCell>
                   <TableCell>{formatDate(user.created_at)}</TableCell>
-                  {canManageUsers && (
+                  {showActionsColumn && (
                     <TableCell>
-                      <Tooltip title="Edit User">
-                        <IconButton size="small" onClick={() => handleEditClick(user)} color="primary">
-                          <EditIcon fontSize="small" />
-                        </IconButton>
-                      </Tooltip>
-                      <Tooltip title="Reset Password">
-                        <IconButton
-                          size="small"
-                          onClick={() => handleResetPassword(user.id)}
-                          color="secondary"
-                          disabled={loading}
-                        >
-                          <KeyIcon fontSize="small" />
-                        </IconButton>
-                      </Tooltip>
+                      {canManageUsers && (
+                        <>
+                          <Tooltip title="Edit User">
+                            <IconButton size="small" onClick={() => handleEditClick(user)} color="primary">
+                              <EditIcon fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+                          <Tooltip title="Reset Password">
+                            <IconButton
+                              size="small"
+                              onClick={() => handleResetPassword(user.id)}
+                              color="secondary"
+                              disabled={loading}
+                            >
+                              <KeyIcon fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+                        </>
+                      )}
+                      {canToggleActive && user.role === "rider" && (
+                        <Tooltip title={user.active ? "Suspend login" : "Restore login"}>
+                          <IconButton
+                            size="small"
+                            onClick={() => handleToggleActiveClick(user)}
+                            color="error"
+                            disabled={activeToggleId === user.id}
+                          >
+                            <BlockIcon fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                      )}
+                      {canViewPerformance && user.role === "rider" && (
+                        <Tooltip title="View Performance">
+                          <IconButton
+                            size="small"
+                            component={Link}
+                            href={`/rider-performance/${user.id}`}
+                            color="info"
+                          >
+                            <VisibilityIcon fontSize="small" />
+                          </IconButton>
+                        </Tooltip>
+                      )}
                     </TableCell>
                   )}
                 </TableRow>

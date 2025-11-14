@@ -7,6 +7,7 @@ import { CircularProgress, Box } from "@mui/material"
 import type { User } from "@/types"
 import { serverSignIn, serverSignOut } from "@/app/app/actions/auth"
 import { toast } from "react-hot-toast"
+import { CompanySelectionProvider } from "@/components/company-selection/company-selection-context"
 type AuthContextType = {
   user: User | null
   loading: boolean
@@ -83,7 +84,7 @@ export function AuthProvider({
 
   return (
     <AuthContext.Provider value={{ user, loading, error, signIn, signOut }}>
-      {children}
+      <CompanySelectionProvider user={user}>{children}</CompanySelectionProvider>
     </AuthContext.Provider>
   )
 }

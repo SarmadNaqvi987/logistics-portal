@@ -3,7 +3,17 @@
 import { useEffect, useMemo, useState } from "react"
 import { useRouter } from "next/navigation"
 
-import { Container, Typography, Box, CircularProgress, Button, Alert } from "@mui/material"
+import {
+  Alert,
+  Box,
+  Button,
+  CircularProgress,
+  Container,
+  Grid,
+  Paper,
+  Stack,
+  Typography,
+} from "@mui/material"
 import { Add as AddIcon } from "@mui/icons-material"
 import { toast } from "react-hot-toast"
 
@@ -13,13 +23,26 @@ import UserTable from "@/components/users/user-table"
 import UserFormDialog from "@/components/users/user-form-dialog"
 import { useAuth } from "@/components/auth-provider"
 import { createUserOnServer } from "@/app/app/actions/users"
+import type { SupervisorDashboardData } from "./dashboard-data"
+
+import {
+  Area,
+  AreaChart,
+  CartesianGrid,
+  Legend,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts"
 
 type UsersPageProps = {
   usersData: (User & { company?: Company | null })[]
   companiesData: Company[]
+  dashboardData?: SupervisorDashboardData | null
 }
 
-export default function UsersPage({ usersData, companiesData }: UsersPageProps) {
+export default function UsersPage({ usersData, companiesData, dashboardData }: UsersPageProps) {
   const router = useRouter()
   const { user: currentUser } = useAuth()
   const [users, setUsers] = useState<(User & { company?: Company | null })[]>(usersData)
@@ -35,6 +58,11 @@ export default function UsersPage({ usersData, companiesData }: UsersPageProps) 
   const canManageUsers = useMemo(() => {
     if (!currentUser) return false
     return currentUser.role === "admin" || currentUser.role === "super_admin"
+  }, [currentUser])
+
+  const canToggleActive = useMemo(() => {
+    if (!currentUser) return false
+    return currentUser.role === "supervisor" || currentUser.role === "admin" || currentUser.role === "super_admin"
   }, [currentUser])
 
   useEffect(() => {
@@ -54,8 +82,15 @@ export default function UsersPage({ usersData, companiesData }: UsersPageProps) 
     setLoading(false)
   }, [currentUser, canAccessUsersPage])
 
+  const showSupervisorDashboard = currentUser?.role === "supervisor" && Boolean(dashboardData)
+  const timelineData = dashboardData?.activityTimeline ?? []
+  const hasActivityData = timelineData.some((point) => point.total > 0)
+  const topPerformer = dashboardData?.topPerformer
+  const topCancelled = dashboardData?.topCancelledRider
+  const topReattempt = dashboardData?.topReattemptRider
+
   const resolveCompanyId = (payload: Partial<User>) => {
-    if (payload.role === "super_admin") {
+    if (payload.role === "super_admin" || payload.role === "supervisor") {
       return null
     }
 
@@ -74,8 +109,8 @@ export default function UsersPage({ usersData, companiesData }: UsersPageProps) 
     try {
       const targetCompanyId = resolveCompanyId(userData)
 
-      if (userData.role !== "super_admin" && !targetCompanyId) {
-        throw new Error("Company is required for non super admin users")
+      if (userData.role !== "super_admin" && userData.role !== "supervisor" && !targetCompanyId) {
+        throw new Error("Company is required for this role")
       }
 
       const result = await createUserOnServer(userData.email!, password)
@@ -109,8 +144,8 @@ export default function UsersPage({ usersData, companiesData }: UsersPageProps) 
     try {
       const targetCompanyId = resolveCompanyId(userData)
 
-      if (userData.role !== "super_admin" && !targetCompanyId) {
-        throw new Error("Company is required for non super admin users")
+      if (userData.role !== "super_admin" && userData.role !== "supervisor" && !targetCompanyId) {
+        throw new Error("Company is required for this role")
       }
 
       const { error: updateError } = await supabase
@@ -154,6 +189,27 @@ export default function UsersPage({ usersData, companiesData }: UsersPageProps) 
     }
   }
 
+  const handleToggleActive = async (targetUser: User) => {
+    try {
+      const { error } = await supabase
+        .from("users")
+        .update({ active: !targetUser.active })
+        .eq("id", targetUser.id)
+
+      if (error) throw error
+
+      toast.success(
+        `Rider ${targetUser.name} is now ${targetUser.active ? "inactive" : "active"} and login ${
+          targetUser.active ? "suspended" : "restored"
+        }`,
+      )
+      router.refresh()
+    } catch (err: any) {
+      console.error("Error toggling user active state:", err)
+      toast.error(err.message || "Failed to update rider status")
+    }
+  }
+
   if (error) {
     return (
       <Container maxWidth="xl">
@@ -183,16 +239,124 @@ export default function UsersPage({ usersData, companiesData }: UsersPageProps) 
             <CircularProgress />
           </Box>
         ) : (
-          <UserTable
-            users={users}
-            onEditUser={handleEditUser}
-            onResetPassword={handleResetPassword}
-            companies={companiesData}
-            showCompanyColumn={currentUser?.role === "super_admin"}
-            currentUserRole={currentUser?.role ?? null}
-            defaultCompanyId={currentUser?.company_id ?? null}
-            canManageUsers={canManageUsers}
-          />
+          <>
+            {showSupervisorDashboard && (
+              <Stack spacing={2} mb={4}>
+                <Typography variant="h5" component="h2">
+                  Rider Performance Dashboard
+                </Typography>
+                <Grid container spacing={2}>
+                  <Grid item xs={12} md={4}>
+                    <Paper sx={{ p: 3, height: "100%" }}>
+                      <Typography variant="subtitle2" color="text.secondary">
+                        Top Performer
+                      </Typography>
+                      {topPerformer ? (
+                        <>
+                          <Typography variant="h6" fontWeight={600}>
+                            {topPerformer.name}
+                          </Typography>
+                          <Typography variant="body2" color="text.secondary">
+                            {formatDuration(Math.round(topPerformer.averageDeliverySeconds))} average over{" "}
+                            {topPerformer.completedAssignments} completed rides
+                          </Typography>
+                        </>
+                      ) : (
+                        <Typography variant="body2" color="text.secondary">
+                          No completed deliveries in the last 30 days.
+                        </Typography>
+                      )}
+                    </Paper>
+                  </Grid>
+                  <Grid item xs={12} md={4}>
+                    <Paper sx={{ p: 3, height: "100%" }}>
+                      <Typography variant="subtitle2" color="text.secondary">
+                        Most Cancelled
+                      </Typography>
+                      {topCancelled ? (
+                        <>
+                          <Typography variant="h6" fontWeight={600}>
+                            {topCancelled.name}
+                          </Typography>
+                          <Typography variant="body2" color="text.secondary">
+                            {topCancelled.cancelledCount} cancelled rides
+                          </Typography>
+                        </>
+                      ) : (
+                        <Typography variant="body2" color="text.secondary">
+                          No cancellations recorded recently.
+                        </Typography>
+                      )}
+                    </Paper>
+                  </Grid>
+                  <Grid item xs={12} md={4}>
+                    <Paper sx={{ p: 3, height: "100%" }}>
+                      <Typography variant="subtitle2" color="text.secondary">
+                        Most Reattempts
+                      </Typography>
+                      {topReattempt ? (
+                        <>
+                          <Typography variant="h6" fontWeight={600}>
+                            {topReattempt.name}
+                          </Typography>
+                          <Typography variant="body2" color="text.secondary">
+                            {topReattempt.reattemptCount} reattempted deliveries
+                          </Typography>
+                        </>
+                      ) : (
+                        <Typography variant="body2" color="text.secondary">
+                          No reattempts detected in the last 30 days.
+                        </Typography>
+                      )}
+                    </Paper>
+                  </Grid>
+                </Grid>
+                <Paper>
+                  <Box sx={{ p: 3 }}>
+                    <Typography variant="subtitle1" gutterBottom>
+                      Activity over the last {timelineData.length} days
+                    </Typography>
+                    {hasActivityData ? (
+                      <ResponsiveContainer width="100%" height={260}>
+                        <AreaChart
+                          data={timelineData}
+                          margin={{ top: 10, right: 24, left: 0, bottom: 0 }}
+                        >
+                          <CartesianGrid strokeDasharray="3 3" />
+                          <XAxis dataKey="label" />
+                          <YAxis allowDecimals={false} />
+                          <Tooltip />
+                          <Legend />
+                          <Area type="monotone" dataKey="completed" stroke="#4caf50" fill="#4caf50" name="Completed" />
+                          <Area type="monotone" dataKey="cancelled" stroke="#ff9800" fill="#ff9800" name="Cancelled" />
+                          <Area type="monotone" dataKey="reattempt" stroke="#1976d2" fill="#1976d2" name="Reattempt" />
+                        </AreaChart>
+                      </ResponsiveContainer>
+                    ) : (
+                      <Typography variant="body2" color="text.secondary">
+                        No assignments tracked in the selected time window.
+                      </Typography>
+                    )}
+                  </Box>
+                </Paper>
+              </Stack>
+            )}
+            <UserTable
+              users={users}
+              onEditUser={handleEditUser}
+              onResetPassword={handleResetPassword}
+              onToggleActive={handleToggleActive}
+              companies={companiesData}
+              showCompanyColumn={currentUser?.role === "super_admin"}
+              currentUserRole={currentUser?.role ?? null}
+              defaultCompanyId={currentUser?.company_id ?? null}
+              canManageUsers={canManageUsers}
+              canToggleActive={canToggleActive}
+              canViewPerformance={Boolean(
+                currentUser && ["supervisor", "admin", "super_admin"].includes(currentUser.role),
+              )}
+            />
+          </>
         )}
       </Box>
 
@@ -208,4 +372,20 @@ export default function UsersPage({ usersData, companiesData }: UsersPageProps) 
       )}
     </Container>
   )
+}
+
+function formatDuration(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds <= 0) {
+    return "Less than a minute"
+  }
+  const hours = Math.floor(seconds / 3600)
+  const minutes = Math.floor((seconds % 3600) / 60)
+  const secs = Math.round(seconds % 60)
+  if (hours > 0) {
+    return `${hours}h ${minutes}m`
+  }
+  if (minutes > 0) {
+    return `${minutes}m ${secs}s`
+  }
+  return `${secs}s`
 }

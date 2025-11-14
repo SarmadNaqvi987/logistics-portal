@@ -1,9 +1,12 @@
 import { redirect } from "next/navigation"
+import dayjs from "dayjs"
 
 import { getServerUser } from "@/lib/server-auth"
 import type { Company, User } from "@/types"
 
 import UsersPage from "./client"
+import type { SupervisorDashboardData } from "./dashboard-data"
+import { readSelectedCompanyIdFromCookies } from "@/lib/company-selection-server"
 
 const Page = async () => {
   const { user, supabase } = await getServerUser()
@@ -18,39 +21,37 @@ const Page = async () => {
     redirect("/dashboard")
   }
 
+  const selectedCompanyId = readSelectedCompanyIdFromCookies()
+  const companyIdForFilter = selectedCompanyId ?? (user.role !== "super_admin" ? user.company_id : null)
+
   let usersQuery = supabase
     .from("users")
     .select("*, company:companies!users_company_id_fkey(*)")
     .order("created_at", { ascending: false })
 
-  if (user.role === "super_admin") {
-    // no filter
-  } else if (user.role === "admin") {
-    if (user.company_id) {
-      usersQuery = usersQuery.eq("company_id", user.company_id)
-    }
-  } else if (user.role === "supervisor") {
-    usersQuery = usersQuery.eq("role", "rider")
+  if (companyIdForFilter && user.role !== "supervisor") {
+    usersQuery = usersQuery.eq("company_id", companyIdForFilter)
+  }
 
-    if (user.company_id) {
-      usersQuery = usersQuery.eq("company_id", user.company_id)
-    }
+  if (user.role === "supervisor") {
+    usersQuery = usersQuery.eq("role", "rider" as User["role"])
   }
 
   let usersData: (User & { company?: Company | null })[] = []
 
-  const shouldFetchUsers = !(
-    (user.role === "admin" || user.role === "supervisor") &&
-    !user.company_id
-  )
+  const shouldFetchUsers =
+    user.role === "super_admin" ||
+    user.role === "supervisor" ||
+    (user.role === "admin" && Boolean(companyIdForFilter))
 
   if (shouldFetchUsers) {
+    console.log("Fetching users data with query:", user,usersQuery)
     const { data, error } = await usersQuery
 
     if (error) {
       throw error
     }
-
+    console.log("Fetched users data:", data, typeof data,error)
     usersData = (data as (User & { company?: Company | null })[]) ?? []
   }
 
@@ -67,11 +68,262 @@ const Page = async () => {
     }
 
     companies = (companiesData as Company[]) ?? []
+  } else if (user.role === "admin") {
+    const { data: companiesData, error: companiesError } = await supabase
+      .from("companies")
+      .select("*")
+      .eq("created_by", user.id)
+      .order("name", { ascending: true })
+
+    if (companiesError) {
+      throw companiesError
+    }
+
+    const fetchedCompanies = (companiesData as Company[]) ?? []
+    if (user.company && !fetchedCompanies.some((company) => company.id === user.company?.id)) {
+      companies = [user.company, ...fetchedCompanies]
+    } else {
+      companies = fetchedCompanies
+    }
   } else if (user.company) {
     companies = [user.company]
   }
 
-  return <UsersPage usersData={usersData} companiesData={companies} />
+  let dashboardData: SupervisorDashboardData | null = null
+
+  if (user.role === "supervisor") {
+    dashboardData = await buildSupervisorDashboardData(supabase, usersData)
+  }
+
+  return (
+    <UsersPage usersData={usersData} companiesData={companies} dashboardData={dashboardData} />
+  )
+}
+
+const TIMELINE_WINDOW_DAYS = 14
+
+type SupabaseServerClient = Awaited<ReturnType<typeof getServerUser>>["supabase"]
+
+type DashboardAssignmentRecord = {
+  rider_id: string
+  status: string | null
+  scheduled_date: string | null
+  created_at: string | null
+  updated_at: string | null
+  order: {
+    status?: string | null
+  } | null
+}
+
+type TimelineBucket = {
+  total: number
+  completed: number
+  cancelled: number
+  reattempt: number
+}
+
+type RiderPerformanceStats = {
+  riderId: string
+  name: string
+  completedAssignments: number
+  deliverySecondsSum: number
+  deliveryCount: number
+  cancellationCount: number
+  reattemptCount: number
+}
+
+async function buildSupervisorDashboardData(
+  supabase: SupabaseServerClient,
+  riders: (User & { company?: Company | null })[],
+): Promise<SupervisorDashboardData> {
+  const riderIds = riders.map((rider) => rider.id)
+  const riderLookup = new Map(riders.map((rider) => [rider.id, rider]))
+  const timelineMap = new Map<string, TimelineBucket>()
+  const statsMap = new Map<string, RiderPerformanceStats>()
+  const startDate = dayjs().subtract(30, "day").startOf("day").format("YYYY-MM-DD")
+
+  if (riderIds.length > 0) {
+    const { data: assignmentsData, error: assignmentsError } = await supabase
+      .from("rider_assignments")
+      .select(
+        `
+          id,
+          rider_id,
+          status,
+          scheduled_date,
+          created_at,
+          updated_at,
+          order:orders!rider_assignments_order_id_fkey (
+            status
+          )
+        `,
+      )
+      .in("rider_id", riderIds)
+      .gte("scheduled_date", startDate)
+
+    if (assignmentsError) {
+      throw assignmentsError
+    }
+
+    const assignments = (assignmentsData ?? []) as DashboardAssignmentRecord[]
+
+    assignments.forEach((assignment) => {
+      const rider = riderLookup.get(assignment.rider_id)
+      if (!rider) {
+        return
+      }
+
+      const normalizedStatus = normalizeStatus(assignment.order?.status)
+      const bucketKeySource = assignment.scheduled_date ?? assignment.created_at
+      if (bucketKeySource) {
+        const bucketKey = dayjs(bucketKeySource).format("YYYY-MM-DD")
+        const existingBucket = timelineMap.get(bucketKey) ?? {
+          total: 0,
+          completed: 0,
+          cancelled: 0,
+          reattempt: 0,
+        }
+        existingBucket.total += 1
+        if (assignment.status === "completed") {
+          existingBucket.completed += 1
+        }
+        if (isCancelledStatus(normalizedStatus)) {
+          existingBucket.cancelled += 1
+        }
+        if (isReattemptStatus(normalizedStatus)) {
+          existingBucket.reattempt += 1
+        }
+        timelineMap.set(bucketKey, existingBucket)
+      }
+
+      const existingStats =
+        statsMap.get(assignment.rider_id) ??
+        ({
+          riderId: assignment.rider_id,
+          name: rider.name ?? rider.email ?? "Unknown rider",
+          completedAssignments: 0,
+          deliverySecondsSum: 0,
+          deliveryCount: 0,
+          cancellationCount: 0,
+          reattemptCount: 0,
+        } as RiderPerformanceStats)
+
+      if (assignment.status === "completed") {
+        existingStats.completedAssignments += 1
+        if (assignment.created_at && assignment.updated_at) {
+          const created = dayjs(assignment.created_at)
+          const updated = dayjs(assignment.updated_at)
+          if (created.isValid() && updated.isValid()) {
+            const durationSeconds = updated.diff(created, "second")
+            if (durationSeconds > 0) {
+              existingStats.deliverySecondsSum += durationSeconds
+              existingStats.deliveryCount += 1
+            }
+          }
+        }
+      }
+
+      if (isCancelledStatus(normalizedStatus)) {
+        existingStats.cancellationCount += 1
+      }
+
+      if (isReattemptStatus(normalizedStatus)) {
+        existingStats.reattemptCount += 1
+      }
+
+      statsMap.set(assignment.rider_id, existingStats)
+    })
+  }
+
+  const activityTimeline = Array.from({ length: TIMELINE_WINDOW_DAYS }, (_, index) => {
+    const day = dayjs().subtract(TIMELINE_WINDOW_DAYS - 1 - index, "day")
+    const key = day.format("YYYY-MM-DD")
+    const bucket = timelineMap.get(key) ?? { total: 0, completed: 0, cancelled: 0, reattempt: 0 }
+    return {
+      date: key,
+      label: day.format("DD MMM"),
+      total: bucket.total,
+      completed: bucket.completed,
+      cancelled: bucket.cancelled,
+      reattempt: bucket.reattempt,
+    }
+  })
+
+  const statsList = Array.from(statsMap.values())
+
+  let topPerformerStat: RiderPerformanceStats | null = null
+  statsList.forEach((stat) => {
+    if (stat.deliveryCount === 0) {
+      return
+    }
+    if (!topPerformerStat) {
+      topPerformerStat = stat
+      return
+    }
+    const currentAverage = stat.deliverySecondsSum / stat.deliveryCount
+    const bestAverage = topPerformerStat.deliverySecondsSum / topPerformerStat.deliveryCount
+    if (currentAverage < bestAverage) {
+      topPerformerStat = stat
+    }
+  })
+
+  let topCancelledStat: RiderPerformanceStats | null = null
+  let topReattemptStat: RiderPerformanceStats | null = null
+
+  statsList.forEach((stat) => {
+    if (!topCancelledStat || stat.cancellationCount > topCancelledStat.cancellationCount) {
+      topCancelledStat = stat
+    }
+    if (!topReattemptStat || stat.reattemptCount > topReattemptStat.reattemptCount) {
+      topReattemptStat = stat
+    }
+  })
+
+  const topPerformer = topPerformerStat
+    ? {
+        riderId: topPerformerStat.riderId,
+        name: topPerformerStat.name,
+        averageDeliverySeconds: topPerformerStat.deliverySecondsSum / topPerformerStat.deliveryCount,
+        completedAssignments: topPerformerStat.completedAssignments,
+      }
+    : undefined
+
+  const topCancelledRider =
+    topCancelledStat && topCancelledStat.cancellationCount > 0
+      ? {
+          riderId: topCancelledStat.riderId,
+          name: topCancelledStat.name,
+          cancelledCount: topCancelledStat.cancellationCount,
+        }
+      : undefined
+
+  const topReattemptRider =
+    topReattemptStat && topReattemptStat.reattemptCount > 0
+      ? {
+          riderId: topReattemptStat.riderId,
+          name: topReattemptStat.name,
+          reattemptCount: topReattemptStat.reattemptCount,
+        }
+      : undefined
+
+  return {
+    topPerformer,
+    topCancelledRider,
+    topReattemptRider,
+    activityTimeline,
+  }
+}
+
+function normalizeStatus(value?: string | null): string {
+  return value?.toLowerCase().replace(/\s+/g, "") ?? ""
+}
+
+function isCancelledStatus(normalized: string): boolean {
+  return normalized === "cancelled" || normalized === "canceled"
+}
+
+function isReattemptStatus(normalized: string): boolean {
+  return normalized.includes("reattempt")
 }
 
 export default Page

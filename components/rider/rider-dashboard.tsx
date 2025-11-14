@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState, useTransition } from "react"
+import { useCallback, useEffect, useMemo, useState, useTransition } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import dayjs, { type Dayjs } from "dayjs"
 import duration from "dayjs/plugin/duration"
@@ -12,6 +12,7 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  Fab,
   FormControl,
   InputLabel,
   MenuItem,
@@ -46,6 +47,7 @@ type RiderDashboardProps = {
   riderName: string
   initialDate: string
   initialAssignments: RiderAssignmentWithOrder[]
+  initialServerTime: string
 }
 
 type DialogState = {
@@ -60,7 +62,12 @@ const DEFAULT_REASON_OPTIONS = [
   "Unable to contact",
 ]
 
-export function RiderDashboard({ riderName, initialDate, initialAssignments }: RiderDashboardProps) {
+export function RiderDashboard({
+  riderName,
+  initialDate,
+  initialAssignments,
+  initialServerTime,
+}: RiderDashboardProps) {
   const router = useRouter()
   const searchParams = useSearchParams()
   const [selectedDate, setSelectedDate] = useState<Dayjs | null>(dayjs(initialDate))
@@ -72,6 +79,22 @@ export function RiderDashboard({ riderName, initialDate, initialAssignments }: R
   const [addTrackingInput, setAddTrackingInput] = useState("")
   const [reasonOption, setReasonOption] = useState<string>("")
   const [customReason, setCustomReason] = useState("")
+  const [serverTimeReference, setServerTimeReference] = useState(() => ({
+    serverMs: Date.parse(initialServerTime),
+    anchorMs: typeof performance !== "undefined" ? performance.now() : 0,
+  }))
+
+  const updateServerTimeReference = useCallback((serverTime: string) => {
+    setServerTimeReference({
+      serverMs: Date.parse(serverTime),
+      anchorMs: typeof performance !== "undefined" ? performance.now() : 0,
+    })
+  }, [])
+
+  const getCurrentServerTime = useCallback(() => {
+    const nowReference = typeof performance !== "undefined" ? performance.now() : Date.now()
+    return serverTimeReference.serverMs + (nowReference - serverTimeReference.anchorMs)
+  }, [serverTimeReference])
 
   const selectedDateString = useMemo(
     () => (selectedDate ? selectedDate.startOf("day").format("YYYY-MM-DD") : initialDate),
@@ -88,7 +111,7 @@ export function RiderDashboard({ riderName, initialDate, initialAssignments }: R
     }
   }, [router, searchParams, selectedDateString])
 
-  const midnightCountdown = useMidnightCountdown(selectedDateString)
+  const midnightCountdown = useMidnightCountdown(selectedDateString, getCurrentServerTime)
 
   const nextAssignment = useMemo(
     () =>
@@ -113,8 +136,7 @@ export function RiderDashboard({ riderName, initialDate, initialAssignments }: R
     startAssignmentsTransition(async () => {
       try {
         const formatted = value.startOf("day").format("YYYY-MM-DD")
-        const result = await loadAssignmentsForDate(formatted)
-        setAssignments(result.assignments)
+        await refreshAssignments(formatted)
       } catch (error) {
         console.error("Failed to load assignments:", error)
         toast.error(error instanceof Error ? error.message : "Unable to load assignments.")
@@ -125,6 +147,7 @@ export function RiderDashboard({ riderName, initialDate, initialAssignments }: R
   const refreshAssignments = async (date: string) => {
     const result = await loadAssignmentsForDate(date)
     setAssignments(result.assignments)
+    updateServerTimeReference(result.serverTime)
   }
 
   const openDialog = (type: DialogState["type"], assignment?: RiderAssignmentWithOrder) => {
@@ -231,18 +254,25 @@ export function RiderDashboard({ riderName, initialDate, initialAssignments }: R
               carried over as reattempts.
             </Typography>
 
-            <Stack direction={{ xs: "column", md: "row" }} spacing={2} justifyContent="space-between">
+            <Stack
+              direction={{ xs: "column" }}
+              spacing={2}
+              justifyContent="space-between"
+              sx={{ width: "100%" }}
+            >
               <Stack
-                direction={{ xs: "column", md: "row" }}
+                direction={{ xs: "column" }}
                 spacing={2}
                 alignItems={{ md: "center" }}
-                sx={{ flexWrap: "wrap", flexGrow: 1 }}
+                sx={{ width: "100%", flexWrap: "wrap", flexGrow: 1 }}
               >
                 <DatePicker
                   label="Delivery Date"
                   value={selectedDate}
+                  disabled
                   onChange={handleDateChange}
-                  slotProps={{ textField: { sx: { minWidth: 200 } } }}
+                  
+                  slotProps={{ textField: { fullWidth: true } }}
                 />
                 <SummaryChip label="Assignments" value={assignments.length} />
                 <SummaryChip label="Completed" value={completedCount} />
@@ -254,14 +284,6 @@ export function RiderDashboard({ riderName, initialDate, initialAssignments }: R
                   color={midnightCountdown === "Cutoff passed" ? "error" : "info"}
                 />
               </Stack>
-              <Button
-                variant="contained"
-                startIcon={<AddIcon />}
-                onClick={() => openDialog("add")}
-                sx={{ alignSelf: { xs: "stretch", md: "center" } }}
-              >
-                Add Shipment
-              </Button>
             </Stack>
           </Stack>
         </Paper>
@@ -474,29 +496,42 @@ export function RiderDashboard({ riderName, initialDate, initialAssignments }: R
           </Button>
         </DialogActions>
       </Dialog>
+      <Box
+        component="div"
+        sx={{
+          position: "fixed",
+          bottom: { xs: 16, md: 24 },
+          right: { xs: 16, md: 24 },
+          zIndex: (theme) => theme.zIndex.modal,
+        }}
+      >
+        <Fab color="primary" aria-label="Add shipment" onClick={() => openDialog("add")}>
+          <AddIcon />
+        </Fab>
+      </Box>
     </LocalizationProvider>
   )
 }
 
-function useMidnightCountdown(date: string) {
-  const [label, setLabel] = useState(() => formatCountdown(date))
+function useMidnightCountdown(date: string, getCurrentServerTime: () => number) {
+  const [label, setLabel] = useState(() => formatCountdown(date, getCurrentServerTime()))
 
   useEffect(() => {
-    setLabel(formatCountdown(date))
-    const timer = setInterval(() => {
-      setLabel(formatCountdown(date))
-    }, 60_000)
+    const updateLabel = () => {
+      setLabel(formatCountdown(date, getCurrentServerTime()))
+    }
+    updateLabel()
+    const timer = setInterval(updateLabel, 60_000)
 
     return () => clearInterval(timer)
-  }, [date])
+  }, [date, getCurrentServerTime])
 
   return label
 }
 
-function formatCountdown(date: string) {
-  const cutoff = new Date(`${date}T23:59:59+05:00`)
-  const now = new Date()
-  const diffMs = cutoff.getTime() - now.getTime()
+function formatCountdown(date: string, nowMs: number) {
+  const cutoff = new Date(`${date}T23:59:59+05:00`).getTime()
+  const diffMs = cutoff - nowMs
 
   if (diffMs <= 0) {
     return "Cutoff passed"
@@ -530,7 +565,8 @@ function SummaryChip({
         borderRadius: 1.5,
         display: "inline-flex",
         flexDirection: "column",
-        minWidth: 120,
+        // minWidth: 120,
+        width: "100%",
         backgroundColor: backgroundKey,
         border: "1px solid",
         borderColor: paletteKey,

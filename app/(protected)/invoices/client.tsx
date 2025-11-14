@@ -9,13 +9,17 @@ import type { Invoice } from "@/types"
 import InvoiceTable from "@/components/invoices/invoice-table"
 import UploadExcelDialog from '@/components/invoices/upload-invoice-dialog'
 import { useAuth } from "@/components/auth-provider"
+import { useCompanySelection } from "@/components/company-selection/company-selection-context"
 import { useRouter } from "next/navigation"
 import { toast } from "react-hot-toast"
 
 export default function InvoicesPage({ invoicesdata }: { invoicesdata: Invoice[] }) {
     const { user } = useAuth()
+    const { selectedCompanyId, availableCompanies } = useCompanySelection()
     const router = useRouter()
     const [invoices, setInvoices] = useState<Invoice[]>(invoicesdata)
+    const selectedCompany = availableCompanies.find((company) => company.id === selectedCompanyId)
+    const selectedCompanyName = selectedCompany?.name ?? null
     // const [loading, setLoading] = useState(true)
     const [uploadDialogOpen, setUploadDialogOpen] = useState(false)
 
@@ -42,7 +46,7 @@ export default function InvoicesPage({ invoicesdata }: { invoicesdata: Invoice[]
 
     const handleUploadExcel = async (data: { invoice: Invoice; orders: any[]; items: any[] }) => {
         try {
-            const companyId = user?.company_id || null
+            const companyId = selectedCompanyId ?? user?.company_id ?? null
 
             if (!companyId && user?.role !== "super_admin") {
                 throw new Error("You must be assigned to a company before uploading invoices.")
@@ -126,7 +130,8 @@ export default function InvoicesPage({ invoicesdata }: { invoicesdata: Invoice[]
                 onClose={() => setUploadDialogOpen(false)}
                 onUpload={handleUploadExcel}
                 userEmail={user?.email || ""}
-                companyId={user?.company_id || null}
+                companyId={selectedCompanyId ?? user?.company_id ?? null}
+                companyName={selectedCompanyName}
             />
         </Container>
     )

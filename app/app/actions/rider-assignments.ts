@@ -11,6 +11,7 @@ import type { RiderAssignmentWithOrder } from '@/types'
 
 type LoadAssignmentsResult = {
   assignments: RiderAssignmentWithOrder[]
+  serverTime: string
 }
 
 export async function loadAssignmentsForDate(date: string): Promise<LoadAssignmentsResult> {
@@ -24,7 +25,7 @@ export async function loadAssignmentsForDate(date: string): Promise<LoadAssignme
   }
 
   const assignments = await fetchRiderAssignmentsForDate(user.id, date)
-  return { assignments }
+  return { assignments, serverTime: new Date().toISOString() }
 }
 
 function extractTrackingValue(rawInput: string) {
@@ -344,6 +345,63 @@ export async function flagAssignmentForReattempt(options: {
   }
 
   revalidatePath('/rider')
+
+  return { success: true }
+}
+
+export async function updateAssignmentStatus(options: {
+  assignmentId: string
+  status: "queued" | "in_progress" | "completed" | "locked"
+}) {
+  const { assignmentId, status } = options
+
+  if (!assignmentId) {
+    throw new Error("Assignment ID is required.")
+  }
+
+  const { user, supabase } = await getServerUser()
+
+  if (!user || !["supervisor", "admin", "super_admin"].includes(user.role)) {
+    throw new Error("Only supervisors or admins can update assignment statuses.")
+  }
+
+  const { data: assignment, error: assignmentError } = await supabase
+    .from("rider_assignments")
+    .select("id")
+    .eq("id", assignmentId)
+    .maybeSingle()
+
+  if (assignmentError) {
+    console.error("Failed to lookup assignment:", assignmentError)
+    throw new Error("Unable to find assignment.")
+  }
+
+  if (!assignment) {
+    throw new Error("Assignment not found.")
+  }
+
+  const updates: Record<string, string | null> = {
+    status,
+    updated_at: new Date().toISOString(),
+  }
+
+  if (status === "locked") {
+    updates.status_locked_at = new Date().toISOString()
+    updates.status_locked_reason = "Manually updated by supervisor"
+  } else {
+    updates.status_locked_at = null
+    updates.status_locked_reason = null
+  }
+
+  const { error: updateError } = await supabase
+    .from("rider_assignments")
+    .update(updates)
+    .eq("id", assignmentId)
+
+  if (updateError) {
+    console.error("Failed to update assignment status:", updateError)
+    throw new Error("Unable to update assignment status.")
+  }
 
   return { success: true }
 }
