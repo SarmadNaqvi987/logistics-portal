@@ -14,8 +14,15 @@ export default function RiderLoginPage() {
   const [loading, setLoading] = useState(false)
 
   const redirectTo = useMemo(() => {
-    if (typeof window === "undefined") return undefined
-    const url = new URL("/api/auth/callback", window.location.origin)
+    const origin =
+      typeof window === "undefined"
+        ? process.env.NEXT_PUBLIC_APP_URL ?? process.env.NEXT_PUBLIC_SITE_URL
+        : window.location.origin
+    if (!origin) {
+      return undefined
+    }
+
+    const url = new URL("/api/auth/callback", origin)
     url.searchParams.set("next", "/rider/onboarding")
     return url.toString()
   }, [])
