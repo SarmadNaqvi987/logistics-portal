@@ -23,6 +23,7 @@ export default function RiderLoginPage() {
   const handleGoogleSignIn = async () => {
     setLoading(true)
     try {
+      console.log("Starting Google sign-in, redirectTo:", redirectTo)
       const { data, error } = await supabase.auth.signInWithOAuth({
         provider: 'google',
         options: {
