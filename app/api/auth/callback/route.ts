@@ -1,16 +1,22 @@
 
-import { NextResponse } from 'next/server'
-// The client you created from the Server-Side Auth instructions
-import { createClient } from '@/lib/server'
-import { cookies } from 'next/headers'
+import { NextResponse } from "next/server"
+import { cookies } from "next/headers"
+
+import { createClient } from "@/lib/server"
+
+const getSiteOrigin = (request: Request) => {
+  const forwardedHost = request.headers.get("x-forwarded-host")
+  const envUrl = process.env.NEXT_PUBLIC_APP_URL ?? process.env.NEXT_PUBLIC_SITE_URL
+  const fallbackOrigin = forwardedHost ? `https://${forwardedHost}` : undefined
+  return envUrl ?? fallbackOrigin ?? new URL(request.url).origin
+}
+
 export async function GET(request: Request) {
-  const { searchParams, origin } = new URL(request.url)
-  const code = searchParams.get('code')
-  // if "next" is in param, use it as the redirect URL
-  let next = searchParams.get('next') ?? '/'
-  if (!next.startsWith('/')) {
-    // if "next" is not a relative URL, use the default
-    next = '/'
+  const url = new URL(request.url)
+  const code = url.searchParams.get("code")
+  let next = url.searchParams.get("next") ?? "/"
+  if (!next.startsWith("/")) {
+    next = "/"
   }
 
   if (code) {
@@ -18,21 +24,11 @@ export async function GET(request: Request) {
     const supabase = createClient(cookieStore)
     const { data, error } = await supabase.auth.exchangeCodeForSession(code)
     if (!error) {
-      console.log("exchangeCodeForSession data", request.headers.get('x-forwarded-host'), data,request)
-      const forwardedHost = 'www.ajnlogistics.com' //request.headers.get('x-forwarded-host') // original origin before load balancer
-      const isLocalEnv = process.env.NODE_ENV === 'development'
-      if (isLocalEnv) {
-        // we can be sure that there is no load balancer in between, so no need to watch for X-Forwarded-Host
-        return NextResponse.redirect(`${origin}${next}`)
-      } else if (forwardedHost) {
-        return NextResponse.redirect(`https://${forwardedHost}${next}`)
-      } else {
-        return NextResponse.redirect(`${origin}${next}`)
-      }
+      const origin = getSiteOrigin(request)
+      return NextResponse.redirect(`${origin}${next}`)
     }
     console.error("exchangeCodeForSession error", error, data)
   }
 
-  // return the user to an error page with instructions
-  return NextResponse.redirect(`${origin}/auth/auth-code-error`)
+  return NextResponse.redirect(`${getSiteOrigin(request)}/auth/auth-code-error`)
 }
