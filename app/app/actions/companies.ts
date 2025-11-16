@@ -7,6 +7,8 @@ import { supabaseAdmin } from "@/lib/supabaseAdmin"
 
 type CreateCompanyInput = {
   name: string
+  invoicePrefix?: string | null
+  orderPrefix?: string | null
   createAdmin?: {
     name: string
     email: string
@@ -31,12 +33,31 @@ export async function createCompanyAction(input: CreateCompanyInput) {
     throw new Error("Only super admins can create companies")
   }
 
+  const trimmedCompanyName = input.name.trim()
+  let defaultPrefix: string | null = null
+  if (trimmedCompanyName) {
+    const { data: computedPrefix, error: prefixError } = await supabaseAdmin.rpc("company_code_from_name", {
+      company_name: trimmedCompanyName,
+    })
+
+    if (prefixError) {
+      console.error("Failed to compute company prefix:", prefixError)
+    } else if (typeof computedPrefix === "string" && computedPrefix) {
+      defaultPrefix = computedPrefix
+    }
+  }
+
+  const invoicePrefix = input.invoicePrefix?.trim() || defaultPrefix
+  const orderPrefix = input.orderPrefix?.trim() || invoicePrefix
+
   const { data: company, error: companyError } = await supabaseAdmin
     .from("companies")
     .insert({
-      name: input.name.trim(),
+      name: trimmedCompanyName,
       active: true,
       created_by: user.id,
+      invoice_prefix: invoicePrefix,
+      order_prefix: orderPrefix,
     })
     .select("*")
     .single()
@@ -45,7 +66,6 @@ export async function createCompanyAction(input: CreateCompanyInput) {
     console.error("Failed to create company", companyError)
     throw new Error(companyError.message)
   }
-
   let adminUserId: string | null = null
 
   if (input.createAdmin) {

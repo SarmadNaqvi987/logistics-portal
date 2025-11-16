@@ -9,7 +9,9 @@ import type { Invoice } from "@/types"
 import InvoiceTable from "@/components/invoices/invoice-table"
 import UploadExcelDialog from '@/components/invoices/upload-invoice-dialog'
 import { useAuth } from "@/components/auth-provider"
+import CompanyDropdown from "@/components/company-selection/company-dropdown"
 import { useCompanySelection } from "@/components/company-selection/company-selection-context"
+import ArchivedInvoicesDialog from "@/components/invoices/archived-invoices-dialog"
 import { useRouter } from "next/navigation"
 import { toast } from "react-hot-toast"
 
@@ -19,9 +21,11 @@ export default function InvoicesPage({ invoicesdata }: { invoicesdata: Invoice[]
     const router = useRouter()
     const [invoices, setInvoices] = useState<Invoice[]>(invoicesdata)
     const selectedCompany = availableCompanies.find((company) => company.id === selectedCompanyId)
-    const selectedCompanyName = selectedCompany?.name ?? null
+    const currentCompany = selectedCompany ?? user?.company ?? null
+    const selectedCompanyName = currentCompany?.name ?? null
     // const [loading, setLoading] = useState(true)
     const [uploadDialogOpen, setUploadDialogOpen] = useState(false)
+    const [archiveDialogOpen, setArchiveDialogOpen] = useState(false)
 
     //   useEffect(() => {
     //     fetchInvoices()
@@ -115,11 +119,17 @@ export default function InvoicesPage({ invoicesdata }: { invoicesdata: Invoice[]
                     <Typography variant="h4" component="h1" gutterBottom>
                         Invoices
                     </Typography>
-                    {user?.role!=='viewer' && <Box>
+                    {user?.role!=='viewer' && (
+                      <Box display="flex" gap={2} alignItems="center">
+                        <CompanyDropdown />
+                        <Button variant="outlined" onClick={() => setArchiveDialogOpen(true)}>
+                            Archived Invoices
+                        </Button>
                         <Button variant="contained" startIcon={<CloudUploadIcon />} onClick={() => setUploadDialogOpen(true)}>
                             Upload Excel
                         </Button>
-                    </Box>}
+                      </Box>
+                    )}
                 </Box>
                     <InvoiceTable invoices={invoices} />
 
@@ -130,9 +140,19 @@ export default function InvoicesPage({ invoicesdata }: { invoicesdata: Invoice[]
                 onClose={() => setUploadDialogOpen(false)}
                 onUpload={handleUploadExcel}
                 userEmail={user?.email || ""}
-                companyId={selectedCompanyId ?? user?.company_id ?? null}
-                companyName={selectedCompanyName}
-            />
-        </Container>
-    )
+        companyId={selectedCompanyId ?? user?.company_id ?? null}
+        companyName={selectedCompanyName}
+        invoicePrefix={currentCompany?.invoice_prefix ?? null}
+        orderPrefix={currentCompany?.order_prefix ?? null}
+      />
+      <ArchivedInvoicesDialog
+        open={archiveDialogOpen}
+        onClose={() => setArchiveDialogOpen(false)}
+        onRestored={() => {
+          setArchiveDialogOpen(false)
+          router.refresh()
+        }}
+      />
+    </Container>
+  )
 }

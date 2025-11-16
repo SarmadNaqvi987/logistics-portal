@@ -1,6 +1,7 @@
 "use client"
 
-import { useMemo, useState, useTransition } from "react"
+import { useEffect, useMemo, useState, useTransition } from "react"
+import type { ChangeEvent } from "react"
 import { useRouter } from "next/navigation"
 
 import {
@@ -14,12 +15,14 @@ import {
   FormControlLabel,
   Grid,
   IconButton,
+  InputAdornment,
   List,
   ListItem,
   ListItemText,
   MenuItem,
   Select,
   Stack,
+  CircularProgress,
   Switch,
   Table,
   TableBody,
@@ -30,7 +33,14 @@ import {
   TextField,
   Typography,
 } from "@mui/material"
-import { Add as AddIcon, Close as CloseIcon, PersonAdd as PersonAddIcon, Refresh as RefreshIcon } from "@mui/icons-material"
+import {
+  Add as AddIcon,
+  Close as CloseIcon,
+  PersonAdd as PersonAddIcon,
+  Refresh as RefreshIcon,
+  Visibility,
+  VisibilityOff,
+} from "@mui/icons-material"
 import { toast } from "react-hot-toast"
 
 import type { Company, User } from "@/types"
@@ -46,6 +56,44 @@ type AssignDialogState = {
   companyId: string | null
 }
 
+const deriveCompanyPrefix = (name: string) => {
+  const sanitized = name
+    .replace(/[^A-Za-z0-9\s]/g, " ")
+    .trim()
+    .toUpperCase()
+
+  if (!sanitized) {
+    return ""
+  }
+
+  const parts = sanitized.split(/\s+/).filter(Boolean)
+  let prefix = ""
+
+  if (parts.length > 1) {
+    for (const part of parts) {
+      if (!part) continue
+      prefix += part[0]
+      if (prefix.length >= 3) break
+    }
+  } else {
+    prefix = sanitized.replace(/\s+/g, "").slice(0, 3)
+  }
+
+  if (!prefix) {
+    prefix = "XXX"
+  }
+
+  if (prefix.length < 3) {
+    prefix = prefix.padEnd(3, "X")
+  }
+
+  return prefix.slice(0, 3)
+}
+
+const sanitizePrefixValue = (value: string) => {
+  return value.replace(/[^A-Z0-9]/gi, "").toUpperCase().slice(0, 3)
+}
+
 export default function CompaniesClient({ companies, users }: CompaniesClientProps) {
   const router = useRouter()
   const [isPending, startTransition] = useTransition()
@@ -54,11 +102,17 @@ export default function CompaniesClient({ companies, users }: CompaniesClientPro
   const [assignDialog, setAssignDialog] = useState<AssignDialogState>({ open: false, companyId: null })
 
   const [companyName, setCompanyName] = useState("")
+  const [invoicePrefix, setInvoicePrefix] = useState("")
+  const [orderPrefix, setOrderPrefix] = useState("")
+  const [invoicePrefixTouched, setInvoicePrefixTouched] = useState(false)
+  const [orderPrefixTouched, setOrderPrefixTouched] = useState(false)
   const [shouldCreateAdmin, setShouldCreateAdmin] = useState(false)
   const [adminName, setAdminName] = useState("")
   const [adminEmail, setAdminEmail] = useState("")
   const [adminPassword, setAdminPassword] = useState("")
+  const [showAdminPassword, setShowAdminPassword] = useState(false)
   const [selectedUserId, setSelectedUserId] = useState<string>("")
+  const [statusUpdatingCompanyId, setStatusUpdatingCompanyId] = useState<string | null>(null)
 
   const companiesById = useMemo(() => {
     const map = new Map<string, Company>()
@@ -81,12 +135,43 @@ export default function CompaniesClient({ companies, users }: CompaniesClientPro
   const getAdminsForCompany = (companyId: string) =>
     (usersByCompany.get(companyId) || []).filter((user) => user.role === "admin")
 
+  const handleInvoicePrefixInputChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const sanitized = sanitizePrefixValue(event.target.value)
+    setInvoicePrefix(sanitized)
+    setInvoicePrefixTouched(true)
+  }
+
+  const handleOrderPrefixInputChange = (event: ChangeEvent<HTMLInputElement>) => {
+    const sanitized = sanitizePrefixValue(event.target.value)
+    setOrderPrefix(sanitized)
+    setOrderPrefixTouched(true)
+  }
+
+  useEffect(() => {
+    const derivedPrefix = deriveCompanyPrefix(companyName)
+
+    if (!invoicePrefixTouched) {
+      setInvoicePrefix(derivedPrefix)
+    }
+  }, [companyName, invoicePrefixTouched])
+
+  useEffect(() => {
+    if (!orderPrefixTouched) {
+      setOrderPrefix(invoicePrefix || deriveCompanyPrefix(companyName))
+    }
+  }, [companyName, invoicePrefix, orderPrefixTouched])
+
   const clearCreateForm = () => {
     setCompanyName("")
+    setInvoicePrefix("")
+    setOrderPrefix("")
     setShouldCreateAdmin(false)
     setAdminName("")
     setAdminEmail("")
     setAdminPassword("")
+    setInvoicePrefixTouched(false)
+    setOrderPrefixTouched(false)
+    setShowAdminPassword(false)
   }
 
   const handleCreateCompany = () => {
@@ -106,6 +191,8 @@ export default function CompaniesClient({ companies, users }: CompaniesClientPro
       try {
         await createCompanyAction({
           name: companyName,
+          invoicePrefix: invoicePrefix.trim() || null,
+          orderPrefix: orderPrefix.trim() || null,
           createAdmin: shouldCreateAdmin
             ? {
                 name: adminName,
@@ -149,6 +236,7 @@ export default function CompaniesClient({ companies, users }: CompaniesClientPro
   }
 
   const handleToggleCompanyStatus = (companyId: string, active: boolean) => {
+    setStatusUpdatingCompanyId(companyId)
     startTransition(async () => {
       try {
         await updateCompanyStatusAction({ companyId, active })
@@ -157,6 +245,8 @@ export default function CompaniesClient({ companies, users }: CompaniesClientPro
       } catch (error: any) {
         console.error(error)
         toast.error(error.message || "Failed to update company status")
+      } finally {
+        setStatusUpdatingCompanyId((current) => (current === companyId ? null : current))
       }
     })
   }
@@ -166,10 +256,20 @@ export default function CompaniesClient({ companies, users }: CompaniesClientPro
     setSelectedUserId("")
   }
 
+  const eligibleRoles: User["role"][] = ["user", "admin", "viewer"]
   const eligibleUsers = useMemo(() => {
     if (!assignDialog.companyId) return []
-    return users.filter((user) => user.role !== "super_admin" && user.role !== "rider")
-  }, [assignDialog.companyId, users])
+    return users.filter((user) => {
+      if (!eligibleRoles.includes(user.role)) return false
+      if (
+        user.memberships &&
+        user.memberships.some((membership) => membership.company_id === assignDialog.companyId)
+      ) {
+        return false
+      }
+      return true
+    })
+  }, [assignDialog.companyId, eligibleRoles, users])
 
   return (
     <Box sx={{ my: 4 }}>
@@ -218,15 +318,19 @@ export default function CompaniesClient({ companies, users }: CompaniesClientPro
                     </Stack>
                   </TableCell>
                   <TableCell>
-                    <FormControlLabel
-                      control={
-                        <Switch
-                          checked={company.active}
-                          onChange={(event) => handleToggleCompanyStatus(company.id, event.target.checked)}
-                        />
-                      }
-                      label={company.active ? "Active" : "Inactive"}
-                    />
+                    <Stack direction="row" alignItems="center" spacing={1}>
+                      <FormControlLabel
+                        control={
+                          <Switch
+                            checked={company.active}
+                            onChange={(event) => handleToggleCompanyStatus(company.id, event.target.checked)}
+                            disabled={statusUpdatingCompanyId === company.id}
+                          />
+                        }
+                        label={company.active ? "Active" : "Inactive"}
+                      />
+                      {statusUpdatingCompanyId === company.id && <CircularProgress size={16} />}
+                    </Stack>
                   </TableCell>
                   <TableCell>
                     <Stack direction="row" spacing={1} flexWrap="wrap">
@@ -274,6 +378,26 @@ export default function CompaniesClient({ companies, users }: CompaniesClientPro
               onChange={(event) => setCompanyName(event.target.value)}
               required
             />
+            <TextField
+              label="Invoice Prefix"
+              value={invoicePrefix}
+              onChange={handleInvoicePrefixInputChange}
+              InputProps={{
+                endAdornment: <InputAdornment position="end">-INV-000000</InputAdornment>,
+              }}
+              helperText="Set the first 3 characters for invoice numbers; suffix remains -INV-000000."
+              inputProps={{ maxLength: 3 }}
+            />
+            <TextField
+              label="Order Prefix"
+              value={orderPrefix}
+              onChange={handleOrderPrefixInputChange}
+              InputProps={{
+                endAdornment: <InputAdornment position="end">-ORD-000000</InputAdornment>,
+              }}
+              helperText="Set the first 3 characters for order numbers; suffix remains -ORD-000000."
+              inputProps={{ maxLength: 3 }}
+            />
             <FormControlLabel
               control={
                 <Switch
@@ -303,13 +427,30 @@ export default function CompaniesClient({ companies, users }: CompaniesClientPro
                   />
                 </Grid>
                 <Grid size={{xs:12}}>
-                  <TextField
-                    label="Temporary Password"
-                    type="password"
-                    value={adminPassword}
-                    onChange={(event) => setAdminPassword(event.target.value)}
-                    required
-                  />
+                <TextField
+                  label="Temporary Password"
+                  type={showAdminPassword ? "text" : "password"}
+                  value={adminPassword}
+                  onChange={(event) => setAdminPassword(event.target.value)}
+                  required
+                  InputProps={{
+                    endAdornment: (
+                      <InputAdornment position="end">
+                        <IconButton
+                          aria-label="toggle password visibility"
+                          onClick={() => setShowAdminPassword((prev) => !prev)}
+                          edge="end"
+                        >
+                          {showAdminPassword ? (
+                            <VisibilityOff fontSize="small" />
+                          ) : (
+                            <Visibility fontSize="small" />
+                          )}
+                        </IconButton>
+                      </InputAdornment>
+                    ),
+                  }}
+                />
                 </Grid>
               </Grid>
             )}

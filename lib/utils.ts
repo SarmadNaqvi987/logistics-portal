@@ -26,13 +26,14 @@ export function formatDate(date: string): string {
   })
 }
 
-export async function generateInvoiceNumber(companyId: string): Promise<string> {
+export async function generateInvoiceNumber(companyId: string, invoicePrefix?: string | null): Promise<string> {
   if (!companyId) {
     throw new Error("Company ID is required to generate an invoice number.")
   }
 
   const { data, error } = await supabase.rpc("generate_company_invoice_number", {
     company_id: companyId,
+    invoice_prefix: invoicePrefix ?? null,
   })
 
   if (error) {
@@ -43,13 +44,14 @@ export async function generateInvoiceNumber(companyId: string): Promise<string> 
   return data
 }
 
-export async function generateOrderNumber(companyId: string): Promise<string> {
+export async function generateOrderNumber(companyId: string, orderPrefix?: string | null): Promise<string> {
   if (!companyId) {
     throw new Error("Company ID is required to generate an order number.")
   }
 
   const { data, error } = await supabase.rpc("generate_company_order_number", {
     company_id: companyId,
+    order_prefix: orderPrefix ?? null,
   })
 
   if (error) {
@@ -70,6 +72,7 @@ export async function parseExcelFile(
   file: File,
   userEmail: string,
   companyId: string,
+  options?: { invoicePrefix?: string | null; orderPrefix?: string | null },
 ): Promise<{ invoice: Invoice; orders: Order[]; items: OrderItem[] }> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader()
@@ -85,7 +88,7 @@ export async function parseExcelFile(
         console.log("Parsed JSON Data:", jsonData)
 
         // Generate invoice number
-        const invoiceNumber = await generateInvoiceNumber(companyId)
+        const invoiceNumber = await generateInvoiceNumber(companyId, options?.invoicePrefix)
         console.log("Parsed JSON Data:", invoiceNumber)
         // Create invoice
         const invoiceId = crypto.randomUUID()
@@ -108,7 +111,7 @@ export async function parseExcelFile(
         for (const rawRow of jsonData) {
           // Generate tracking ID for each order
           const row = normalizeRowKeys(rawRow)
-          const trackingId = await generateOrderNumber(companyId)
+          const trackingId = await generateOrderNumber(companyId, options?.orderPrefix)
           console.log("Parsed JSON Data:", trackingId)
           const orderId = crypto.randomUUID()
           console.log("Parsed JSON Data:", orderId)

@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useState, useTransition } from "react"
 import {
   Dialog,
   DialogTitle,
@@ -17,6 +17,7 @@ import { supabase } from "@/lib/supabase"
 import type { Invoice } from "@/types"
 import { useAuth } from "@/components/auth-provider"
 import { toast } from "react-hot-toast"
+import { archiveInvoiceAction } from "@/app/app/actions/invoices"
 
 interface DeleteInvoiceDialogProps {
   open: boolean
@@ -30,79 +31,23 @@ export default function DeleteInvoiceDialog({ open, onClose, invoice, onInvoiceD
   const [error, setError] = useState<string | null>(null)
   const { user } = useAuth()
 
-  const handleDelete = async () => {
+  const [isPending, startTransition] = useTransition()
+
+  const handleDelete = () => {
     if (!invoice) return
 
-    setIsDeleting(true)
     setError(null)
-
-    try {
-      // Step 1: Delete status history records related to the invoice's orders
-      const companyId = invoice.company_id ?? user?.company_id ?? null
-
-      let ordersQuery = supabase.from("orders").select("id").eq("invoice_id", invoice.id)
-      if (companyId) {
-        ordersQuery = ordersQuery.eq("company_id", companyId)
+    startTransition(async () => {
+      try {
+        await archiveInvoiceAction(invoice.id)
+        toast.success("Invoice moved to archive (retained for 30 days)")
+        onInvoiceDeleted()
+        onClose()
+      } catch (err: any) {
+        console.error("Error archiving invoice:", err)
+        setError(err.message || "Failed to archive invoice. Please try again.")
       }
-
-      const { data: orders, error: ordersError } = await ordersQuery
-
-      if (ordersError) throw ordersError
-
-      if (orders && orders.length > 0) {
-        const orderIds = orders.map((order) => order.id)
-
-        // Delete status history
-        let statusDelete = supabase.from("status_history").delete().in("order_id", orderIds)
-        if (companyId) {
-          statusDelete = statusDelete.eq("company_id", companyId)
-        }
-
-        const { error: statusHistoryError } = await statusDelete
-
-        if (statusHistoryError) throw statusHistoryError
-
-        // Delete order items
-        let itemsDelete = supabase.from("order_items").delete().in("order_id", orderIds)
-        if (companyId) {
-          itemsDelete = itemsDelete.eq("company_id", companyId)
-        }
-
-        const { error: orderItemsError } = await itemsDelete
-
-        if (orderItemsError) throw orderItemsError
-
-        // Delete orders
-        let ordersDelete = supabase.from("orders").delete().eq("invoice_id", invoice.id)
-        if (companyId) {
-          ordersDelete = ordersDelete.eq("company_id", companyId)
-        }
-
-        const { error: deleteOrdersError } = await ordersDelete
-
-        if (deleteOrdersError) throw deleteOrdersError
-      }
-
-      // Finally, delete the invoice
-      let invoiceDelete = supabase.from("invoices").delete().eq("id", invoice.id)
-      if (companyId) {
-        invoiceDelete = invoiceDelete.eq("company_id", companyId)
-      }
-
-      const { error: deleteInvoiceError } = await invoiceDelete
-
-      if (deleteInvoiceError) throw deleteInvoiceError
-
-      // Call the callback to refresh the invoices list
-      onInvoiceDeleted()
-      toast.success("Invoice deleted")
-      onClose()
-    } catch (err: any) {
-      console.error("Error deleting invoice:", err)
-      setError(err.message || "Failed to delete invoice. Please try again.")
-    } finally {
-      setIsDeleting(false)
-    }
+    })
   }
 
   return (
@@ -116,10 +61,10 @@ export default function DeleteInvoiceDialog({ open, onClose, invoice, onInvoiceD
         )}
         <DialogContentText>
           Are you sure you want to delete invoice{" "}
-          <Typography component="span" fontWeight="bold">
+        <Typography component="span" fontWeight="bold">
             {invoice?.invoice_number}
           </Typography>
-          ? This action will permanently delete the invoice and all related data including:
+          ? This action will move the invoice and related data into the archive for 30 days; you can restore it later from the archive dialog. After 30 days it will be purged permanently.
         </DialogContentText>
         <Box component="ul" sx={{ mt: 2 }}>
           <Typography component="li">All orders associated with this invoice</Typography>

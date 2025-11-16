@@ -74,7 +74,7 @@ const SIDEBAR_MENU_ITEMS: MenuItemConfig[] = [
     allowedRoles: ["supervisor"],
   },
   {
-    text: "Companies",
+    text: "Company Management",
     icon: <BusinessIcon />,
     href: "/companies",
     allowedRoles: ["super_admin"],

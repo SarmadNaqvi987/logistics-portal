@@ -1,13 +1,14 @@
 import { supabase } from "./supabase"
 import type { Order, OrderItem } from "@/types"
 
-export async function getNextInvoiceNumber(companyId: string): Promise<string> {
+export async function getNextInvoiceNumber(companyId: string, invoicePrefix?: string | null): Promise<string> {
   if (!companyId) {
     throw new Error("Company ID is required to generate an invoice number.")
   }
 
   const { data, error } = await supabase.rpc("generate_company_invoice_number", {
     company_id: companyId,
+    invoice_prefix: invoicePrefix ?? null,
   })
 
   if (error) {
@@ -18,13 +19,14 @@ export async function getNextInvoiceNumber(companyId: string): Promise<string> {
   return data
 }
 
-export async function getNextOrderNumber(companyId: string): Promise<string> {
+export async function getNextOrderNumber(companyId: string, orderPrefix?: string | null): Promise<string> {
   if (!companyId) {
     throw new Error("Company ID is required to generate an order number.")
   }
 
   const { data, error } = await supabase.rpc("generate_company_order_number", {
     company_id: companyId,
+    order_prefix: orderPrefix ?? null,
   })
 
   if (error) {
@@ -41,6 +43,7 @@ export async function createInvoiceFromOrders(
   createdBy: string,
   notes?: string,
   companyId: string,
+  options?: { invoicePrefix?: string | null; orderPrefix?: string | null },
 ): Promise<string> {
   if (!companyId) {
     throw new Error("Company ID is required to create an invoice.")
@@ -51,7 +54,7 @@ export async function createInvoiceFromOrders(
 
   try {
     // Get next invoice number
-    const invoiceNumber = await getNextInvoiceNumber(companyId)
+    const invoiceNumber = await getNextInvoiceNumber(companyId, options?.invoicePrefix)
 
     // Calculate totals
     const totalOrders = orders.length
@@ -78,7 +81,7 @@ export async function createInvoiceFromOrders(
     for (const order of orders) {
       // Get next tracking number if not provided
       if (!order.tracking_id) {
-        order.tracking_id = await getNextOrderNumber(companyId)
+        order.tracking_id = await getNextOrderNumber(companyId, options?.orderPrefix)
       }
 
       // Update order with invoice reference

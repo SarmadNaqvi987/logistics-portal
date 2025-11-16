@@ -38,45 +38,51 @@ export function CompanySelectionProvider({
 
       setLoading(true)
 
-      let query = supabase.from("companies").select("*").order("name", { ascending: true })
-      if (user.role === "admin") {
-        query = query.eq("created_by", user.id)
-      }
+      try {
+        let companies: Company[] = []
 
-      const { data, error } = await query
+        if (user.role === "super_admin") {
+          const { data, error } = await supabase.from("companies").select("*").order("name", { ascending: true })
+          if (error) throw error
+          companies = (data ?? []) as Company[]
+        } else {
+          const { data: links, error } = await supabase
+            .from("user_companies")
+            .select("company:companies!user_companies_company_id_fkey(*)")
+            .eq("user_id", user.id)
+            .order("company.name", { ascending: true })
 
-      if (isCancelled) {
-        return
-      }
+          if (error) throw error
 
-      if (error) {
+          companies = (links ?? [])
+            .map((link) => link.company)
+            .filter((company): company is Company => Boolean(company))
+        }
+
+        if (isCancelled) return
+
+        setAvailableCompanies(companies)
+
+        const savedSelection = readSelectedCompanyIdFromDocument()
+        const hasSaved = savedSelection && companies.some((company) => company.id === savedSelection)
+        const defaultSelection =
+          hasSaved
+            ? savedSelection
+            : user.role === "super_admin"
+              ? null
+              : companies[0]?.id ?? null
+
+        setSelectedCompanyId(defaultSelection)
+        writeSelectedCompanyIdToDocument(defaultSelection)
+      } catch (error) {
         console.error("Failed to load companies:", error)
         setAvailableCompanies([])
-        setSelectedCompanyId(user.company?.id ?? null)
-        setLoading(false)
-        return
+        setSelectedCompanyId(null)
+      } finally {
+        if (!isCancelled) {
+          setLoading(false)
+        }
       }
-
-      const fetched = (data ?? []) as Company[]
-      const mergedCompanies =
-        user.company && !fetched.some((company) => company.id === user.company?.id)
-          ? [user.company, ...fetched]
-          : fetched
-
-      setAvailableCompanies(mergedCompanies)
-
-      const savedSelection = readSelectedCompanyIdFromDocument()
-      const hasSaved = savedSelection && mergedCompanies.some((company) => company.id === savedSelection)
-      const defaultSelection =
-        hasSaved || (savedSelection === null && mergedCompanies.length === 0)
-          ? savedSelection
-          : user.company
-            ? user.company.id
-            : mergedCompanies[0]?.id ?? null
-
-      setSelectedCompanyId(defaultSelection)
-      writeSelectedCompanyIdToDocument(defaultSelection)
-      setLoading(false)
     }
 
     loadCompanies()

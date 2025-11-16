@@ -37,7 +37,7 @@ import {
 } from "recharts"
 
 type UsersPageProps = {
-  usersData: (User & { company?: Company | null })[]
+  usersData: (User & { company?: Company | null; memberships?: { company_id: string }[] })[]
   companiesData: Company[]
   dashboardData?: SupervisorDashboardData | null
 }
@@ -45,7 +45,7 @@ type UsersPageProps = {
 export default function UsersPage({ usersData, companiesData, dashboardData }: UsersPageProps) {
   const router = useRouter()
   const { user: currentUser } = useAuth()
-  const [users, setUsers] = useState<(User & { company?: Company | null })[]>(usersData)
+  const [users, setUsers] = useState<(User & { company?: Company | null; memberships?: { company_id: string }[] })[]>(usersData)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
@@ -89,9 +89,17 @@ export default function UsersPage({ usersData, companiesData, dashboardData }: U
   const topCancelled = dashboardData?.topCancelledRider
   const topReattempt = dashboardData?.topReattemptRider
 
-  const resolveCompanyId = (payload: Partial<User>) => {
-    if (payload.role === "super_admin" || payload.role === "supervisor") {
+  const COMPANY_EXEMPT_ROLES: User["role"][] = ["super_admin", "supervisor", "printer", "rider"]
+  const normalizeCompanyIds = (ids?: string[]) => Array.from(new Set((ids ?? []).filter(Boolean)))
+
+  const resolveCompanyId = (payload: Partial<User>, companyIds?: string[]) => {
+    if (payload.role && COMPANY_EXEMPT_ROLES.includes(payload.role)) {
       return null
+    }
+
+    const normalized = normalizeCompanyIds(companyIds)
+    if (normalized.length > 0) {
+      return normalized[0]
     }
 
     if (currentUser?.role === "super_admin") {
@@ -101,15 +109,33 @@ export default function UsersPage({ usersData, companiesData, dashboardData }: U
     return currentUser?.company_id ?? null
   }
 
-  const handleCreateUser = async (userData: Partial<User>, password?: string) => {
+  const upsertUserCompanies = async (userId: string, companyIds: string[]) => {
+    const normalizedIds = normalizeCompanyIds(companyIds)
+    const { error: deleteError } = await supabase.from("user_companies").delete().eq("user_id", userId)
+    if (deleteError) throw deleteError
+
+    if (normalizedIds.length === 0) {
+      return
+    }
+
+    const { error: insertError } = await supabase
+      .from("user_companies")
+      .insert(normalizedIds.map((company_id) => ({ user_id: userId, company_id })))
+
+    if (insertError) throw insertError
+  }
+
+  const handleCreateUser = async (userData: Partial<User>, password?: string, companyIds?: string[]) => {
     if (!password) {
       throw new Error("Password is required")
     }
 
     try {
-      const targetCompanyId = resolveCompanyId(userData)
+      const normalizedCompanyIds = normalizeCompanyIds(companyIds)
+      const targetCompanyId = resolveCompanyId(userData, normalizedCompanyIds)
 
-      if (userData.role !== "super_admin" && userData.role !== "supervisor" && !targetCompanyId) {
+      const requiresCompany = !COMPANY_EXEMPT_ROLES.includes(userData.role ?? "user")
+      if (requiresCompany && normalizedCompanyIds.length === 0) {
         throw new Error("Company is required for this role")
       }
 
@@ -130,6 +156,8 @@ export default function UsersPage({ usersData, companiesData, dashboardData }: U
 
       if (updateError) throw updateError
 
+      await upsertUserCompanies(result.user.id, normalizedCompanyIds)
+
       toast.success("User created successfully")
       setCreateDialogOpen(false)
       router.refresh()
@@ -140,11 +168,14 @@ export default function UsersPage({ usersData, companiesData, dashboardData }: U
     }
   }
 
-  const handleEditUser = async (userData: Partial<User>, password?: string) => {
+  const handleEditUser = async (userData: Partial<User>, password?: string, companyIds?: string[]) => {
     try {
-      const targetCompanyId = resolveCompanyId(userData)
+      const normalizedCompanyIds = normalizeCompanyIds(companyIds)
+      const targetCompanyId = resolveCompanyId(userData, normalizedCompanyIds)
 
-      if (userData.role !== "super_admin" && userData.role !== "supervisor" && !targetCompanyId) {
+      const requiresCompany = !COMPANY_EXEMPT_ROLES.includes(userData.role ?? "user")
+
+      if (requiresCompany && normalizedCompanyIds.length === 0) {
         throw new Error("Company is required for this role")
       }
 
@@ -155,10 +186,12 @@ export default function UsersPage({ usersData, companiesData, dashboardData }: U
           role: userData.role,
           active: userData.active,
           company_id: targetCompanyId,
-        })
+          })
         .eq("id", userData.id)
 
       if (updateError) throw updateError
+
+      await upsertUserCompanies(userData.id!, normalizedCompanyIds)
 
       if (password) {
         const { error: passwordError } = await supabaseAdmin.auth.admin.updateUserById(userData.id!, { password })

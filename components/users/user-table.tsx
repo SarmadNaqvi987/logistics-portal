@@ -29,7 +29,7 @@ import UserFormDialog from "./user-form-dialog"
 
 interface UserTableProps {
   users: User[]
-  onEditUser: (user: Partial<User>, password?: string) => Promise<void>
+  onEditUser: (user: Partial<User>, password?: string, companyIds?: string[]) => Promise<void>
   onResetPassword: (userId: string) => Promise<void>
   onToggleActive?: (user: User) => Promise<void>
   companies?: Company[]
@@ -106,7 +106,7 @@ export default function UserTable({
 
   const showActionsColumn = canManageUsers || canToggleActive || canViewPerformance
 
-  const handleEditSubmit = async (userData: Partial<User>, password?: string) => {
+  const handleEditSubmit = async (userData: Partial<User>, password?: string, companyIds?: string[]) => {
     if (!selectedUser) return
 
     await onEditUser(
@@ -115,6 +115,7 @@ export default function UserTable({
         id: selectedUser.id,
       },
       password,
+      companyIds,
     )
 
     setEditDialogOpen(false)

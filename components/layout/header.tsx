@@ -3,24 +3,9 @@
 import type React from "react"
 
 import { useState } from "react"
-import {
-  AppBar,
-  Box,
-  Toolbar,
-  IconButton,
-  Typography,
-  Menu,
-  MenuItem,
-  Avatar,
-  Tooltip,
-  FormControl,
-  InputLabel,
-  Select,
-} from "@mui/material"
-import type { SelectChangeEvent } from "@mui/material"
+import { AppBar, Box, Toolbar, IconButton, Typography, Menu, MenuItem, Avatar, Tooltip } from "@mui/material"
 import { Menu as MenuIcon } from "@mui/icons-material"
 import { useAuth } from "../auth-provider"
-import { useCompanySelection } from "@/components/company-selection/company-selection-context"
 import { useRouter } from "next/navigation"
 
 interface HeaderProps {
@@ -32,15 +17,6 @@ export default function Header({ handleDrawerToggle }: HeaderProps) {
   console.log("user", user)
   const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null)
   const router = useRouter()
-  const {
-    availableCompanies,
-    selectedCompanyId,
-    setSelectedCompanyId,
-    loading: companiesLoading,
-  } = useCompanySelection()
-
-  const showCompanySelector = user?.role === "super_admin" || user?.role === "admin"
-
   const handleMenu = (event: React.MouseEvent<HTMLElement>) => {
     setAnchorEl(event.currentTarget)
   }
@@ -76,43 +52,6 @@ export default function Header({ handleDrawerToggle }: HeaderProps) {
         <Typography variant="h6" noWrap component="div" sx={{ flexGrow: 1 }}>
           Welcom To AJN LOGISTICS
         </Typography>
-        {showCompanySelector && (
-          <FormControl
-            sx={{
-              minWidth: 220,
-              mr: 2,
-              backgroundColor: "#fff",
-              borderRadius: 1,
-            }}
-            size="small"
-          >
-            <InputLabel id="company-select-label">Company</InputLabel>
-            <Select
-              labelId="company-select-label"
-              value={selectedCompanyId ?? ""}
-              label="Company"
-              onChange={(event: SelectChangeEvent<string>) => {
-                const value = event.target.value
-                setSelectedCompanyId(value || null)
-                router.refresh()
-              }}
-              disabled={companiesLoading || availableCompanies.length === 0}
-              displayEmpty
-            >
-              {availableCompanies.length === 0 && (
-                <MenuItem value="" disabled>
-                  {companiesLoading ? "Loading…" : "No company"}
-                </MenuItem>
-              )}
-              {availableCompanies.map((company) => (
-                <MenuItem value={company.id} key={company.id}>
-                  {company.name}
-                </MenuItem>
-              ))}
-            </Select>
-          </FormControl>
-        )}
-
         {user && (
           <Box sx={{ display: "flex", alignItems: "center" }}>
             <Typography variant="body1" sx={{ mr: 2 }}>

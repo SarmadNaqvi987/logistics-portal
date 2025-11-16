@@ -195,6 +195,10 @@ export default function OrdersPage() {
         open={uploadDialogOpen}
         onClose={() => setUploadDialogOpen(false)}
         onUpload={handleUploadExcel}
+        userEmail={user?.email || ""}
+        companyId={user?.company_id ?? null}
+        invoicePrefix={user?.company?.invoice_prefix ?? null}
+        orderPrefix={user?.company?.order_prefix ?? null}
       /> */}
     </Container>
   )

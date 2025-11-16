@@ -10,6 +10,7 @@ import InvoiceTable from "@/components/invoices/invoice-table"
 import UploadExcelDialog from "@/components/invoices/upload-invoice-dialog"
 import OrderTable from "@/components/orders/order-table" // Import OrderTable
 import { useAuth } from "@/components/auth-provider"
+import CompanyDropdown from "@/components/company-selection/company-dropdown"
 import { useCompanySelection } from "@/components/company-selection/company-selection-context"
 import { toast } from "react-hot-toast"
 import { useRouter } from "next/navigation"
@@ -27,7 +28,8 @@ export default function DashboardPage({ invoice, sort, summary }: { invoice: Inv
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
   const selectedCompany = availableCompanies.find((company) => company.id === selectedCompanyId)
-  const selectedCompanyName = selectedCompany?.name ?? null
+  const currentCompany = selectedCompany ?? user?.company ?? null
+  const selectedCompanyName = currentCompany?.name ?? null
 
   const handleSortChange = (event: any) => {
     const newSort = event.target.value;
@@ -136,24 +138,26 @@ export default function DashboardPage({ invoice, sort, summary }: { invoice: Inv
               <Typography variant="h4" component="h1" gutterBottom>
                 Dashboard
               </Typography>
-              {user?.role !== 'viewer' && <Stack direction="row" spacing={2}>
-                <FormControl sx={{ flex: 1 }} >
-                  <InputLabel>Date Fillter</InputLabel>
-                  <Select value={sortOrder} onChange={handleSortChange} label="Sort by">
-                    <MenuItem value="daily">Daily</MenuItem>
-                    <MenuItem value="weekly">Weekly</MenuItem>
-                    <MenuItem value="monthly">Mounthly</MenuItem>
-                  </Select>
-                </FormControl>
-                <Button
-                  variant="contained"
-                  startIcon={<CloudUploadIcon />}
-                  onClick={() => setUploadDialogOpen(true)}
-                  sx={{ mr: 2 }}
-                >
-                  Upload Excel
-                </Button>
-              </Stack>}
+              {user?.role !== 'viewer' && (
+                <Stack direction="row" spacing={2} alignItems="center" flexWrap="wrap">
+                  <CompanyDropdown />
+                  <FormControl sx={{ flex: 1 }} >
+                    <InputLabel>Date Fillter</InputLabel>
+                    <Select value={sortOrder} onChange={handleSortChange} label="Sort by">
+                      <MenuItem value="daily">Daily</MenuItem>
+                      <MenuItem value="weekly">Weekly</MenuItem>
+                      <MenuItem value="monthly">Mounthly</MenuItem>
+                    </Select>
+                  </FormControl>
+                  <Button
+                    variant="contained"
+                    startIcon={<CloudUploadIcon />}
+                    onClick={() => setUploadDialogOpen(true)}
+                    sx={{ mr: 2 }}
+                  >
+                    Upload Excel
+                  </Button>
+                </Stack>)}
             </Box>
           </Grid>
           {user?.role !== 'viewer' && <Grid size={{ xs: 12 }}>
@@ -176,6 +180,8 @@ export default function DashboardPage({ invoice, sort, summary }: { invoice: Inv
         userEmail={user?.email || ""}
         companyId={selectedCompanyId ?? user?.company_id ?? null}
         companyName={selectedCompanyName}
+        invoicePrefix={currentCompany?.invoice_prefix ?? null}
+        orderPrefix={currentCompany?.order_prefix ?? null}
       />
     </Container>
   )

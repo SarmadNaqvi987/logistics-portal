@@ -1,15 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server"
 import { getServerUser } from "@/lib/server-auth"
 
-const IGNORED_PREFIXES = [
-  "/_next",
-  "/api",
-  "/rider",
-  "/printer",
-  "/auth",
-  "/login",
-  "/favicon.ico",
-]
+const IGNORED_PREFIXES = ["/_next", "/api", "/printer", "/auth", "/login", "/favicon.ico"]
 
 const SUPERVISOR_PAGES = ["/users", "/rider-approvals"]
 
@@ -33,6 +25,14 @@ const isAllowedSupervisorPath = (pathname: string) => {
   return false
 }
 
+const isRiderPath = (pathname: string) => {
+  return pathname === "/rider" || pathname.startsWith("/rider/")
+}
+
+const isRiderLoginPath = (pathname: string) => {
+  return pathname === "/rider/login" || pathname === "/rider/login/"
+}
+
 export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
 
@@ -41,6 +41,28 @@ export async function middleware(request: NextRequest) {
   }
 
   const { user } = await getServerUser()
+
+  if (isRiderPath(pathname)) {
+    if (isRiderLoginPath(pathname)) {
+      return NextResponse.next()
+    }
+
+    if (user?.role !== "rider") {
+      const redirectUrl = request.nextUrl.clone()
+      redirectUrl.pathname = user ? "/dashboard" : "/rider/login"
+      redirectUrl.search = ""
+      return NextResponse.redirect(redirectUrl)
+    }
+
+    return NextResponse.next()
+  }
+
+  if (user?.role === "rider") {
+    const redirectUrl = request.nextUrl.clone()
+    redirectUrl.pathname = "/rider"
+    redirectUrl.search = ""
+    return NextResponse.redirect(redirectUrl)
+  }
 
   if (user?.role === "supervisor" && !isAllowedSupervisorPath(pathname)) {
     const redirectUrl = request.nextUrl.clone()

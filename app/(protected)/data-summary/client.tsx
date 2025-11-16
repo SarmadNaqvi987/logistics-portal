@@ -10,6 +10,7 @@ import InvoiceTable from "@/components/invoices/invoice-table"
 import UploadExcelDialog from "@/components/invoices/upload-invoice-dialog"
 import OrderTable from "@/components/orders/order-table" // Import OrderTable
 import { useAuth } from "@/components/auth-provider"
+import CompanyDropdown from "@/components/company-selection/company-dropdown"
 import { useCompanySelection } from "@/components/company-selection/company-selection-context"
 
 import * as XLSX from 'xlsx'
@@ -127,39 +128,41 @@ export default function DashboardPage() {
               <Typography variant="h4" component="h1" gutterBottom>
                 Data Summary
               </Typography>
-              {user?.role !== 'viewer' && <Stack direction="row" spacing={2}>
-                <TextField
-                  label="Start Date"
-                  type="date"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  InputLabelProps={{ shrink: true }}
-                  sx={{ minWidth: 140 }}
-                />
-                <TextField
-                  label="End Date"
-                  type="date"
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                  InputLabelProps={{ shrink: true }}
-                  sx={{ minWidth: 140 }}
-                />
+              {user?.role !== 'viewer' && (
+                <Stack direction="row" spacing={2} alignItems="center" flexWrap="wrap">
+                  <CompanyDropdown />
+                  <TextField
+                    label="Start Date"
+                    type="date"
+                    value={startDate}
+                    onChange={(e) => setStartDate(e.target.value)}
+                    InputLabelProps={{ shrink: true }}
+                    sx={{ minWidth: 140 }}
+                  />
+                  <TextField
+                    label="End Date"
+                    type="date"
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                    InputLabelProps={{ shrink: true }}
+                    sx={{ minWidth: 140 }}
+                  />
 
-                <Button
-                  variant="contained"
-                  startIcon={<CloudUploadIcon />}
-                  onClick={() => fetchInvoices()}
-                  sx={{ mr: 2 }}
-                >
-                  Fetch Summary
-                </Button>
-                <Button
-                  variant="outlined"
-                  onClick={exportExcel}
-                >
-                  Export Excel
-                </Button>
-              </Stack>}
+                  <Button
+                    variant="contained"
+                    startIcon={<CloudUploadIcon />}
+                    onClick={() => fetchInvoices()}
+                    sx={{ mr: 2 }}
+                  >
+                    Fetch Summary
+                  </Button>
+                  <Button
+                    variant="outlined"
+                    onClick={exportExcel}
+                  >
+                    Export Excel
+                  </Button>
+                </Stack>)}
             </Box>
           </Grid>
           {dataSummary && <Grid size={{ xs: 12 }}>

@@ -21,6 +21,8 @@ export type Database = {
           created_by: string | null
           id: string
           name: string
+          invoice_prefix: string | null
+          order_prefix: string | null
         }
         Insert: {
           active?: boolean
@@ -28,6 +30,8 @@ export type Database = {
           created_by?: string | null
           id?: string
           name: string
+          invoice_prefix?: string | null
+          order_prefix?: string | null
         }
         Update: {
           active?: boolean
@@ -35,6 +39,8 @@ export type Database = {
           created_by?: string | null
           id?: string
           name?: string
+          invoice_prefix?: string | null
+          order_prefix?: string | null
         }
         Relationships: [
           {
@@ -119,6 +125,8 @@ export type Database = {
           total_amount: number
           total_paid: number
           total_shipments: number
+          is_archived: boolean
+          deleted_at: string | null
         }
         Insert: {
           cheque_date?: string | null
@@ -132,6 +140,8 @@ export type Database = {
           total_amount?: number
           total_paid?: number
           total_shipments?: number
+          is_archived?: boolean
+          deleted_at?: string | null
         }
         Update: {
           cheque_date?: string | null
@@ -145,6 +155,8 @@ export type Database = {
           total_amount?: number
           total_paid?: number
           total_shipments?: number
+          is_archived?: boolean
+          deleted_at?: string | null
         }
         Relationships: [
           {
@@ -811,6 +823,39 @@ export type Database = {
           },
         ]
       }
+      user_companies: {
+        Row: {
+          user_id: string
+          company_id: string
+          created_at: string
+        }
+        Insert: {
+          user_id: string
+          company_id: string
+          created_at?: string
+        }
+        Update: {
+          user_id?: string
+          company_id?: string
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_companies_company_id_fkey"
+            columns: ["company_id"]
+            isOneToOne: false
+            referencedRelation: "companies"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "user_companies_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -861,11 +906,11 @@ export type Database = {
         }
       }
       generate_company_invoice_number: {
-        Args: { company_id: string }
+        Args: { company_id: string; invoice_prefix?: string | null }
         Returns: string
       }
       generate_company_order_number: {
-        Args: { company_id: string }
+        Args: { company_id: string; order_prefix?: string | null }
         Returns: string
       }
       generate_invoice_number: { Args: never; Returns: string }

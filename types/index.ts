@@ -6,6 +6,7 @@ export type User = {
   active: boolean
   company_id: string | null
   company?: Company | null
+  memberships?: { company_id: string }[]
   // has_2fa_enabled: boolean
   created_at: string
 }
@@ -16,6 +17,8 @@ export type Company = {
   active: boolean
   created_at: string
   created_by: string | null
+  invoice_prefix?: string | null
+  order_prefix?: string | null
 }
 
 export type OrderStatus = "Delivered" | "Cancelled" | "In Transit" | "Re Attempt" | "In Process"

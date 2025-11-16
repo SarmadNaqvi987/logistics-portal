@@ -27,6 +27,8 @@ interface UploadExcelDialogProps {
   userEmail: string
   companyId: string | null
   companyName?: string | null
+  invoicePrefix?: string | null
+  orderPrefix?: string | null
 }
 
 export default function UploadExcelDialog({
@@ -36,6 +38,8 @@ export default function UploadExcelDialog({
   userEmail,
   companyId,
   companyName,
+  invoicePrefix,
+  orderPrefix,
 }: UploadExcelDialogProps) {
   const [file, setFile] = useState<File | null>(null)
   const [loading, setLoading] = useState(false)
@@ -69,7 +73,10 @@ export default function UploadExcelDialog({
     setError(null)
 
     try {
-      const data = await parseExcelFile(file, userEmail, companyId)
+      const data = await parseExcelFile(file, userEmail, companyId, {
+        invoicePrefix,
+        orderPrefix,
+      })
       await onUpload(data)
 
     //   // Generate shipping labels if option is selected

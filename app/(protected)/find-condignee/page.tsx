@@ -23,6 +23,7 @@ import OrderTable from "@/components/orders/order-table"
 import { Invoice, Order } from "@/types"
 import { supabase } from "@/lib/supabase"
 import { useAuth } from "@/components/auth-provider"
+import CompanyDropdown from "@/components/company-selection/company-dropdown"
 import { useCompanySelection } from "@/components/company-selection/company-selection-context"
 import { toast } from "react-hot-toast"
 
@@ -96,9 +97,19 @@ export default function InvoiceDetailPage() {
     <LocalizationProvider dateAdapter={AdapterDayjs
     }>
     <Container maxWidth="lg" sx={{ mt: 4, mb: 4 }}>
-      <Box display="flex" flexDirection="row" justifyContent={'space-between'} alignContent={'center'} alignItems={'center'} gap={3} mb={4}>
-       <Typography variant="h4" component="h1" gutterBottom>Find Orders by Consignee Phone</Typography>
-        <Box display="flex" gap={2}>
+      <Box
+        display="flex"
+        flexDirection={{ xs: "column", md: "row" }}
+        justifyContent="space-between"
+        alignItems="center"
+        gap={3}
+        mb={4}
+      >
+        <Typography variant="h4" component="h1" gutterBottom>
+          Find Orders by Consignee Phone
+        </Typography>
+        <Box display="flex" gap={2} alignItems="center" flexWrap="wrap">
+          <CompanyDropdown />
           <TextField
             label="Consignee Phone"
             value={phone}

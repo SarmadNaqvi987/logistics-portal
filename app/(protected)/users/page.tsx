@@ -22,11 +22,48 @@ const Page = async () => {
   }
 
   const selectedCompanyId = readSelectedCompanyIdFromCookies()
-  const companyIdForFilter = selectedCompanyId ?? (user.role !== "super_admin" ? user.company_id : null)
+  let membershipCompanies: Company[] = []
+
+  if (user.role === "super_admin") {
+    const { data: companiesData, error: companiesError } = await supabase
+      .from("companies")
+      .select("*")
+      .order("name", { ascending: true })
+
+    if (companiesError) {
+      throw companiesError
+    }
+
+    membershipCompanies = (companiesData as Company[]) ?? []
+  } else {
+    const { data: links, error: linksError } = await supabase
+      .from("user_companies")
+      .select("company:companies!user_companies_company_id_fkey(*)")
+      .eq("user_id", user.id)
+      .order("company.name", { ascending: true })
+
+    if (linksError) {
+      throw linksError
+    }
+
+    membershipCompanies = (links ?? [])
+      .map((link) => link.company)
+      .filter((company): company is Company => Boolean(company))
+    membershipIds = membershipCompanies.map((company) => company.id)
+  }
+
+  const defaultCompanyForFilter =
+    user.role === "super_admin"
+      ? null
+      : selectedCompanyId ?? membershipCompanies[0]?.id ?? null
+
+  const companyIdForFilter = selectedCompanyId ?? defaultCompanyForFilter
 
   let usersQuery = supabase
     .from("users")
-    .select("*, company:companies!users_company_id_fkey(*)")
+    .select(
+      "*, company:companies!users_company_id_fkey(*), memberships:user_companies!user_companies_user_id_fkey(company_id)",
+    )
     .order("created_at", { ascending: false })
 
   if (companyIdForFilter && user.role !== "supervisor") {
@@ -37,7 +74,7 @@ const Page = async () => {
     usersQuery = usersQuery.eq("role", "rider" as User["role"])
   }
 
-  let usersData: (User & { company?: Company | null })[] = []
+  let usersData: (User & { company?: Company | null; memberships?: { company_id: string }[] })[] = []
 
   const shouldFetchUsers =
     user.role === "super_admin" ||
@@ -55,39 +92,7 @@ const Page = async () => {
     usersData = (data as (User & { company?: Company | null })[]) ?? []
   }
 
-  let companies: Company[] = []
-
-  if (user.role === "super_admin") {
-    const { data: companiesData, error: companiesError } = await supabase
-      .from("companies")
-      .select("*")
-      .order("name", { ascending: true })
-
-    if (companiesError) {
-      throw companiesError
-    }
-
-    companies = (companiesData as Company[]) ?? []
-  } else if (user.role === "admin") {
-    const { data: companiesData, error: companiesError } = await supabase
-      .from("companies")
-      .select("*")
-      .eq("created_by", user.id)
-      .order("name", { ascending: true })
-
-    if (companiesError) {
-      throw companiesError
-    }
-
-    const fetchedCompanies = (companiesData as Company[]) ?? []
-    if (user.company && !fetchedCompanies.some((company) => company.id === user.company?.id)) {
-      companies = [user.company, ...fetchedCompanies]
-    } else {
-      companies = fetchedCompanies
-    }
-  } else if (user.company) {
-    companies = [user.company]
-  }
+  const companies = membershipCompanies
 
   let dashboardData: SupervisorDashboardData | null = null
 
