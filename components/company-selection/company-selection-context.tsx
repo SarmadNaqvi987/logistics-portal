@@ -42,7 +42,7 @@ export function CompanySelectionProvider({
         let companies: Company[] = []
 
         if (user.role === "super_admin") {
-          const { data, error } = await supabase.from("companies").select("*").order("name", { ascending: true })
+          const { data, error } = await supabase.from("companies").select("*")
           if (error) throw error
           companies = (data ?? []) as Company[]
         } else {
@@ -50,13 +50,13 @@ export function CompanySelectionProvider({
             .from("user_companies")
             .select("company:companies!user_companies_company_id_fkey(*)")
             .eq("user_id", user.id)
-            .order("company.name", { ascending: true })
 
           if (error) throw error
 
           companies = (links ?? [])
             .map((link) => link.company)
             .filter((company): company is Company => Boolean(company))
+          companies.sort((a, b) => a.name.localeCompare(b.name))
         }
 
         if (isCancelled) return

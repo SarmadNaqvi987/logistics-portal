@@ -40,7 +40,6 @@ const Page = async () => {
       .from("user_companies")
       .select("company:companies!user_companies_company_id_fkey(*)")
       .eq("user_id", user.id)
-      .order("company.name", { ascending: true })
 
     if (linksError) {
       throw linksError
@@ -49,7 +48,7 @@ const Page = async () => {
     membershipCompanies = (links ?? [])
       .map((link) => link.company)
       .filter((company): company is Company => Boolean(company))
-    membershipIds = membershipCompanies.map((company) => company.id)
+    membershipCompanies.sort((a, b) => a.name.localeCompare(b.name))
   }
 
   const defaultCompanyForFilter =
