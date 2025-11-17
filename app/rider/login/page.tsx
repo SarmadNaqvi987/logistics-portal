@@ -30,23 +30,24 @@ export default function RiderLoginPage() {
   const handleGoogleSignIn = async () => {
     setLoading(true)
     try {
-      console.log("Starting Google sign-in, redirectTo:", redirectTo)
-      // const { data, error } = await supabase.auth.signInWithOAuth({
-      //   provider: 'google',
-      //   options: {
-      //     redirectTo: redirectTo!,
-      //     queryParams: {
-      //       access_type: 'offline',
-      //       prompt: 'consent'
-      //     }
-      //   }
-      // })
-      // if (error) {
-      //   console.error("Google sign-in failed:", error)
-      //   toast.error("Unable to start Google sign-in. Try again.")
-      //   setLoading(false)
-      //   return
-      // }
+      console.log("Starting Google sign-in, redirectTo:", redirectTo,)
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: {
+          redirectTo: redirectTo!,
+          queryParams: {
+            access_type: 'offline',
+            prompt: 'consent'
+          }
+        }
+      })
+      if (error) {
+        console.error("Google sign-in failed:", error)
+        toast.error("Unable to start Google sign-in. Try again.")
+        setLoading(false)
+        return
+      }
+      console.log("Google sign-in data:", data)
       // if (data?.url) {
       //   // Redirect user to Google
       //   window.location.assign(data.url)
