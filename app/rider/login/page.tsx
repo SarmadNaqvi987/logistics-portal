@@ -14,10 +14,7 @@ export default function RiderLoginPage() {
   const [loading, setLoading] = useState(false)
 
   const redirectTo = useMemo(() => {
-    const origin =
-      typeof window === "undefined"
-        ? process.env.NEXT_PUBLIC_APP_URL ?? process.env.NEXT_PUBLIC_SITE_URL
-        : window.location.origin
+    const origin ='https://www.ajnlogistics.com'
     if (!origin) {
       return undefined
     }
