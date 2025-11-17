@@ -45,13 +45,13 @@ export default function RiderLoginPage() {
         return
       }
       console.log("Google sign-in data:", data)
-      // if (data?.url) {
-      //   // Redirect user to Google
-      //   window.location.assign(data.url)
-      // } else {
-      //   toast.error("Unable to initiate Google login.")
-      //   setLoading(false)
-      // }
+      if (data?.url) {
+        // Redirect user to Google
+        window.location.assign(data.url)
+      } else {
+        toast.error("Unable to initiate Google login.")
+        setLoading(false)
+      }
       toast.success("Redirecting to Google…")
     } catch (err) {
       console.error("Google OAuth error:", err)
