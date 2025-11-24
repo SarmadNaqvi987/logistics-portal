@@ -19,7 +19,7 @@ export default function CompanyDropdown({ label = "Company" }: { label?: string 
     const value = event.target.value
     setIsChanging(true)
     setSelectedCompanyId(value || null)
-    router.replace(`/${window.location.pathname}`)
+    router.replace(`${window.location.origin}${window.location.pathname}`)
     // Small delay to ensure state is updated before refresh
     setTimeout(() => {
 
