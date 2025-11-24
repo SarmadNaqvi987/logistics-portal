@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useTransition } from "react"
 import { FormControl, InputLabel, Select, MenuItem, Backdrop, CircularProgress } from "@mui/material"
 import type { SelectChangeEvent } from "@mui/material"
 import { useRouter } from "next/navigation"
@@ -9,23 +9,18 @@ import { useCompanySelection } from "./company-selection-context"
 export default function CompanyDropdown({ label = "Company" }: { label?: string }) {
   const router = useRouter()
   const { availableCompanies, selectedCompanyId, setSelectedCompanyId, loading } = useCompanySelection()
-  const [isChanging, setIsChanging] = useState(false)
+  const [isChanging, startTransition] = useTransition()
 
   if (availableCompanies.length === 0 && loading) {
     return null
   }
 
-  const handleChange = async (event: SelectChangeEvent<string>) => {
+  const handleChange = (event: SelectChangeEvent<string>) => {
     const value = event.target.value
-    setIsChanging(true)
-    setSelectedCompanyId(value || null)
-    router.replace(`${window.location.origin}${window.location.pathname}`)
-    // Small delay to ensure state is updated before refresh
-    setTimeout(() => {
-
-      // The page will reload, so this won't execute, but keeping for safety
-      setIsChanging(false)
-    }, 500)
+    startTransition(() => {
+      setSelectedCompanyId(value || null)
+      router.refresh()
+    })
   }
 
   return (
