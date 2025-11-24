@@ -88,8 +88,11 @@ export default function UserFormDialog({
     return baseRoles
   }, [currentUserRole])
 
-const COMPANY_EXEMPT_ROLES: User["role"][] = ["super_admin", "supervisor", "printer", "rider"]
-const companySelectDisabled = currentUserRole !== "super_admin"
+  const COMPANY_EXEMPT_ROLES: User["role"][] = ["super_admin", "supervisor", "printer", "rider"]
+  const hasMultipleCompanies = companies.length > 1
+  const canChangeCompanySelection =
+    (currentUserRole === "super_admin" || currentUserRole === "admin") && hasMultipleCompanies
+  const companySelectDisabled = !canChangeCompanySelection
 
   const needsCompany = !COMPANY_EXEMPT_ROLES.includes(formData.role)
   const showCompanySelect = companies.length > 0 && needsCompany
