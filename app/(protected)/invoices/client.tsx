@@ -119,19 +119,21 @@ export default function InvoicesPage({ invoicesdata }: { invoicesdata: Invoice[]
                     <Typography variant="h4" component="h1" gutterBottom>
                         Invoices
                     </Typography>
-                    {user?.role!=='viewer' && (
-                      <Box display="flex" gap={2} alignItems="center">
-                        <CompanyDropdown />
-                        <Button variant="outlined" onClick={() => setArchiveDialogOpen(true)}>
-                            Archived Invoices
-                        </Button>
-                        <Button variant="contained" startIcon={<CloudUploadIcon />} onClick={() => setUploadDialogOpen(true)}>
-                            Upload Excel
-                        </Button>
-                      </Box>
+                    {user?.role !== 'viewer' && (
+                        <Box display="flex" gap={2} alignItems="center">
+                            <CompanyDropdown />
+                            {(user?.role === 'admin' || user?.role === 'super_admin') && (
+                                <Button variant="outlined" onClick={() => setArchiveDialogOpen(true)}>
+                                    Archived Invoices
+                                </Button>
+                            )}
+                            <Button variant="contained" startIcon={<CloudUploadIcon />} onClick={() => setUploadDialogOpen(true)}>
+                                Upload Excel
+                            </Button>
+                        </Box>
                     )}
                 </Box>
-                    <InvoiceTable invoices={invoices} />
+                <InvoiceTable invoices={invoices} />
 
             </Box>
 
@@ -140,19 +142,19 @@ export default function InvoicesPage({ invoicesdata }: { invoicesdata: Invoice[]
                 onClose={() => setUploadDialogOpen(false)}
                 onUpload={handleUploadExcel}
                 userEmail={user?.email || ""}
-        companyId={selectedCompanyId ?? user?.company_id ?? null}
-        companyName={selectedCompanyName}
-        invoicePrefix={currentCompany?.invoice_prefix ?? null}
-        orderPrefix={currentCompany?.order_prefix ?? null}
-      />
-      <ArchivedInvoicesDialog
-        open={archiveDialogOpen}
-        onClose={() => setArchiveDialogOpen(false)}
-        onRestored={() => {
-          setArchiveDialogOpen(false)
-          router.refresh()
-        }}
-      />
-    </Container>
-  )
+                companyId={selectedCompanyId ?? user?.company_id ?? null}
+                companyName={selectedCompanyName}
+                invoicePrefix={currentCompany?.invoice_prefix ?? null}
+                orderPrefix={currentCompany?.order_prefix ?? null}
+            />
+            <ArchivedInvoicesDialog
+                open={archiveDialogOpen}
+                onClose={() => setArchiveDialogOpen(false)}
+                onRestored={() => {
+                    setArchiveDialogOpen(false)
+                    router.refresh()
+                }}
+            />
+        </Container>
+    )
 }

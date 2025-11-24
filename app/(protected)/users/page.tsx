@@ -21,7 +21,7 @@ const Page = async () => {
     redirect("/dashboard")
   }
 
-  const selectedCompanyId = readSelectedCompanyIdFromCookies()
+  const selectedCompanyId = await readSelectedCompanyIdFromCookies().then((value) => value)
   let membershipCompanies: Company[] = []
 
   if (user.role === "super_admin") {
@@ -69,8 +69,9 @@ const Page = async () => {
     usersQuery = usersQuery.eq("company_id", companyIdForFilter)
   }
 
-  if (user.role === "supervisor") {
-    usersQuery = usersQuery.eq("role", "rider" as User["role"])
+  // Supervisors see all users in their company, not just riders
+  if (user.role === "supervisor" && companyIdForFilter) {
+    usersQuery = usersQuery.eq("company_id", companyIdForFilter)
   }
 
   let usersData: (User & { company?: Company | null; memberships?: { company_id: string }[] })[] = []
@@ -81,13 +82,13 @@ const Page = async () => {
     (user.role === "admin" && Boolean(companyIdForFilter))
 
   if (shouldFetchUsers) {
-    console.log("Fetching users data with query:", user,usersQuery)
+    console.log("Fetching users data with query:", user, usersQuery)
     const { data, error } = await usersQuery
 
     if (error) {
       throw error
     }
-    console.log("Fetched users data:", data, typeof data,error)
+    console.log("Fetched users data:", data, typeof data, error)
     usersData = (data as (User & { company?: Company | null })[]) ?? []
   }
 
@@ -285,29 +286,29 @@ async function buildSupervisorDashboardData(
 
   const topPerformer = topPerformerStat
     ? {
-        riderId: topPerformerStat.riderId,
-        name: topPerformerStat.name,
-        averageDeliverySeconds: topPerformerStat.deliverySecondsSum / topPerformerStat.deliveryCount,
-        completedAssignments: topPerformerStat.completedAssignments,
-      }
+      riderId: topPerformerStat.riderId,
+      name: topPerformerStat.name,
+      averageDeliverySeconds: topPerformerStat.deliverySecondsSum / topPerformerStat.deliveryCount,
+      completedAssignments: topPerformerStat.completedAssignments,
+    }
     : undefined
 
   const topCancelledRider =
     topCancelledStat && topCancelledStat.cancellationCount > 0
       ? {
-          riderId: topCancelledStat.riderId,
-          name: topCancelledStat.name,
-          cancelledCount: topCancelledStat.cancellationCount,
-        }
+        riderId: topCancelledStat.riderId,
+        name: topCancelledStat.name,
+        cancelledCount: topCancelledStat.cancellationCount,
+      }
       : undefined
 
   const topReattemptRider =
     topReattemptStat && topReattemptStat.reattemptCount > 0
       ? {
-          riderId: topReattemptStat.riderId,
-          name: topReattemptStat.name,
-          reattemptCount: topReattemptStat.reattemptCount,
-        }
+        riderId: topReattemptStat.riderId,
+        name: topReattemptStat.name,
+        reattemptCount: topReattemptStat.reattemptCount,
+      }
       : undefined
 
   return {

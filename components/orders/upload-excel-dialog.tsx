@@ -165,8 +165,7 @@ export default function UploadExcelDialog({
           )}
 
           <Typography variant="body2" color="text.secondary" sx={{ mt: 3 }}>
-            The Excel file should contain columns for: Booking Date, Name, Address, Phone number, city, cod amount,
-            product description, qty, weight
+            The Excel file should contain columns for: Name, Address, Phone, City, Cod Amount, Products
           </Typography>
 
           <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>

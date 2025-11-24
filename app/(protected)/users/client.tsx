@@ -23,6 +23,7 @@ import UserTable from "@/components/users/user-table"
 import UserFormDialog from "@/components/users/user-form-dialog"
 import { useAuth } from "@/components/auth-provider"
 import { createUserOnServer } from "@/app/app/actions/users"
+import { adminResetUserPassword } from "@/app/app/actions/admin-password-reset"
 import type { SupervisorDashboardData } from "./dashboard-data"
 
 import {
@@ -186,7 +187,7 @@ export default function UsersPage({ usersData, companiesData, dashboardData }: U
           role: userData.role,
           active: userData.active,
           company_id: targetCompanyId,
-          })
+        })
         .eq("id", userData.id)
 
       if (updateError) throw updateError
@@ -207,18 +208,15 @@ export default function UsersPage({ usersData, companiesData, dashboardData }: U
     }
   }
 
-  const handleResetPassword = async (userId: string) => {
+  const handleResetPassword = async (userId: string, newPassword: string) => {
     try {
-      const tempPassword = Math.random().toString(36).slice(-8)
-
-      const { error } = await supabaseAdmin.auth.admin.updateUserById(userId, { password: tempPassword })
-
-      if (error) throw error
-
-      toast.success(`Temporary password: ${tempPassword}`)
+      await adminResetUserPassword(userId, newPassword)
+      toast.success("Password reset successfully")
+      router.refresh()
     } catch (err: any) {
       console.error("Error resetting password:", err)
       toast.error(err.message || "Failed to reset password")
+      throw err
     }
   }
 
@@ -232,8 +230,7 @@ export default function UsersPage({ usersData, companiesData, dashboardData }: U
       if (error) throw error
 
       toast.success(
-        `Rider ${targetUser.name} is now ${targetUser.active ? "inactive" : "active"} and login ${
-          targetUser.active ? "suspended" : "restored"
+        `Rider ${targetUser.name} is now ${targetUser.active ? "inactive" : "active"} and login ${targetUser.active ? "suspended" : "restored"
         }`,
       )
       router.refresh()

@@ -45,6 +45,9 @@ import { toast } from "react-hot-toast"
 
 import type { Company, User } from "@/types"
 import { assignCompanyAdminAction, createCompanyAction, updateCompanyStatusAction } from "@/app/app/actions/companies"
+import UserFormDialog from "@/components/users/user-form-dialog"
+import { createUserOnServer } from "@/app/app/actions/users"
+import { supabase } from "@/lib/supabase"
 
 type CompaniesClientProps = {
   companies: Company[]
@@ -52,6 +55,11 @@ type CompaniesClientProps = {
 }
 
 type AssignDialogState = {
+  open: boolean
+  companyId: string | null
+}
+
+type CreateUserDialogState = {
   open: boolean
   companyId: string | null
 }
@@ -100,6 +108,8 @@ export default function CompaniesClient({ companies, users }: CompaniesClientPro
 
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
   const [assignDialog, setAssignDialog] = useState<AssignDialogState>({ open: false, companyId: null })
+  const [assignUserDialog, setAssignUserDialog] = useState<AssignDialogState>({ open: false, companyId: null })
+  const [createUserDialog, setCreateUserDialog] = useState<CreateUserDialogState>({ open: false, companyId: null })
 
   const [companyName, setCompanyName] = useState("")
   const [invoicePrefix, setInvoicePrefix] = useState("")
@@ -112,6 +122,7 @@ export default function CompaniesClient({ companies, users }: CompaniesClientPro
   const [adminPassword, setAdminPassword] = useState("")
   const [showAdminPassword, setShowAdminPassword] = useState(false)
   const [selectedUserId, setSelectedUserId] = useState<string>("")
+  const [selectedUserIdForAssign, setSelectedUserIdForAssign] = useState<string>("")
   const [statusUpdatingCompanyId, setStatusUpdatingCompanyId] = useState<string | null>(null)
 
   const companiesById = useMemo(() => {
@@ -195,10 +206,10 @@ export default function CompaniesClient({ companies, users }: CompaniesClientPro
           orderPrefix: orderPrefix.trim() || null,
           createAdmin: shouldCreateAdmin
             ? {
-                name: adminName,
-                email: adminEmail,
-                password: adminPassword,
-              }
+              name: adminName,
+              email: adminEmail,
+              password: adminPassword,
+            }
             : null,
         })
         toast.success("Company created successfully")
@@ -256,6 +267,93 @@ export default function CompaniesClient({ companies, users }: CompaniesClientPro
     setSelectedUserId("")
   }
 
+  const openCreateUserDialog = (companyId: string) => {
+    setCreateUserDialog({ open: true, companyId })
+  }
+
+  const handleCreateUser = async (userData: Partial<User>, password?: string, companyIds?: string[]) => {
+    if (!password) {
+      throw new Error("Password is required")
+    }
+
+    if (!createUserDialog.companyId) {
+      throw new Error("Company ID is missing")
+    }
+
+    startTransition(async () => {
+      try {
+        const result = await createUserOnServer(userData.email!, password)
+        if (!result?.user?.id) {
+          throw new Error("Failed to create user")
+        }
+
+        // Update user with role and company
+        const { error: updateError } = await supabase
+          .from("users")
+          .update({
+            name: userData.name,
+            role: userData.role,
+            active: userData.active ?? true,
+            company_id: createUserDialog.companyId,
+          })
+          .eq("id", result.user.id)
+
+        if (updateError) throw updateError
+
+        // Add to user_companies if companyIds provided
+        if (companyIds && companyIds.length > 0) {
+          const { error: insertError } = await supabase
+            .from("user_companies")
+            .insert(companyIds.map((company_id) => ({ user_id: result.user.id, company_id })))
+
+          if (insertError) throw insertError
+        }
+
+        toast.success("User created successfully")
+        setCreateUserDialog({ open: false, companyId: null })
+        router.refresh()
+      } catch (err: any) {
+        console.error("Error creating user:", err)
+        toast.error(err.message || "Failed to create user")
+        throw err
+      }
+    })
+  }
+
+  const openAssignUserDialog = (companyId: string) => {
+    setAssignUserDialog({ open: true, companyId })
+    setSelectedUserIdForAssign("")
+  }
+
+  const handleAssignUser = () => {
+    if (!assignUserDialog.companyId || !selectedUserIdForAssign) {
+      toast.error("Please select a user")
+      return
+    }
+
+    startTransition(async () => {
+      try {
+        // Just add to user_companies table without changing role
+        const { error } = await supabase
+          .from("user_companies")
+          .insert({
+            user_id: selectedUserIdForAssign,
+            company_id: assignUserDialog.companyId!,
+          })
+
+        if (error) throw error
+
+        toast.success("User assigned to company successfully")
+        setAssignUserDialog({ open: false, companyId: null })
+        setSelectedUserIdForAssign("")
+        router.refresh()
+      } catch (err: any) {
+        console.error(err)
+        toast.error(err.message || "Failed to assign user")
+      }
+    })
+  }
+
   const eligibleRoles: User["role"][] = ["user", "admin", "viewer"]
   const eligibleUsers = useMemo(() => {
     if (!assignDialog.companyId) return []
@@ -270,6 +368,21 @@ export default function CompaniesClient({ companies, users }: CompaniesClientPro
       return true
     })
   }, [assignDialog.companyId, eligibleRoles, users])
+
+  const eligibleUsersForAssign = useMemo(() => {
+    if (!assignUserDialog.companyId) return []
+    return users.filter((user) => {
+      // Don't include users already assigned to this company
+      if (user.company_id === assignUserDialog.companyId) return false
+      if (
+        user.memberships &&
+        user.memberships.some((membership) => membership.company_id === assignUserDialog.companyId)
+      ) {
+        return false
+      }
+      return true
+    })
+  }, [assignUserDialog.companyId, users])
 
   return (
     <Box sx={{ my: 4 }}>
@@ -298,8 +411,8 @@ export default function CompaniesClient({ companies, users }: CompaniesClientPro
             <TableRow>
               <TableCell>Name</TableCell>
               <TableCell>Status</TableCell>
-              <TableCell>Admins</TableCell>
-              <TableCell align="right">Users</TableCell>
+              <TableCell>Users</TableCell>
+              <TableCell align="right">Total Users</TableCell>
               <TableCell align="right">Actions</TableCell>
             </TableRow>
           </TableHead>
@@ -333,24 +446,61 @@ export default function CompaniesClient({ companies, users }: CompaniesClientPro
                     </Stack>
                   </TableCell>
                   <TableCell>
-                    <Stack direction="row" spacing={1} flexWrap="wrap">
-                      {admins.length === 0 ? (
-                        <Chip label="No admin" color="warning" size="small" />
+                    <Stack direction="column" spacing={1}>
+                      {companyUsers.length === 0 ? (
+                        <Chip label="No users" color="default" size="small" />
                       ) : (
-                        admins.map((admin) => <Chip key={admin.id} label={admin.name || admin.email} size="small" />)
+                        <>
+                          <Stack direction="row" spacing={0.5} flexWrap="wrap">
+                            <Chip
+                              label={`${admins.length} Admin${admins.length !== 1 ? 's' : ''}`}
+                              color="primary"
+                              size="small"
+                            />
+                            <Chip
+                              label={`${companyUsers.filter(u => u.role !== 'admin').length} Other${companyUsers.filter(u => u.role !== 'admin').length !== 1 ? 's' : ''}`}
+                              color="default"
+                              size="small"
+                            />
+                          </Stack>
+                          <Typography variant="caption" color="text.secondary">
+                            {companyUsers.slice(0, 3).map(u => u.name || u.email).join(', ')}
+                            {companyUsers.length > 3 && ` +${companyUsers.length - 3} more`}
+                          </Typography>
+                        </>
                       )}
                     </Stack>
                   </TableCell>
-                  <TableCell align="right">{companyUsers.length}</TableCell>
                   <TableCell align="right">
-                    <Button
-                      size="small"
-                      variant="outlined"
-                      startIcon={<PersonAddIcon />}
-                      onClick={() => openAssignDialog(company.id)}
-                    >
-                      Assign Admin
-                    </Button>
+                    <Typography variant="h6">{companyUsers.length}</Typography>
+                  </TableCell>
+                  <TableCell align="right">
+                    <Stack direction="row" spacing={1} justifyContent="flex-end">
+                      <Button
+                        size="small"
+                        variant="contained"
+                        startIcon={<PersonAddIcon />}
+                        onClick={() => openCreateUserDialog(company.id)}
+                      >
+                        Create User
+                      </Button>
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        startIcon={<PersonAddIcon />}
+                        onClick={() => openAssignUserDialog(company.id)}
+                      >
+                        Assign User
+                      </Button>
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        startIcon={<PersonAddIcon />}
+                        onClick={() => openAssignDialog(company.id)}
+                      >
+                        Assign Admin
+                      </Button>
+                    </Stack>
                   </TableCell>
                 </TableRow>
               )
@@ -409,7 +559,7 @@ export default function CompaniesClient({ companies, users }: CompaniesClientPro
             />
             {shouldCreateAdmin && (
               <Grid container spacing={2}>
-                <Grid size={{xs:12}}>
+                <Grid size={{ xs: 12 }}>
                   <TextField
                     label="Admin Name"
                     value={adminName}
@@ -417,7 +567,7 @@ export default function CompaniesClient({ companies, users }: CompaniesClientPro
                     required
                   />
                 </Grid>
-                <Grid size={{xs:12}}>
+                <Grid size={{ xs: 12 }}>
                   <TextField
                     label="Admin Email"
                     type="email"
@@ -426,31 +576,31 @@ export default function CompaniesClient({ companies, users }: CompaniesClientPro
                     required
                   />
                 </Grid>
-                <Grid size={{xs:12}}>
-                <TextField
-                  label="Temporary Password"
-                  type={showAdminPassword ? "text" : "password"}
-                  value={adminPassword}
-                  onChange={(event) => setAdminPassword(event.target.value)}
-                  required
-                  InputProps={{
-                    endAdornment: (
-                      <InputAdornment position="end">
-                        <IconButton
-                          aria-label="toggle password visibility"
-                          onClick={() => setShowAdminPassword((prev) => !prev)}
-                          edge="end"
-                        >
-                          {showAdminPassword ? (
-                            <VisibilityOff fontSize="small" />
-                          ) : (
-                            <Visibility fontSize="small" />
-                          )}
-                        </IconButton>
-                      </InputAdornment>
-                    ),
-                  }}
-                />
+                <Grid size={{ xs: 12 }}>
+                  <TextField
+                    label="Temporary Password"
+                    type={showAdminPassword ? "text" : "password"}
+                    value={adminPassword}
+                    onChange={(event) => setAdminPassword(event.target.value)}
+                    required
+                    InputProps={{
+                      endAdornment: (
+                        <InputAdornment position="end">
+                          <IconButton
+                            aria-label="toggle password visibility"
+                            onClick={() => setShowAdminPassword((prev) => !prev)}
+                            edge="end"
+                          >
+                            {showAdminPassword ? (
+                              <VisibilityOff fontSize="small" />
+                            ) : (
+                              <Visibility fontSize="small" />
+                            )}
+                          </IconButton>
+                        </InputAdornment>
+                      ),
+                    }}
+                  />
                 </Grid>
               </Grid>
             )}
@@ -544,6 +694,84 @@ export default function CompaniesClient({ companies, users }: CompaniesClientPro
           </Button>
         </DialogActions>
       </Dialog>
+
+      <Dialog open={assignUserDialog.open} onClose={() => setAssignUserDialog({ open: false, companyId: null })} maxWidth="sm" fullWidth>
+        <DialogTitle>
+          Assign User to Company
+          <IconButton
+            aria-label="close"
+            onClick={() => setAssignUserDialog({ open: false, companyId: null })}
+            sx={{ position: "absolute", right: 8, top: 8 }}
+          >
+            <CloseIcon />
+          </IconButton>
+        </DialogTitle>
+        <DialogContent dividers>
+          {assignUserDialog.companyId && (
+            <Stack spacing={3} sx={{ mt: 1 }}>
+              <Box>
+                <Typography variant="subtitle1">Company</Typography>
+                <Typography variant="body2" color="text.secondary">
+                  {companiesById.get(assignUserDialog.companyId)?.name}
+                </Typography>
+              </Box>
+              <Select
+                value={selectedUserIdForAssign}
+                displayEmpty
+                onChange={(event) => setSelectedUserIdForAssign(event.target.value)}
+                renderValue={(value) => {
+                  if (!value) {
+                    return <em>Select a user</em>
+                  }
+                  const user = users.find((candidate) => candidate.id === value)
+                  return user ? `${user.name || user.email}` : value
+                }}
+              >
+                <MenuItem value="">
+                  <em>Select a user</em>
+                </MenuItem>
+                {eligibleUsersForAssign.length === 0 ? (
+                  <MenuItem value="" disabled>
+                    No eligible users available
+                  </MenuItem>
+                ) : (
+                  eligibleUsersForAssign.map((user) => (
+                    <MenuItem key={user.id} value={user.id}>
+                      <Stack direction="column" spacing={0.5}>
+                        <Typography variant="body1">{user.name || user.email}</Typography>
+                        <Typography variant="caption" color="text.secondary">
+                          {user.email}
+                          {user.role && user.role !== "user" ? ` · ${user.role}` : ""}
+                        </Typography>
+                      </Stack>
+                    </MenuItem>
+                  ))
+                )}
+              </Select>
+              <Typography variant="caption" color="text.secondary">
+                This will add the user to this company. Their role will remain unchanged.
+              </Typography>
+            </Stack>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setAssignUserDialog({ open: false, companyId: null })}>Cancel</Button>
+          <Button onClick={handleAssignUser} variant="contained" disabled={isPending || !selectedUserIdForAssign}>
+            {isPending ? "Assigning..." : "Assign"}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      {createUserDialog.companyId && (
+        <UserFormDialog
+          open={createUserDialog.open}
+          onClose={() => setCreateUserDialog({ open: false, companyId: null })}
+          onSubmit={handleCreateUser}
+          companies={companies}
+          currentUserRole="super_admin"
+          defaultCompanyId={createUserDialog.companyId}
+        />
+      )}
     </Box>
   )
 }

@@ -15,7 +15,7 @@ const Page = async ({ searchParams }: { searchParams: Promise<{ sort?: string }>
     redirect("/login")
   }
 
-  const selectedCompanyId = readSelectedCompanyIdFromCookies()
+  const selectedCompanyId = await readSelectedCompanyIdFromCookies().then((value) => value)
   const companyIdForFilter = selectedCompanyId ?? (user.role !== "super_admin" ? user.company_id : null)
 
   let invoicesQuery = supabase

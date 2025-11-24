@@ -12,7 +12,7 @@ const Page = async () => {
     redirect("/login")
   }
 
-  const selectedCompanyId = readSelectedCompanyIdFromCookies()
+  const selectedCompanyId = await readSelectedCompanyIdFromCookies().then((value) => value)
   const companyIdForFilter = selectedCompanyId ?? (user.role !== "super_admin" ? user.company_id : null)
 
   let invoicesQuery = supabase.from("invoices").select("*").order("created_at", { ascending: false })

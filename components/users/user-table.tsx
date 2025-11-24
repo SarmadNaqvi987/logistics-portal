@@ -16,6 +16,8 @@ import {
   Chip,
   IconButton,
   Tooltip,
+  Stack,
+  Typography,
 } from "@mui/material"
 import {
   Block as BlockIcon,
@@ -26,11 +28,12 @@ import {
 import type { Company, User } from "@/types"
 import { formatDate } from "@/lib/utils"
 import UserFormDialog from "./user-form-dialog"
+import ResetPasswordDialog from "./reset-password-dialog"
 
 interface UserTableProps {
   users: User[]
   onEditUser: (user: Partial<User>, password?: string, companyIds?: string[]) => Promise<void>
-  onResetPassword: (userId: string) => Promise<void>
+  onResetPassword: (userId: string, newPassword: string) => Promise<void>
   onToggleActive?: (user: User) => Promise<void>
   companies?: Company[]
   showCompanyColumn?: boolean
@@ -57,6 +60,7 @@ export default function UserTable({
   const [page, setPage] = useState(0)
   const [rowsPerPage, setRowsPerPage] = useState(10)
   const [editDialogOpen, setEditDialogOpen] = useState(false)
+  const [resetPasswordDialogOpen, setResetPasswordDialogOpen] = useState(false)
   const [selectedUser, setSelectedUser] = useState<User | null>(null)
   const [loading, setLoading] = useState(false)
   const [activeToggleId, setActiveToggleId] = useState<string | null>(null)
@@ -83,11 +87,19 @@ export default function UserTable({
     setEditDialogOpen(true)
   }
 
-  const handleResetPassword = async (userId: string) => {
+  const handleResetPasswordClick = (user: User) => {
     if (!canManageUsers) return
+    setSelectedUser(user)
+    setResetPasswordDialogOpen(true)
+  }
+
+  const handleResetPasswordSubmit = async (newPassword: string) => {
+    if (!selectedUser) return
     setLoading(true)
     try {
-      await onResetPassword(userId)
+      await onResetPassword(selectedUser.id, newPassword)
+      setResetPasswordDialogOpen(false)
+      setSelectedUser(null)
     } finally {
       setLoading(false)
     }
@@ -142,77 +154,104 @@ export default function UserTable({
               </TableRow>
             </TableHead>
             <TableBody>
-              {displayedUsers.map((user) => (
-                <TableRow hover key={user.id}>
-                  <TableCell>{user.name}</TableCell>
-                  <TableCell>{user.email}</TableCell>
-                  {showCompanyColumn && (
-                    <TableCell>{user.company?.name ?? (user.company_id ? companyById.get(user.company_id) : "—")}</TableCell>
-                  )}
-                  <TableCell>
-                    <Chip
-                      label={user.role.replace("_", " ")}
-                      color={user.role === "admin" || user.role === "super_admin" ? "secondary" : "default"}
-                      size="small"
-                    />
-                  </TableCell>
-                  <TableCell>
-                    <Chip
-                      label={user.active ? "Active" : "Inactive"}
-                      color={user.active ? "success" : "error"}
-                      size="small"
-                    />
-                  </TableCell>
-                  <TableCell>{formatDate(user.created_at)}</TableCell>
-                  {showActionsColumn && (
+              {displayedUsers.map((user) => {
+                const userCompanies = user.memberships?.map(m => m.company_id) || []
+                const primaryCompanyId = user.company_id
+
+                return (
+                  <TableRow hover key={user.id}>
+                    <TableCell>{user.name}</TableCell>
+                    <TableCell>{user.email}</TableCell>
+                    {showCompanyColumn && (
+                      <TableCell>
+                        {userCompanies.length === 0 && !primaryCompanyId ? (
+                          <Typography variant="body2" color="text.secondary">—</Typography>
+                        ) : (
+                          <Stack direction="row" spacing={0.5} flexWrap="wrap">
+                            {primaryCompanyId && (
+                              <Chip
+                                label={user.company?.name ?? companyById.get(primaryCompanyId) ?? "Unknown"}
+                                size="small"
+                                color="primary"
+                              />
+                            )}
+                            {userCompanies.filter(cId => cId !== primaryCompanyId).map(companyId => (
+                              <Chip
+                                key={companyId}
+                                label={companyById.get(companyId) ?? "Unknown"}
+                                size="small"
+                                variant="outlined"
+                              />
+                            ))}
+                          </Stack>
+                        )}
+                      </TableCell>
+                    )}
                     <TableCell>
-                      {canManageUsers && (
-                        <>
-                          <Tooltip title="Edit User">
-                            <IconButton size="small" onClick={() => handleEditClick(user)} color="primary">
-                              <EditIcon fontSize="small" />
-                            </IconButton>
-                          </Tooltip>
-                          <Tooltip title="Reset Password">
+                      <Chip
+                        label={user.role.replace("_", " ")}
+                        color={user.role === "admin" || user.role === "super_admin" ? "secondary" : "default"}
+                        size="small"
+                      />
+                    </TableCell>
+                    <TableCell>
+                      <Chip
+                        label={user.active ? "Active" : "Inactive"}
+                        color={user.active ? "success" : "error"}
+                        size="small"
+                      />
+                    </TableCell>
+                    <TableCell>{formatDate(user.created_at)}</TableCell>
+                    {showActionsColumn && (
+                      <TableCell>
+                        {canManageUsers && (
+                          <>
+                            <Tooltip title="Edit User">
+                              <IconButton size="small" onClick={() => handleEditClick(user)} color="primary">
+                                <EditIcon fontSize="small" />
+                              </IconButton>
+                            </Tooltip>
+                            <Tooltip title="Reset Password">
+                              <IconButton
+                                size="small"
+                                onClick={() => handleResetPasswordClick(user)}
+                                color="secondary"
+                                disabled={loading}
+                              >
+                                <KeyIcon fontSize="small" />
+                              </IconButton>
+                            </Tooltip>
+                          </>
+                        )}
+                        {canToggleActive && user.role === "rider" && (
+                          <Tooltip title={user.active ? "Suspend login" : "Restore login"}>
                             <IconButton
                               size="small"
-                              onClick={() => handleResetPassword(user.id)}
-                              color="secondary"
-                              disabled={loading}
+                              onClick={() => handleToggleActiveClick(user)}
+                              color="error"
+                              disabled={activeToggleId === user.id}
                             >
-                              <KeyIcon fontSize="small" />
+                              <BlockIcon fontSize="small" />
                             </IconButton>
                           </Tooltip>
-                        </>
-                      )}
-                      {canToggleActive && user.role === "rider" && (
-                        <Tooltip title={user.active ? "Suspend login" : "Restore login"}>
-                          <IconButton
-                            size="small"
-                            onClick={() => handleToggleActiveClick(user)}
-                            color="error"
-                            disabled={activeToggleId === user.id}
-                          >
-                            <BlockIcon fontSize="small" />
-                          </IconButton>
-                        </Tooltip>
-                      )}
-                      {canViewPerformance && user.role === "rider" && (
-                        <Tooltip title="View Performance">
-                          <IconButton
-                            size="small"
-                            component={Link}
-                            href={`/rider-performance/${user.id}`}
-                            color="info"
-                          >
-                            <VisibilityIcon fontSize="small" />
-                          </IconButton>
-                        </Tooltip>
-                      )}
-                    </TableCell>
-                  )}
-                </TableRow>
-              ))}
+                        )}
+                        {canViewPerformance && user.role === "rider" && (
+                          <Tooltip title="View Performance">
+                            <IconButton
+                              size="small"
+                              component={Link}
+                              href={`/rider-performance/${user.id}`}
+                              color="info"
+                            >
+                              <VisibilityIcon fontSize="small" />
+                            </IconButton>
+                          </Tooltip>
+                        )}
+                      </TableCell>
+                    )}
+                  </TableRow>
+                )
+              })}
             </TableBody>
           </Table>
         </TableContainer>
@@ -225,7 +264,7 @@ export default function UserTable({
           onPageChange={handleChangePage}
           onRowsPerPageChange={handleChangeRowsPerPage}
         />
-      </Paper>
+      </Paper >
 
       {canManageUsers && selectedUser && (
         <UserFormDialog
@@ -241,7 +280,22 @@ export default function UserTable({
           currentUserRole={currentUserRole}
           defaultCompanyId={defaultCompanyId ?? selectedUser.company_id ?? null}
         />
-      )}
+      )
+      }
+
+      {
+        canManageUsers && selectedUser && (
+          <ResetPasswordDialog
+            open={resetPasswordDialogOpen}
+            userName={selectedUser.name}
+            onClose={() => {
+              setResetPasswordDialogOpen(false)
+              setSelectedUser(null)
+            }}
+            onSubmit={handleResetPasswordSubmit}
+          />
+        )
+      }
     </>
   )
 }

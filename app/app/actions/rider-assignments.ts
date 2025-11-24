@@ -32,11 +32,19 @@ function extractTrackingValue(rawInput: string) {
   const trimmed = rawInput.trim()
   if (!trimmed) return ''
 
+  // First, try to extract from the specific QR format: "Tracking Number : VALUE, Name : ..."
+  const qrFormatMatch = trimmed.match(/Tracking\s+Number\s*:\s*([^,]+)/i)
+  if (qrFormatMatch?.[1]) {
+    return qrFormatMatch[1].trim().toUpperCase()
+  }
+
+  // Fallback: Try generic "tracking number" or "tracking id" pattern
   const labeledMatch = trimmed.match(/tracking\s*(?:number|id)\s*[:\-]?\s*([A-Za-z0-9-]+)/i)
   if (labeledMatch?.[1]) {
     return labeledMatch[1].toUpperCase()
   }
 
+  // Fallback: Extract any alphanumeric sequence with at least one digit
   const genericMatch = trimmed.match(/([A-Za-z0-9-]*\d[A-Za-z0-9-]*)/)
   if (genericMatch?.[1]) {
     return genericMatch[1].toUpperCase()
@@ -80,24 +88,69 @@ export async function claimShipmentForRider(options: { trackingInput: string; sc
     throw new Error('No shipment found for that tracking ID.')
   }
 
-  const { data: conflictingAssignments, error: conflictError } = await supabase
+  // Check for ANY existing assignments for this order
+  const { data: existingAssignments, error: conflictError } = await supabase
     .from('rider_assignments')
-    .select('id, rider_id, scheduled_date, status')
+    .select(`
+      id, 
+      rider_id, 
+      scheduled_date, 
+      status,
+      rider:users!rider_assignments_rider_id_fkey(name)
+    `)
     .eq('order_id', order.id)
-    .in('status', ['queued', 'in_progress', 'locked'])
+    .order('created_at', { ascending: false })
 
   if (conflictError) {
     console.error('Failed to verify assignment conflicts:', conflictError)
     throw new Error('Unable to verify assignment status.')
   }
 
-  if (conflictingAssignments?.length) {
-    const ownedConflict = conflictingAssignments.find((assignment) => assignment.rider_id === user.id)
-    if (ownedConflict) {
-      throw new Error('This shipment is already on your route.')
+  if (existingAssignments && existingAssignments.length > 0) {
+    // Check if rider already has this order assigned (any status except locked)
+    const ownedAssignment = existingAssignments.find(
+      (assignment) => assignment.rider_id === user.id && assignment.status !== 'locked'
+    )
+
+    if (ownedAssignment) {
+      throw new Error(`This shipment is already on your route (Status: ${ownedAssignment.status}).`)
     }
 
-    throw new Error('Shipment already assigned to another rider.')
+    // Check for active assignments (not locked, not completed)
+    const activeAssignment = existingAssignments.find(
+      (assignment) => assignment.status === 'queued' || assignment.status === 'in_progress'
+    )
+
+    if (activeAssignment) {
+      const assignedRiderName = (activeAssignment.rider as any)?.name || 'another rider'
+      throw new Error(
+        `This shipment is currently assigned to ${assignedRiderName} (Status: ${activeAssignment.status}). Cannot assign to multiple riders.`
+      )
+    }
+
+    // Check for completed assignments
+    const completedAssignment = existingAssignments.find((assignment) => assignment.status === 'completed')
+
+    if (completedAssignment) {
+      const completedRiderName = (completedAssignment.rider as any)?.name || 'another rider'
+      throw new Error(
+        `This shipment was already delivered by ${completedRiderName}. Cannot reassign completed shipments.`
+      )
+    }
+
+    // If all existing assignments are locked, allow reassignment (reattempt scenario)
+    const allLocked = existingAssignments.every((assignment) => assignment.status === 'locked')
+
+    if (!allLocked) {
+      // There's an assignment that's not active, not completed, and not locked - shouldn't happen
+      const otherAssignment = existingAssignments[0]
+      const otherRiderName = (otherAssignment.rider as any)?.name || 'another rider'
+      throw new Error(
+        `This shipment has an existing assignment to ${otherRiderName}. Please contact your supervisor.`
+      )
+    }
+
+    // If we reach here, all assignments are locked - this is a reattempt scenario, allow claiming
   }
 
   const { data: currentSequenceRow, error: sequenceError } = await supabase
@@ -216,6 +269,8 @@ export async function completeRiderAssignment(options: {
     .update({
       status: 'completed',
       last_scan_event_id: scanId,
+      completed_by: user.id,
+      completed_by_role: user.role,
       updated_at: scannedAt,
     })
     .eq('id', assignmentId)

@@ -12,7 +12,7 @@ export default async function PrinterDashboardPage() {
     redirect("/login")
   }
 
-  if (user.role !== "printer") {
+  if (!["printer", "supervisor"].includes(user.role)) {
     redirect("/dashboard")
   }
 

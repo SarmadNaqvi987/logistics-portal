@@ -1,11 +1,10 @@
 -- Function: lock rider assignments that missed the midnight cutoff (PKT)
--- Intended to be executed by Supabase cron or an external scheduler around 00:15 PKT daily.
--- This implementation assumes orders marked as 'queued' or 'in_progress' should convert to 'locked'
--- and create a reattempt scan event for the following day.
+-- Intended to be executed by Supabase cron or an external scheduler around 23:55 PKT daily.
+-- This implementation locks riders at 11:55 PM to ensure all riders close before midnight.
 
 begin;
 
-create or replace function public.lock_overdue_rider_assignments(target_date date default (current_date - interval '1 day'))
+create or replace function public.lock_overdue_rider_assignments(target_date date default current_date)
 returns void
 language plpgsql
 security definer
@@ -68,8 +67,9 @@ $$;
 commit;
 
 -- Suggested cron (Supabase):
+-- Runs at 11:55 PM PKT (18:55 UTC) to lock riders before midnight
 -- select cron.schedule(
 --   'lock-rider-assignments',
---   '15 19 * * *', -- runs at 00:15 PKT (19:15 UTC previous day)
---   $$ select public.lock_overdue_rider_assignments(current_date - interval '1 day'); $$
+--   '55 18 * * *', -- runs at 23:55 PKT (18:55 UTC)
+--   $$ select public.lock_overdue_rider_assignments(current_date); $$
 -- );

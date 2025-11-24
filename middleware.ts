@@ -3,7 +3,7 @@ import { getServerUser } from "@/lib/server-auth"
 
 const IGNORED_PREFIXES = ["/_next", "/api", "/printer", "/auth", "/login", "/favicon.ico"]
 
-const SUPERVISOR_PAGES = ["/users", "/rider-approvals"]
+const SUPERVISOR_PAGES = ["/users", "/rider-approvals", "/supervisor/collections"]
 
 const isIgnoredPath = (pathname: string) => {
   return IGNORED_PREFIXES.some((prefix) => pathname.startsWith(prefix))
