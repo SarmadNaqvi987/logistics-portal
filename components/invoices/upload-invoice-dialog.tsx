@@ -173,7 +173,7 @@ export default function UploadExcelDialog({
 
           <Typography variant="body2" color='error' sx={{ mt: 3 }}>
             The Excel file should contain columns for:  Name, Address, Phone, City, Cod Amount,
-            Product, Quantity, Weight
+            Products
           </Typography>
         </Box>
       </DialogContent>
