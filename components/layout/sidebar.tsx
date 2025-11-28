@@ -22,6 +22,7 @@ import {
   WorkHistory,
   Business as BusinessIcon,
   FactCheck as FactCheckIcon,
+  QrCodeScanner as QrCodeScannerIcon,
 } from "@mui/icons-material"
 import { useAuth } from "../auth-provider"
 import { ContactIcon } from "lucide-react"
@@ -89,7 +90,19 @@ const SIDEBAR_MENU_ITEMS: MenuItemConfig[] = [
     text: "User Management",
     icon: <UsersIcon />,
     href: "/users",
-    allowedRoles: ["super_admin", "admin", "supervisor"],
+    allowedRoles: ["super_admin", "admin"],
+  },
+  {
+    text: "Rider Management",
+    icon: <UsersIcon />,
+    href: "/users",
+    allowedRoles: ["supervisor"],
+  },
+  {
+    text: "Scan Shipments",
+    icon: <QrCodeScannerIcon />,
+    href: "/supervisor/scan",
+    allowedRoles: ["supervisor"],
   },
   {
     text: "Pending Changes",

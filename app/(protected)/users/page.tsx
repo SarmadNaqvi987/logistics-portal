@@ -69,9 +69,9 @@ const Page = async () => {
     usersQuery = usersQuery.eq("company_id", companyIdForFilter)
   }
 
-  // Supervisors see all users in their company, not just riders
-  if (user.role === "supervisor" && companyIdForFilter) {
-    usersQuery = usersQuery.eq("company_id", companyIdForFilter)
+  // Supervisors see only riders in their company
+  if (user.role === "supervisor") {
+    usersQuery = usersQuery.eq("role", "rider")
   }
 
   let usersData: (User & { company?: Company | null; memberships?: { company_id: string }[] })[] = []

@@ -276,7 +276,7 @@ export default function UsersPage({ usersData, companiesData, dashboardData }: U
                   Rider Performance Dashboard
                 </Typography>
                 <Grid container spacing={2}>
-                  <Grid item xs={12} md={4}>
+                  <Grid size={{xs:12,md:4}}>
                     <Paper sx={{ p: 3, height: "100%" }}>
                       <Typography variant="subtitle2" color="text.secondary">
                         Top Performer
@@ -298,7 +298,7 @@ export default function UsersPage({ usersData, companiesData, dashboardData }: U
                       )}
                     </Paper>
                   </Grid>
-                  <Grid item xs={12} md={4}>
+                  <Grid size={{xs:12,md:4}}>
                     <Paper sx={{ p: 3, height: "100%" }}>
                       <Typography variant="subtitle2" color="text.secondary">
                         Most Cancelled
@@ -319,7 +319,7 @@ export default function UsersPage({ usersData, companiesData, dashboardData }: U
                       )}
                     </Paper>
                   </Grid>
-                  <Grid item xs={12} md={4}>
+                  <Grid size={{xs:12,md:4}}>
                     <Paper sx={{ p: 3, height: "100%" }}>
                       <Typography variant="subtitle2" color="text.secondary">
                         Most Reattempts

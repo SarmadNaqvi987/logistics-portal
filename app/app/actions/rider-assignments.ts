@@ -53,8 +53,8 @@ function extractTrackingValue(rawInput: string) {
   return trimmed.toUpperCase()
 }
 
-export async function claimShipmentForRider(options: { trackingInput: string; scheduledDate: string }) {
-  const { trackingInput, scheduledDate } = options
+export async function claimShipmentForRider(options: { trackingInput: string; scheduledDate: string; riderId?: string }) {
+  const { trackingInput, scheduledDate, riderId } = options
   if (!trackingInput.trim()) {
     throw new Error('Provide a tracking ID or scan payload.')
   }
@@ -64,8 +64,21 @@ export async function claimShipmentForRider(options: { trackingInput: string; sc
 
   const { user, supabase } = await getServerUser()
 
-  if (!user || user.role !== 'rider') {
-    throw new Error('Only riders can claim shipments.')
+  if (!user) {
+    throw new Error('Unauthorized.')
+  }
+
+  let targetRiderId = user.id
+
+  if (riderId && riderId !== user.id) {
+    if (!['supervisor', 'admin', 'super_admin'].includes(user.role)) {
+      throw new Error('You do not have permission to assign shipments to other riders.')
+    }
+    targetRiderId = riderId
+  } else {
+    if (user.role !== 'rider') {
+      throw new Error('Only riders can claim shipments for themselves. Supervisors must select a rider.')
+    }
   }
 
   const trackingValue = extractTrackingValue(trackingInput)
@@ -109,11 +122,11 @@ export async function claimShipmentForRider(options: { trackingInput: string; sc
   if (existingAssignments && existingAssignments.length > 0) {
     // Check if rider already has this order assigned (any status except locked)
     const ownedAssignment = existingAssignments.find(
-      (assignment) => assignment.rider_id === user.id && assignment.status !== 'locked'
+      (assignment) => assignment.rider_id === targetRiderId && assignment.status !== 'locked'
     )
 
     if (ownedAssignment) {
-      throw new Error(`This shipment is already on your route (Status: ${ownedAssignment.status}).`)
+      throw new Error(`This shipment is already on the route (Status: ${ownedAssignment.status}).`)
     }
 
     // Check for active assignments (not locked, not completed)
@@ -156,7 +169,7 @@ export async function claimShipmentForRider(options: { trackingInput: string; sc
   const { data: currentSequenceRow, error: sequenceError } = await supabase
     .from('rider_assignments')
     .select('sequence')
-    .eq('rider_id', user.id)
+    .eq('rider_id', targetRiderId)
     .eq('scheduled_date', scheduledDate)
     .order('sequence', { ascending: false })
     .limit(1)
@@ -172,7 +185,7 @@ export async function claimShipmentForRider(options: { trackingInput: string; sc
   const { error: insertError } = await supabase.from('rider_assignments').insert({
     id: crypto.randomUUID(),
     order_id: order.id,
-    rider_id: user.id,
+    rider_id: targetRiderId,
     scheduled_date: scheduledDate,
     sequence: nextSequence,
     status: 'queued',
@@ -180,7 +193,7 @@ export async function claimShipmentForRider(options: { trackingInput: string; sc
 
   if (insertError) {
     console.error('Failed to insert rider assignment:', insertError)
-    throw new Error('Unable to add shipment to your route.')
+    throw new Error('Unable to add shipment to the route.')
   }
 
   revalidatePath('/rider')

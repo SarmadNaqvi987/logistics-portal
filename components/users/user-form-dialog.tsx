@@ -61,7 +61,7 @@ export default function UserFormDialog({
   const [showNewPassword, setShowNewPassword] = useState(false)
   const [selectedCompanyIds, setSelectedCompanyIds] = useState<string[]>(
     user?.memberships?.map((membership) => membership.company_id) ??
-      (defaultCompanyId ? [defaultCompanyId] : []),
+    (defaultCompanyId ? [defaultCompanyId] : []),
   )
 
   useEffect(() => {
@@ -81,11 +81,13 @@ export default function UserFormDialog({
   }, [user, defaultCompanyId, isEdit])
 
   const availableRoles: User["role"][] = useMemo(() => {
-    const baseRoles: User["role"][] = ["viewer", "user", "supervisor", "printer", "admin"]
     if (currentUserRole === "super_admin") {
-      return [...baseRoles, "super_admin"]
+      return ["super_admin", "admin", "supervisor", "printer", "user", "viewer"]
     }
-    return baseRoles
+    if (currentUserRole === "admin") {
+      return ["admin", "user", "viewer"]
+    }
+    return []
   }, [currentUserRole])
 
   const COMPANY_EXEMPT_ROLES: User["role"][] = ["super_admin", "supervisor", "printer", "rider"]
@@ -94,7 +96,7 @@ export default function UserFormDialog({
     (currentUserRole === "super_admin" || currentUserRole === "admin") && hasMultipleCompanies
   const companySelectDisabled = !canChangeCompanySelection
 
-  const needsCompany = !COMPANY_EXEMPT_ROLES.includes(formData.role)
+  const needsCompany = !COMPANY_EXEMPT_ROLES.includes(formData.role ?? "user")
   const showCompanySelect = companies.length > 0 && needsCompany
 
   const validate = () => {
@@ -227,7 +229,7 @@ export default function UserFormDialog({
       </DialogTitle>
       <DialogContent>
         <Grid container spacing={2} sx={{ mt: 1 }}>
-          <Grid size={{xs:12}} >
+          <Grid size={{ xs: 12 }} >
             <TextField
               name="name"
               label="Name"
@@ -240,7 +242,7 @@ export default function UserFormDialog({
             />
           </Grid>
 
-          <Grid size={{xs:12}}>
+          <Grid size={{ xs: 12 }}>
             <TextField
               name="email"
               label="Email"
@@ -256,7 +258,7 @@ export default function UserFormDialog({
           </Grid>
 
           {!isEdit && (
-            <Grid size={{xs:12}}>
+            <Grid size={{ xs: 12 }}>
               <TextField
                 name="password"
                 label="Password"
@@ -285,7 +287,7 @@ export default function UserFormDialog({
           )}
 
           {isEdit && (
-            <Grid size={{xs:12}}>
+            <Grid size={{ xs: 12 }}>
               <TextField
                 name="password"
                 label="New Password (leave blank to keep current)"
@@ -312,7 +314,7 @@ export default function UserFormDialog({
             </Grid>
           )}
 
-          <Grid size={{xs:12}}>
+          <Grid size={{ xs: 12 }}>
             <FormControl fullWidth>
               <InputLabel>Role</InputLabel>
               <Select value={formData.role} label="Role" onChange={handleRoleChange}>
@@ -352,7 +354,7 @@ export default function UserFormDialog({
             </Grid>
           )}
 
-          <Grid size={{xs:12}}>
+          <Grid size={{ xs: 12 }}>
             <FormControlLabel
               control={<Switch checked={formData.active} onChange={handleSwitchChange} name="active" color="primary" />}
               label="Active"
