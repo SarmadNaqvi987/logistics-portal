@@ -25,7 +25,7 @@ import { toast } from "react-hot-toast"
 
 import type { RiderManifestRecord } from "@/types"
 import { getRiderManifest } from "@/app/app/actions/printer"
-import { generateRiderManifestPdf } from "@/lib/utils"
+import { generateRouteSheetPdf } from "@/lib/utils"
 
 type RiderOption = {
   rider_id: string
@@ -37,6 +37,7 @@ type RiderOption = {
 type PrinterManifestViewProps = {
   riders: RiderOption[]
   defaultDate?: string
+  printedBy?: string
 }
 
 type ManifestState = {
@@ -51,7 +52,7 @@ const initialManifestState: ManifestState = {
   assignments: [],
 }
 
-export function PrinterManifestView({ riders, defaultDate }: PrinterManifestViewProps) {
+export function PrinterManifestView({ riders, defaultDate, printedBy }: PrinterManifestViewProps) {
   const [selectedRiderId, setSelectedRiderId] = useState<string>(riders[0]?.rider_id ?? "")
   const [selectedDate, setSelectedDate] = useState<Dayjs | null>(
     defaultDate ? dayjs(defaultDate) : dayjs().startOf("day"),
@@ -98,16 +99,17 @@ export function PrinterManifestView({ riders, defaultDate }: PrinterManifestView
     }
 
     try {
-      const blob = await generateRiderManifestPdf(manifest.assignments, {
+      const blob = await generateRouteSheetPdf(manifest.assignments, {
         riderName: manifest.riderName,
         scheduledDate: manifest.scheduledDate,
         totalCodAmount,
+        printedBy,
       })
 
       const url = URL.createObjectURL(blob)
       const anchor = document.createElement("a")
       anchor.href = url
-      anchor.download = `AJN_Rider_Manifest_${manifest.riderName.replace(/\s+/g, "_")}_${manifest.scheduledDate}.pdf`
+      anchor.download = `Courier_Route_Sheet_${manifest.riderName.replace(/\s+/g, "_")}_${manifest.scheduledDate}.pdf`
       anchor.click()
       URL.revokeObjectURL(url)
       toast.success("Manifest downloaded.")
@@ -184,18 +186,18 @@ export function PrinterManifestView({ riders, defaultDate }: PrinterManifestView
               No approved riders available yet. Approve a rider profile before printing manifests.
             </Typography>
           ) : (
-          selectedRider && (
-            <Box>
-              <Typography variant="subtitle1" fontWeight={600}>
-                Rider Details
-              </Typography>
-              <Typography variant="body2">
-                {selectedRider.rider_name}
-                {selectedRider.contact ? ` • ${selectedRider.contact}` : ""}
-                {selectedRider.email ? ` • ${selectedRider.email}` : ""}
-              </Typography>
-            </Box>
-          ))}
+            selectedRider && (
+              <Box>
+                <Typography variant="subtitle1" fontWeight={600}>
+                  Rider Details
+                </Typography>
+                <Typography variant="body2">
+                  {selectedRider.rider_name}
+                  {selectedRider.contact ? ` • ${selectedRider.contact}` : ""}
+                  {selectedRider.email ? ` • ${selectedRider.email}` : ""}
+                </Typography>
+              </Box>
+            ))}
 
           <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
             <SummaryStat label="Total Assignments" value={manifest.assignments.length} />

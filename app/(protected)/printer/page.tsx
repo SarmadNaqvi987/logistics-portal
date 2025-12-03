@@ -30,7 +30,11 @@ export default async function PrinterDashboardPage() {
       <Typography component="h1" variant="h4" fontWeight={600}>
         Rider Manifest Printing
       </Typography>
-      <PrinterManifestView riders={formattedRiders} defaultDate={new Date().toISOString().slice(0, 10)} />
+      <PrinterManifestView
+        riders={formattedRiders}
+        defaultDate={new Date().toISOString().slice(0, 10)}
+        printedBy={user.name}
+      />
     </Stack>
   )
 }

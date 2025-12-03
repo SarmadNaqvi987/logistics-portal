@@ -53,7 +53,6 @@ export function CompanySelectionProvider({
           const { data: links, error } = await supabase
             .from("user_companies")
             .select("company:companies!user_companies_company_id_fkey(*)")
-            .eq("company.active", true)
             .eq("user_id", user.id)
 
           if (error) throw error

@@ -119,6 +119,15 @@ export async function claimShipmentForRider(options: { trackingInput: string; sc
     throw new Error('Unable to verify assignment status.')
   }
 
+  // Check if shipment is already assigned for the same date
+  const sameDayAssignment = existingAssignments?.find(
+    (assignment) => assignment.scheduled_date === scheduledDate
+  )
+
+  if (sameDayAssignment) {
+    throw new Error(`This shipment is already scanned for today (${scheduledDate}).`)
+  }
+
   if (existingAssignments && existingAssignments.length > 0) {
     // Check if rider already has this order assigned (any status except locked)
     const ownedAssignment = existingAssignments.find(
@@ -264,7 +273,7 @@ export async function completeRiderAssignment(options: {
     assignment_id: assignmentId,
     rider_id: user.id,
     order_id: assignment.order_id,
-    scanned_at,
+    scanned_at: scannedAt,
     scan_type: 'complete',
     status_after_scan: 'Delivered',
     metadata: {
@@ -357,7 +366,7 @@ export async function flagAssignmentForReattempt(options: {
     assignment_id: assignmentId,
     rider_id: user.id,
     order_id: assignment.order_id,
-    scanned_at,
+    scanned_at: scannedAt,
     scan_type: 'reattempt',
     status_after_scan: 'Re Attempt',
     metadata: {

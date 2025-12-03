@@ -126,7 +126,7 @@ export async function parseExcelFile(
             consignee_address: row["address"] || "",
             consignee_phone: row["phone"] || "",
             consignee_city: row["city"] || "",
-            cod_amount:  Number.parseFloat(String(row["cod amount"]).split(' ').pop() || "0") || 0,
+            cod_amount: Number.parseFloat(String(row["cod amount"]).split(' ').pop() || "0") || 0,
             total_weight: Number.parseFloat(row["weight"]) || 0,
             status: 'In Transit',
             payment_status: "N/A",
@@ -379,7 +379,7 @@ async function addShippingLabelToPDF(doc: jsPDF, order: Order, startY = 0, scale
   doc.text("Weight:", 15, shipmentY + 20 * scale)
   doc.text("COD Amount:", 15, shipmentY + 30 * scale)
   doc.text("Production Detail", 15, shipmentY + 40 * scale)
-   doc.text("Quantity", 15, shipmentY + 50 * scale)
+  doc.text("Quantity", 15, shipmentY + 50 * scale)
   doc.setFont("helvetica", "normal")
   doc.text(order.tracking_id ?? order.tracking_number ?? "—", 50, shipmentY)
   doc.text(formatDate(order.booking_date), 50, shipmentY + 10 * scale)
@@ -431,72 +431,177 @@ async function addShippingLabelToPDF(doc: jsPDF, order: Order, startY = 0, scale
   doc.text(`Generated: ${new Date().toLocaleString()}`, 190, footerY + 5 * scale, { align: "right" })
 }
 
-export async function generateRiderManifestPdf(
+export async function generateRouteSheetPdf(
   assignments: RiderManifestRecord[],
-  meta: { riderName: string; scheduledDate: string; totalCodAmount?: number },
+  meta: { riderName: string; scheduledDate: string; totalCodAmount?: number; printedBy?: string },
 ): Promise<Blob> {
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" })
   const pageWidth = doc.internal.pageSize.getWidth()
   const pageHeight = doc.internal.pageSize.getHeight()
-  const margin = 12
-  const gutter = 6
-  const cardWidth = (pageWidth - margin * 2 - gutter) / 2
-  const cardHeight = 50
+  const margin = 10
+  const gutter = 4
+  const colWidth = (pageWidth - margin * 2 - gutter) / 2
+  const rowHeight = 35 // Adjusted for ~7-8 rows per page
 
-  const formattedDate = new Date(meta.scheduledDate).toLocaleDateString("en-PK", {
-    weekday: "short",
-    year: "numeric",
+  const totalRecords = assignments.length
+  const sheetDate = new Date(meta.scheduledDate).toLocaleDateString("en-GB", {
+    day: "2-digit",
     month: "short",
-    day: "numeric",
+    year: "numeric",
   })
-  const totalAmountText =
-    typeof meta.totalCodAmount === "number"
-      ? `PKR ${meta.totalCodAmount.toLocaleString("en-PK")}`
-      : "PKR 0"
+  const printDate = new Date().toLocaleString("en-US", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true
+  })
 
-  doc.setFontSize(16)
-  doc.setFont("helvetica", "bold")
-  doc.text("AJN Logistics — Rider Manifest", pageWidth / 2, margin, { align: "center" })
+  let currentPage = 1
+  let y = margin
 
-  doc.setFontSize(11)
-  doc.setFont("helvetica", "normal")
-  doc.text(`Rider: ${meta.riderName}`, margin, margin + 8)
-  doc.text(`Date: ${formattedDate}`, margin, margin + 14)
-  doc.text(`Total COD: ${totalAmountText}`, margin, margin + 20)
-  doc.text(`Total Shipments: ${assignments.length}`, margin, margin + 26)
+  // Helper to draw header
+  const drawHeader = () => {
+    doc.setFontSize(14)
+    doc.setFont("helvetica", "normal")
+    doc.text("Courier Route Sheet", margin, y + 5)
 
+    doc.setFontSize(9)
+    doc.text(`PRINTED BY : ${meta.printedBy || "Admin"}`, margin, y + 12)
+    doc.text(`SHEET # :`, margin, y + 17) // Placeholder for sheet number if needed
+
+    doc.text(`SHEET DATE : ${sheetDate}`, margin, y + 24)
+    doc.text(`COURIER : ${meta.riderName.toUpperCase()}`, margin, y + 29)
+
+    // Right side header
+    const rightX = pageWidth - margin - 50
+    doc.text(`PRINT DATE :`, rightX - 25, y + 5)
+    doc.text(printDate, rightX, y + 5)
+
+    doc.text(`Branch :`, rightX - 25, y + 10)
+    doc.text(`KHI`, rightX, y + 10) // Hardcoded for now or pass as prop
+
+    doc.text(`Route :`, rightX - 25, y + 15)
+    doc.text(`KHI-2215`, rightX, y + 15) // Hardcoded or pass as prop
+
+    doc.text(`Total Records : ${totalRecords}`, rightX - 25, y + 20)
+
+    // Draw separator line
+    doc.setLineWidth(0.5)
+    doc.line(margin, y + 33, pageWidth - margin, y + 33)
+
+    y += 35
+  }
+
+  drawHeader()
+
+  // Draw Grid
   let x = margin
-  let y = margin + 32
 
-  assignments.forEach((assignment, index) => {
-    drawManifestCard(doc, {
-      assignment,
-      index,
-      x,
-      y,
-      width: cardWidth,
-      height: cardHeight,
-    })
+  assignments.forEach((assignment, i) => {
+    // Check for page break
+    if (y + rowHeight > pageHeight - margin) {
+      doc.addPage()
+      currentPage++
+      y = margin
+      drawHeader()
+      x = margin
+    }
 
-    if (x + cardWidth + gutter + cardWidth <= pageWidth - margin * 0.9) {
-      x += cardWidth + gutter
+    // Determine column (left or right)
+    // If we want 2 columns filling down then across, or left-right-left-right?
+    // The image shows index 2 on the right of index (presumably) 1. So left-right.
+    if (i % 2 === 1) {
+      x = margin + colWidth + gutter
     } else {
       x = margin
-      y += cardHeight + gutter
+      if (i > 0) {
+        // If it's the first column (even index) and not the very first item, move down
+        // But we only move down after completing a row (both columns filled or 1 filled)
+        // Actually, for left-right flow:
+        // Item 0: x=margin, y=current
+        // Item 1: x=right, y=current
+        // Item 2: x=margin, y=nextRow
+      }
     }
 
-    if (y + cardHeight > pageHeight - margin) {
-      doc.addPage()
-      x = margin
-      y = margin + 10
-      doc.setFontSize(12)
-      doc.setFont("helvetica", "bold")
-      doc.text(`Rider: ${meta.riderName}`, margin, margin)
-      doc.setFont("helvetica", "normal")
+    // Adjust Y for the new row
+    if (i > 0 && i % 2 === 0) {
+      y += rowHeight
+      // Double check page break again after incrementing Y? 
+      // The loop start check handles the *next* iteration, but we just incremented Y for *this* iteration.
+      if (y + rowHeight > pageHeight - margin) {
+        doc.addPage()
+        currentPage++
+        y = margin
+        drawHeader()
+        x = margin
+      }
     }
+
+    // Draw Cell Box
+    doc.setDrawColor(0)
+    doc.setLineWidth(0.2)
+    doc.rect(x, y, colWidth, rowHeight)
+
+    // Content
+    const padding = 2
+    const cellY = y + padding
+
+    // Sequence & Tracking
+    doc.setFontSize(10)
+    doc.setFont("helvetica", "bold")
+    doc.text(`${i + 1}`, x + padding, cellY + 4) // Sequence
+
+    doc.setFontSize(11)
+    doc.text(assignment.tracking_id || assignment.tracking_number || "—", x + 10, cellY + 4)
+
+    // Consignee Info
+    doc.setFontSize(8)
+    doc.setFont("helvetica", "normal")
+    const name = assignment.consignee_name || "—"
+    doc.text(name.substring(0, 25), x + padding, cellY + 9)
+
+    const address = assignment.consignee_address || "—"
+    const addressLines = doc.splitTextToSize(address, colWidth * 0.6)
+    doc.text(addressLines.slice(0, 2), x + padding, cellY + 13)
+
+    // Pcs / Wt Box (Top Middle/Right)
+    const statsBoxX = x + colWidth * 0.65
+    doc.rect(statsBoxX, y, colWidth * 0.35, 8) // Box for Pcs/Wt
+    doc.setFontSize(7)
+    doc.text("Pcs:", statsBoxX + 1, y + 3)
+    doc.text("1", statsBoxX + 8, y + 3) // Hardcoded 1 for now
+
+    doc.text("Wt:", statsBoxX + 1, y + 7)
+    doc.text(`${assignment.total_weight || 0.5}`, statsBoxX + 8, y + 7)
+
+    // COD Amount (Below Pcs/Wt)
+    doc.rect(statsBoxX, y + 8, colWidth * 0.35, 12) // Box for COD
+    doc.setFontSize(7)
+    doc.text("COD Amount", statsBoxX + 1, y + 11)
+    doc.setFontSize(11)
+    doc.setFont("helvetica", "bold")
+    doc.text(`${(assignment.cod_amount || 0).toLocaleString()}`, statsBoxX + colWidth * 0.175, y + 17, { align: "center" })
+
+    // Receiver Name / Signature Area
+    doc.setFontSize(7)
+    doc.setFont("helvetica", "normal")
+    doc.text("Receiver Name", x + colWidth * 0.65, y + 24)
+    doc.line(x + colWidth * 0.65, y + 32, x + colWidth - 2, y + 32) // Line for signature
+
+    // Status / Remarks (Handwritten area)
+    // Just leaving empty space or a small "OK" placeholder if needed, but usually blank for manual
   })
 
-  addPdfFooter(doc)
+  // Footer with page numbers
+  const pageCount = (doc as any).getNumberOfPages()
+  for (let i = 1; i <= pageCount; i++) {
+    doc.setPage(i)
+    doc.setFontSize(8)
+    doc.text(`Page ${i} of ${pageCount}`, pageWidth - margin, pageHeight - 5, { align: "right" })
+  }
 
   return doc.output("blob")
 }

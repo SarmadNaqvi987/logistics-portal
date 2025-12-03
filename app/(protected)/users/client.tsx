@@ -13,6 +13,8 @@ import {
   Paper,
   Stack,
   Typography,
+  Tab,
+  Tabs,
 } from "@mui/material"
 import { Add as AddIcon } from "@mui/icons-material"
 import { toast } from "react-hot-toast"
@@ -25,6 +27,7 @@ import { useAuth } from "@/components/auth-provider"
 import { createUserOnServer } from "@/app/app/actions/users"
 import { adminResetUserPassword } from "@/app/app/actions/admin-password-reset"
 import type { SupervisorDashboardData } from "./dashboard-data"
+import { SupervisorReviewList } from "@/components/rider/supervisor-review-list"
 
 import {
   Area,
@@ -41,15 +44,17 @@ type UsersPageProps = {
   usersData: (User & { company?: Company | null; memberships?: { company_id: string }[] })[]
   companiesData: Company[]
   dashboardData?: SupervisorDashboardData | null
+  riderProfiles?: any[]
 }
 
-export default function UsersPage({ usersData, companiesData, dashboardData }: UsersPageProps) {
+export default function UsersPage({ usersData, companiesData, dashboardData, riderProfiles = [] }: UsersPageProps) {
   const router = useRouter()
   const { user: currentUser } = useAuth()
   const [users, setUsers] = useState<(User & { company?: Company | null; memberships?: { company_id: string }[] })[]>(usersData)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
+  const [activeTab, setActiveTab] = useState(0)
 
   const canAccessUsersPage = useMemo(() => {
     if (!currentUser) return false
@@ -104,7 +109,7 @@ export default function UsersPage({ usersData, companiesData, dashboardData }: U
     }
 
     if (currentUser?.role === "super_admin") {
-      return payload.company_id ?? null
+      return null
     }
 
     return currentUser?.company_id ?? null
@@ -255,7 +260,7 @@ export default function UsersPage({ usersData, companiesData, dashboardData }: U
       <Box sx={{ my: 4 }}>
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 4 }}>
           <Typography variant="h4" component="h1" gutterBottom>
-            User Management
+            {currentUser?.role === "supervisor" ? "Rider Management" : "User Management"}
           </Typography>
           {canManageUsers && (
             <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreateDialogOpen(true)}>
@@ -276,7 +281,7 @@ export default function UsersPage({ usersData, companiesData, dashboardData }: U
                   Rider Performance Dashboard
                 </Typography>
                 <Grid container spacing={2}>
-                  <Grid size={{xs:12,md:4}}>
+                  <Grid size={{ xs: 12, md: 4 }}>
                     <Paper sx={{ p: 3, height: "100%" }}>
                       <Typography variant="subtitle2" color="text.secondary">
                         Top Performer
@@ -298,7 +303,7 @@ export default function UsersPage({ usersData, companiesData, dashboardData }: U
                       )}
                     </Paper>
                   </Grid>
-                  <Grid size={{xs:12,md:4}}>
+                  <Grid size={{ xs: 12, md: 4 }}>
                     <Paper sx={{ p: 3, height: "100%" }}>
                       <Typography variant="subtitle2" color="text.secondary">
                         Most Cancelled
@@ -319,7 +324,7 @@ export default function UsersPage({ usersData, companiesData, dashboardData }: U
                       )}
                     </Paper>
                   </Grid>
-                  <Grid size={{xs:12,md:4}}>
+                  <Grid size={{ xs: 12, md: 4 }}>
                     <Paper sx={{ p: 3, height: "100%" }}>
                       <Typography variant="subtitle2" color="text.secondary">
                         Most Reattempts
@@ -371,21 +376,37 @@ export default function UsersPage({ usersData, companiesData, dashboardData }: U
                 </Paper>
               </Stack>
             )}
-            <UserTable
-              users={users}
-              onEditUser={handleEditUser}
-              onResetPassword={handleResetPassword}
-              onToggleActive={handleToggleActive}
-              companies={companiesData}
-              showCompanyColumn={currentUser?.role === "super_admin"}
-              currentUserRole={currentUser?.role ?? null}
-              defaultCompanyId={currentUser?.company_id ?? null}
-              canManageUsers={canManageUsers}
-              canToggleActive={canToggleActive}
-              canViewPerformance={Boolean(
-                currentUser && ["supervisor", "admin", "super_admin"].includes(currentUser.role),
-              )}
-            />
+
+            {currentUser?.role === "supervisor" && (
+              <Box sx={{ borderBottom: 1, borderColor: "divider", mb: 3 }}>
+                <Tabs value={activeTab} onChange={(_, v) => setActiveTab(v)}>
+                  <Tab label="Rider Management" />
+                  <Tab label="Rider Approvals" />
+                </Tabs>
+              </Box>
+            )}
+
+            {activeTab === 0 && (
+              <UserTable
+                users={users}
+                onEditUser={handleEditUser}
+                onResetPassword={handleResetPassword}
+                onToggleActive={handleToggleActive}
+                companies={companiesData}
+                showCompanyColumn={currentUser?.role === "super_admin"}
+                currentUserRole={currentUser?.role ?? null}
+                defaultCompanyId={currentUser?.company_id ?? null}
+                canManageUsers={canManageUsers}
+                canToggleActive={canToggleActive}
+                canViewPerformance={Boolean(
+                  currentUser && ["supervisor", "admin", "super_admin"].includes(currentUser.role),
+                )}
+              />
+            )}
+
+            {activeTab === 1 && currentUser?.role === "supervisor" && (
+              <SupervisorReviewList profiles={riderProfiles} />
+            )}
           </>
         )}
       </Box>

@@ -32,7 +32,7 @@ export type OrderItem = {
   id: string
   order_id: string
   product_description: string
-  product_detail: string  
+  product_detail: string
   quantity: number
   weight: number
   created_at: string
@@ -41,7 +41,7 @@ export type OrderItem = {
 
 export type Order = {
   id: string
-  order_id:string
+  order_id: string
   invoice_id?: string | null
   tracking_id?: string | null
   booking_date: string
@@ -143,6 +143,7 @@ export type RiderManifestRecord = {
   consignee_phone: string
   cod_amount: number
   invoice_number?: string | null
+  total_weight?: number
 }
 
 export type Invoice = {

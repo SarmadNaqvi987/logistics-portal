@@ -65,13 +65,18 @@ const Page = async () => {
     )
     .order("created_at", { ascending: false })
 
-  if (companyIdForFilter && user.role !== "supervisor") {
+  if (companyIdForFilter && user.role !== "supervisor" && user.role !== "super_admin") {
     usersQuery = usersQuery.eq("company_id", companyIdForFilter)
   }
 
   // Supervisors see only riders in their company
   if (user.role === "supervisor") {
     usersQuery = usersQuery.eq("role", "rider")
+  }
+
+  // Super Admin should not see riders
+  if (user.role === "super_admin") {
+    usersQuery = usersQuery.neq("role", "rider")
   }
 
   let usersData: (User & { company?: Company | null; memberships?: { company_id: string }[] })[] = []
@@ -95,13 +100,22 @@ const Page = async () => {
   const companies = membershipCompanies
 
   let dashboardData: SupervisorDashboardData | null = null
+  let riderProfiles: any[] = []
 
   if (user.role === "supervisor") {
     dashboardData = await buildSupervisorDashboardData(supabase, usersData)
+    // Fetch rider profiles for the approvals tab
+    const { fetchRiderProfiles } = await import("@/lib/riders-server")
+    riderProfiles = await fetchRiderProfiles()
   }
 
   return (
-    <UsersPage usersData={usersData} companiesData={companies} dashboardData={dashboardData} />
+    <UsersPage
+      usersData={usersData}
+      companiesData={companies}
+      dashboardData={dashboardData}
+      riderProfiles={riderProfiles}
+    />
   )
 }
 
