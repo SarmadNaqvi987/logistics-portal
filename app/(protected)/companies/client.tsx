@@ -371,7 +371,11 @@ export default function CompaniesClient({ companies, users }: CompaniesClientPro
 
   const eligibleUsersForAssign = useMemo(() => {
     if (!assignUserDialog.companyId) return []
+    const allowedRoles = ["user", "viewer", "admin"]
     return users.filter((user) => {
+      // Filter by allowlisted roles
+      if (!allowedRoles.includes(user.role)) return false
+
       // Don't include users already assigned to this company
       if (user.company_id === assignUserDialog.companyId) return false
       if (
