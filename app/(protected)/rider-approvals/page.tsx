@@ -6,7 +6,8 @@ import { getServerUser } from "@/lib/server-auth"
 import { fetchRiderProfiles } from "@/lib/riders-server"
 
 export default async function RiderApprovalsPage() {
-  const { user } = await getServerUser()
+  const authData = await getServerUser()
+  const user = authData?.user ?? null
 
   if (!user) {
     redirect("/login")

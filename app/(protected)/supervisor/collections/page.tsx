@@ -5,7 +5,8 @@ import { CashCollectionsTab } from "@/components/supervisor/cash-collections-tab
 import { getServerUser } from "@/lib/server-auth"
 
 export default async function CashCollectionsPage() {
-    const { user } = await getServerUser()
+    const authData = await getServerUser()
+    const user = authData?.user ?? null
 
     if (!user) {
         redirect("/login")

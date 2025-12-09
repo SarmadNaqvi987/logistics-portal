@@ -6,7 +6,9 @@ import type { Invoice } from "@/types"
 import { readSelectedCompanyIdFromCookies } from "@/lib/company-selection-server"
 
 const Page = async () => {
-  const { user, supabase } = await getServerUser()
+  const authData = await getServerUser()
+  const user = authData?.user ?? null
+  const supabase = authData?.supabase!
 
   if (!user) {
     redirect("/login")

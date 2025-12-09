@@ -39,7 +39,8 @@ export async function fetchPendingCollections(options?: {
     riderId?: string
     companyId?: string
 }) {
-    const { user } = await getServerUser()
+    const authData = await getServerUser()
+    const user = authData?.user ?? null
 
     if (!user || !['supervisor', 'admin', 'super_admin'].includes(user.role)) {
         throw new Error('Only supervisors and admins can view cash collections.')
@@ -103,7 +104,8 @@ export async function fetchCollectionHistory(options?: {
     riderId?: string
     companyId?: string
 }) {
-    const { user } = await getServerUser()
+    const authData = await getServerUser()
+    const user = authData?.user ?? null
 
     if (!user || !['supervisor', 'admin', 'super_admin'].includes(user.role)) {
         throw new Error('Only supervisors and admins can view collection history.')
@@ -154,7 +156,8 @@ export async function fetchCollectionHistory(options?: {
 }
 
 export async function fetchCollectionDetails(collectionId: string) {
-    const { user } = await getServerUser()
+    const authData = await getServerUser()
+    const user = authData?.user ?? null
 
     if (!user || !['supervisor', 'admin', 'super_admin'].includes(user.role)) {
         throw new Error('Only supervisors and admins can view collection details.')
@@ -200,7 +203,8 @@ export async function recordCashCollection(options: {
         throw new Error('Amount collected cannot be negative.')
     }
 
-    const { user } = await getServerUser()
+    const authData = await getServerUser()
+    const user = authData?.user ?? null
 
     if (!user || !['supervisor', 'admin', 'super_admin'].includes(user.role)) {
         throw new Error('Only supervisors and admins can record cash collections.')
@@ -255,7 +259,8 @@ export async function recordCashCollection(options: {
 }
 
 export async function fetchRidersForFilter() {
-    const { user } = await getServerUser()
+    const authData = await getServerUser()
+    const user = authData?.user ?? null
 
     if (!user || !['supervisor', 'admin', 'super_admin'].includes(user.role)) {
         throw new Error('Unauthorized.')

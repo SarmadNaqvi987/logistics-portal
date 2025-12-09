@@ -6,7 +6,8 @@ import { fetchApprovedRiders } from "@/lib/riders-server"
 import { getServerUser } from "@/lib/server-auth"
 
 export default async function PrinterDashboardPage() {
-  const { user } = await getServerUser()
+  const authData = await getServerUser()
+  const user = authData?.user ?? null
 
   if (!user) {
     redirect("/login")

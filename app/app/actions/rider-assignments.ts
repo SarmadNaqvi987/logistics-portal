@@ -19,7 +19,8 @@ export async function loadAssignmentsForDate(date: string): Promise<LoadAssignme
     throw new Error('Date is required.')
   }
 
-  const { user } = await getServerUser()
+  const authData = await getServerUser()
+  const user = authData?.user ?? null
   if (!user || user.role !== 'rider') {
     throw new Error('Only riders can load assignments.')
   }
@@ -62,7 +63,9 @@ export async function claimShipmentForRider(options: { trackingInput: string; sc
     throw new Error('Delivery date is required.')
   }
 
-  const { user, supabase } = await getServerUser()
+  const authData = await getServerUser()
+  const user = authData?.user ?? null
+  const supabase = authData?.supabase!
 
   if (!user) {
     throw new Error('Unauthorized.')
@@ -219,7 +222,9 @@ export async function completeRiderAssignment(options: {
     throw new Error('Missing assignment identifier.')
   }
 
-  const { user, supabase } = await getServerUser()
+  const authData = await getServerUser()
+  const user = authData?.user ?? null
+  const supabase = authData?.supabase!
 
   if (!user || user.role !== 'rider') {
     throw new Error('Only riders can complete assignments.')
@@ -342,7 +347,9 @@ export async function flagAssignmentForReattempt(options: {
     throw new Error('Missing assignment identifier.')
   }
 
-  const { user, supabase } = await getServerUser()
+  const authData = await getServerUser()
+  const user = authData?.user ?? null
+  const supabase = authData?.supabase!
 
   if (!user || user.role !== 'rider') {
     throw new Error('Only riders can update assignments.')
@@ -439,7 +446,9 @@ export async function cancelRiderAssignment(options: {
     throw new Error('Reason is required for cancellation.')
   }
 
-  const { user, supabase } = await getServerUser()
+  const authData = await getServerUser()
+  const user = authData?.user ?? null
+  const supabase = authData?.supabase!
 
   if (!user || user.role !== 'rider') {
     throw new Error('Only riders can update assignments.')
@@ -539,7 +548,9 @@ export async function updateAssignmentStatus(options: {
     throw new Error("Assignment ID is required.")
   }
 
-  const { user, supabase } = await getServerUser()
+  const authData = await getServerUser()
+  const user = authData?.user ?? null
+  const supabase = authData?.supabase!
 
   if (!user || !["supervisor", "admin", "super_admin"].includes(user.role)) {
     throw new Error("Only supervisors or admins can update assignment statuses.")

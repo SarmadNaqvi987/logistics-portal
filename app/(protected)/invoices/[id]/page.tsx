@@ -4,7 +4,7 @@ import InvoicePage from "./client"
 import { Invoice, Order } from "@/types"
 import { getServerUser } from "@/lib/server-auth"
 
-const Page = async ({ params, }: { params: Promise<{ id?: string|undefined }> }) => {
+const Page = async ({ params, }: { params: Promise<{ id?: string | undefined }> }) => {
   const _params = await params
   const invoiceId = _params.id
 
@@ -12,7 +12,9 @@ const Page = async ({ params, }: { params: Promise<{ id?: string|undefined }> })
     notFound()
   }
 
-  const { user, supabase } = await getServerUser()
+  const authData = await getServerUser()
+  const user = authData?.user ?? null
+  const supabase = authData?.supabase!
 
   if (!user) {
     redirect("/login")

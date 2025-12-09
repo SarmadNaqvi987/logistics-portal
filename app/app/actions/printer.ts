@@ -17,7 +17,9 @@ type ManifestResponse = {
 }
 
 export async function getRiderManifest({ riderId, scheduledDate }: ManifestParams): Promise<ManifestResponse> {
-  const { user, supabase } = await getServerUser()
+  const authData = await getServerUser()
+  const user = authData?.user ?? null
+  const supabase = authData?.supabase!
 
   if (!user || !PRINTER_ALLOWED_ROLES.has(user.role)) {
     throw new Error('You are not authorized to view rider manifests.')

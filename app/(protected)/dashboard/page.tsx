@@ -9,7 +9,9 @@ const Page = async ({ searchParams }: { searchParams: Promise<{ sort?: string }>
   const resolvedParams = await searchParams;
   const sort = resolvedParams.sort || 'daily';
 
-  const { user, supabase } = await getServerUser()
+  const authData = await getServerUser()
+  const user = authData?.user ?? null
+  const supabase = authData?.supabase!
 
   if (!user) {
     redirect("/login")

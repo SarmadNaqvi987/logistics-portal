@@ -109,7 +109,9 @@ export async function submitRiderOnboarding(form: RiderOnboardingInput) {
 const APPROVER_ROLES = new Set(['supervisor', 'admin', 'super_admin'])
 
 export async function approveRiderProfile(profileId: string) {
-  const { user, supabase } = await getServerUser()
+  const authData = await getServerUser()
+  const user = authData?.user ?? null
+  const supabase = authData?.supabase!
 
   if (!user || !APPROVER_ROLES.has(user.role)) {
     throw new Error('You are not authorized to approve rider profiles.')
@@ -137,7 +139,9 @@ export async function approveRiderProfile(profileId: string) {
 }
 
 export async function rejectRiderProfile(profileId: string, reason: string) {
-  const { user, supabase } = await getServerUser()
+  const authData = await getServerUser()
+  const user = authData?.user ?? null
+  const supabase = authData?.supabase!
 
   if (!user || !APPROVER_ROLES.has(user.role)) {
     throw new Error('You are not authorized to reject rider profiles.')

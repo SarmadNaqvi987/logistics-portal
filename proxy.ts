@@ -40,7 +40,8 @@ export async function proxy(request: NextRequest) {
     return NextResponse.next()
   }
 
-  const { user } = await getServerUser()
+  const authData = await getServerUser()
+  const user = authData?.user ?? null
 
   if (isRiderPath(pathname)) {
     if (isRiderLoginPath(pathname)) {

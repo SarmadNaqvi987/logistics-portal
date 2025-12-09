@@ -6,7 +6,9 @@ import type { Company, User } from "@/types"
 import CompaniesClient from "./client"
 
 export default async function CompaniesPage() {
-  const { user, supabase } = await getServerUser()
+  const authData = await getServerUser()
+  const user = authData?.user ?? null
+  const supabase = authData?.supabase!
 
   if (!user) {
     redirect("/login")

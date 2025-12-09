@@ -11,7 +11,9 @@ const Page = async ({ params }: { params: Promise<{ id?: string }> }) => {
     notFound()
   }
 
-  const { user, supabase } = await getServerUser()
+  const authData = await getServerUser()
+  const user = authData?.user ?? null
+  const supabase = authData?.supabase!
 
   if (!user) {
     redirect("/login")

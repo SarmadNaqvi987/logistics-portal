@@ -11,7 +11,9 @@ export async function updateOrderStatus(
   pagePath: string,
   reason?: string
 ) {
-  const { user, supabase } = await getServerUser()
+  const authData = await getServerUser()
+  const user = authData?.user ?? null
+  const supabase = authData?.supabase!
 
   if (!user) {
     throw new Error('You must be signed in to update orders')
@@ -56,7 +58,9 @@ export async function updatePaymentStatus(
   status: PaymentStatus,
   pagePath: string
 ) {
-  const { user, supabase } = await getServerUser()
+  const authData = await getServerUser()
+  const user = authData?.user ?? null
+  const supabase = authData?.supabase!
 
   if (!user) {
     throw new Error('You must be signed in to update payments')

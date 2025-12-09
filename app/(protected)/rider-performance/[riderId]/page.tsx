@@ -43,7 +43,9 @@ export default async function RiderPerformancePage({
 }) {
   const promParams = await params
   const { riderId } = promParams
-  const { user, supabase } = await getServerUser()
+  const authData = await getServerUser()
+  const user = authData?.user ?? null
+  const supabase = authData?.supabase!
 
   if (!user) {
     redirect("/login")
@@ -56,7 +58,7 @@ export default async function RiderPerformancePage({
   const { data: rider, error: riderError } = await supabase
     .from("users")
     .select("id, name, email, role, active, created_at")
-    .eq("id", riderId||"")
+    .eq("id", riderId || "")
     .maybeSingle()
 
   if (riderError) {
@@ -113,7 +115,7 @@ export default async function RiderPerformancePage({
     },
     { total: 0, completed: 0, locked: 0, inProgress: 0, codTotal: 0 },
   )
-if(!rider) {
+  if (!rider) {
     return <div>Rider not found</div>
   }
   return (
@@ -150,7 +152,7 @@ if(!rider) {
             { label: "Locked", value: summary.locked },
             { label: "COD Total", value: `PKR ${summary.codTotal.toLocaleString("en-PK")}` },
           ].map((item) => (
-            <Grid size={{xs:12,sm:6,md:4}}  key={item.label}>
+            <Grid size={{ xs: 12, sm: 6, md: 4 }} key={item.label}>
               <Paper sx={{ p: 3 }}>
                 <Typography variant="subtitle2" color="text.secondary">
                   {item.label}

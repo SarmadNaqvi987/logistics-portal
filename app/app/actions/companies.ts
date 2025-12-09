@@ -27,7 +27,8 @@ type UpdateCompanyStatusInput = {
 }
 
 export async function createCompanyAction(input: CreateCompanyInput) {
-  const { user } = await getServerUser()
+  const authData = await getServerUser()
+  const user = authData?.user ?? null
 
   if (!user || user.role !== "super_admin") {
     throw new Error("Only super admins can create companies")
@@ -114,7 +115,8 @@ export async function createCompanyAction(input: CreateCompanyInput) {
 }
 
 export async function assignCompanyAdminAction({ companyId, userId }: AssignCompanyAdminInput) {
-  const { user } = await getServerUser()
+  const authData = await getServerUser()
+  const user = authData?.user ?? null
 
   if (!user || user.role !== "super_admin") {
     throw new Error("Only super admins can assign company admins")
@@ -139,7 +141,8 @@ export async function assignCompanyAdminAction({ companyId, userId }: AssignComp
 }
 
 export async function updateCompanyStatusAction({ companyId, active }: UpdateCompanyStatusInput) {
-  const { user } = await getServerUser()
+  const authData = await getServerUser()
+  const user = authData?.user ?? null
 
   if (!user || user.role !== "super_admin") {
     throw new Error("Only super admins can update company status")

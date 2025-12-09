@@ -14,7 +14,8 @@ export async function adminResetUserPassword(userId: string, newPassword: string
         throw new Error('Password must be at least 6 characters long.')
     }
 
-    const { user } = await getServerUser()
+    const authData = await getServerUser()
+    const user = authData?.user ?? null
 
     // Only admins and super_admins can reset passwords
     if (!user || !['admin', 'super_admin'].includes(user.role)) {
