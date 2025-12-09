@@ -13,7 +13,7 @@ import {
   IconButton,
   Menu,
   MenuItem,
-  useMediaQuery,
+  // useMediaQuery,
   useTheme,
 } from "@mui/material"
 import { Menu as MenuIcon } from "@mui/icons-material"
@@ -23,7 +23,7 @@ export default function LandingHeader() {
   const [anchorElNav, setAnchorElNav] = useState<null | HTMLElement>(null)
   const router = useRouter()
   const theme = useTheme()
-  const isMobile = useMediaQuery(theme.breakpoints.down("md"))
+  // const isMobile = useMediaQuery(theme.breakpoints.down("md"), { noSsr: true })
 
   const handleOpenNavMenu = (event: React.MouseEvent<HTMLElement>) => {
     setAnchorElNav(event.currentTarget)

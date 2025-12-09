@@ -35,7 +35,8 @@ interface UserFormDialogProps {
   isEdit?: boolean
   companies?: Company[]
   currentUserRole?: User["role"] | null
-  defaultCompanyId?: string | null
+  defaultCompanyId?: string | null,
+  page?: string,
 }
 
 export default function UserFormDialog({
@@ -47,6 +48,7 @@ export default function UserFormDialog({
   companies = [],
   currentUserRole = null,
   defaultCompanyId = null,
+  page,
 }: UserFormDialogProps) {
   const [formData, setFormData] = useState<Partial<User> & { password?: string }>({
     name: user?.name || "",
@@ -81,11 +83,21 @@ export default function UserFormDialog({
   }, [user, defaultCompanyId, isEdit])
 
   const availableRoles: User["role"][] = useMemo(() => {
-    if (currentUserRole === "super_admin") {
-      return ["super_admin", "admin", "supervisor", "printer", "user", "viewer"]
-    }
-    if (currentUserRole === "admin") {
-      return ["admin", "user", "viewer"]
+    if (page !== "companies") {
+
+      if (currentUserRole === "super_admin") {
+        return ["super_admin", "admin", "supervisor", "printer", "user", "viewer"]
+      }
+      if (currentUserRole === "admin") {
+        return ["admin", "user", "viewer"]
+      }
+    } else {
+      if (currentUserRole === "super_admin") {
+        return ["admin", "user", "viewer"]
+      }
+      if (currentUserRole === "admin") {
+        return ["admin", "user", "viewer"]
+      }
     }
     return []
   }, [currentUserRole])

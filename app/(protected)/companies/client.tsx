@@ -774,6 +774,7 @@ export default function CompaniesClient({ companies, users }: CompaniesClientPro
           companies={companies}
           currentUserRole="super_admin"
           defaultCompanyId={createUserDialog.companyId}
+          page={'companies'}
         />
       )}
     </Box>

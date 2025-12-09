@@ -1,4 +1,4 @@
-import { createClientComponentClient } from "@supabase/auth-helpers-nextjs"
+import { createBrowserClient } from "@supabase/ssr"
 import { createClient } from "@supabase/supabase-js"
 
 import type { Database } from "@/lib/database.types"
@@ -22,14 +22,14 @@ const clientOptions = {
     flowType: "pkce",
     detectSessionInUrl: true,
   },
-}
+} as const
 
 // Use the Next.js auth helper so PKCE verifier & sessions round-trip via cookies
-export const supabase = createClientComponentClient<Database>({
-  supabaseUrl: supabaseUrl ?? "",
-  supabaseKey: supabaseAnonKey ?? "",
-  options: clientOptions,
-})
+export const supabase = createBrowserClient<Database>(
+  supabaseUrl ?? "",
+  supabaseAnonKey ?? "",
+  clientOptions
+)
 
 // Create a Supabase admin client with the service role key for server-side operations
 export const supabaseAdmin = supabaseServiceKey ? createClient(supabaseUrl || "", supabaseServiceKey) : supabase // Fallback to regular client if service key is not available

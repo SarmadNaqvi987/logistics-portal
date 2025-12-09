@@ -6,6 +6,7 @@ import ThemeRegistry from "@/components/theme-registry"
 import { Analytics } from "@vercel/analytics/next"
 import { SpeedInsights } from "@vercel/speed-insights/next"
 
+import { AppRouterCacheProvider } from '@mui/material-nextjs/v15-appRouter';
 
 const inter = Inter({ subsets: ["latin"] })
 
@@ -21,11 +22,13 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="en">
       <script src="https://accounts.google.com/gsi/client" async></script>
       <body className={inter.className}>
-        <ThemeRegistry>
+        <AppRouterCacheProvider>
+          <ThemeRegistry>
             {children}
-          <Analytics />
-          <SpeedInsights />
-        </ThemeRegistry>
+            <Analytics />
+            <SpeedInsights />
+          </ThemeRegistry>
+        </AppRouterCacheProvider>
       </body>
     </html>
   )

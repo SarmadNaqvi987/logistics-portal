@@ -20,7 +20,8 @@ import {
   Typography,
 } from "@mui/material"
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs"
-import { DatePicker, LocalizationProvider } from "@mui/x-date-pickers"
+import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider"
+import { DatePicker } from "@mui/x-date-pickers/DatePicker"
 import { toast } from "react-hot-toast"
 
 import type { RiderManifestRecord } from "@/types"

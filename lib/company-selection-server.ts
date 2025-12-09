@@ -1,5 +1,7 @@
 import { cookies } from "next/headers"
-import { createServerComponentClient } from "@supabase/auth-helpers-nextjs"
+// import { createServerComponentClient } from "@supabase/auth-helpers-nextjs"
+
+import { getServerClient } from '@/lib/server-auth'
 import type { User, Company } from "@/types"
 import { SELECTED_COMPANY_COOKIE } from "@/lib/company-selection"
 
@@ -14,7 +16,7 @@ export async function getAvailableCompaniesForUser(user: User | null): Promise<C
     return []
   }
 
-  const supabase = createServerComponentClient({ cookies })
+  const supabase = await getServerClient()
 
   if (user.role === "super_admin") {
     // Super admin can see all active companies

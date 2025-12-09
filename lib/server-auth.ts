@@ -1,5 +1,5 @@
 import { cookies } from "next/headers"
-import { createServerComponentClient } from "@supabase/auth-helpers-nextjs"
+import { createServerClient } from "@supabase/ssr"
 
 import type { Database } from "@/lib/database.types"
 import type { Company, User } from "@/types"
@@ -9,13 +9,36 @@ type UserWithCompany = User & { company?: Company | null }
 const USER_CACHE_COOKIE = "user_cache"
 const CACHE_DURATION = 5 * 60 * 1000 // 5 minutes in milliseconds
 
-export function getServerClient() {
-  return createServerComponentClient<Database>({ cookies })
+export async function getServerClient() {
+  const cookieStore = await cookies()
+
+  return createServerClient<Database>(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookies: {
+        getAll() {
+          return cookieStore.getAll()
+        },
+        setAll(cookiesToSet) {
+          try {
+            cookiesToSet.forEach(({ name, value, options }) =>
+              cookieStore.set(name, value, options)
+            )
+          } catch {
+            // The `setAll` method was called from a Server Component.
+            // This can be ignored if you have middleware refreshing
+            // user sessions.
+          }
+        },
+      },
+    }
+  )
 }
 
 export async function getServerUser() {
   const cookieStore = await cookies()
-  const supabase = getServerClient()
+  const supabase = await getServerClient()
 
   const {
     data: { user: authUser },
@@ -72,7 +95,11 @@ export async function getServerUser() {
         sameSite: "lax",
         maxAge: Math.floor(CACHE_DURATION / 1000), // Convert to seconds
       })
-    } catch (err) {
+    } catch (err: any) {
+      // Ignore cookie modification errors in Server Components
+      if (err.message && err.message.includes("Cookies can only be modified")) {
+        return
+      }
       console.error("Error caching user data:", err)
     }
   }

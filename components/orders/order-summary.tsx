@@ -484,7 +484,7 @@ export default function OrderSummary({
         </Grid>
 
         {/* Order Items */}
-       <Grid size={{ xs: 12 }}>
+        <Grid size={{ xs: 12 }}>
           <Card elevation={2} sx={{ borderRadius: 2 }}>
             <CardHeader
               avatar={
@@ -534,7 +534,7 @@ export default function OrderSummary({
         </Grid>
 
         {/* Update Order Status */}
-        {user?.role!=="viewer"&& <Grid size={{ xs: 12, md: 6, sm: 6 }}>
+        {user?.role !== "viewer" && <Grid size={{ xs: 12, md: 6, sm: 6 }}>
           <Card elevation={2} sx={{ borderRadius: 2 }}>
             <CardHeader
               avatar={
@@ -585,7 +585,7 @@ export default function OrderSummary({
         </Grid>}
 
         {/* Update Payment Status */}
-        {user?.role!=="viewer"&& <Grid size={{ xs: 12, md: 6, sm: 6 }}>
+        {user?.role !== "viewer" && <Grid size={{ xs: 12, md: 6, sm: 6 }}>
           <Card elevation={2} sx={{ borderRadius: 2 }}>
             <CardHeader
               avatar={
@@ -654,7 +654,7 @@ export default function OrderSummary({
         </Grid>}
 
         {/* Add Shipper Advice */}
-        {user?.role!=="viewer"&& <Grid size={{ xs: 12, md: 6, sm: 6 }}>
+        {user?.role !== "viewer" && <Grid size={{ xs: 12, md: 6, sm: 6 }}>
           <Card elevation={2} sx={{ borderRadius: 2 }}>
             <CardHeader
               avatar={
@@ -699,7 +699,7 @@ export default function OrderSummary({
             </CardContent>
           </Card>
         </Grid>}
-        {user?.role!=="viewer"&& <Grid size={{ xs: 12, md: 6, sm: 6 }}>
+        {user?.role !== "viewer" && <Grid size={{ xs: 12, md: 6, sm: 6 }}>
           <Card elevation={2} sx={{ borderRadius: 2 }}>
             <CardHeader
               avatar={

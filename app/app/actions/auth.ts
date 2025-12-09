@@ -1,13 +1,12 @@
 // app/actions/auth.ts
 'use server'
 
-import { cookies } from 'next/headers'
-import { createServerActionClient } from '@supabase/auth-helpers-nextjs'
+import { getServerClient } from '@/lib/server-auth'
 import type { User } from '@/types'
 
 export async function serverSignIn(email: string, password: string) {
   try {
-    const supabase = createServerActionClient({ cookies })
+    const supabase = await getServerClient()
 
     const { data, error } = await supabase.auth.signInWithPassword({
       email,
@@ -59,6 +58,6 @@ export async function serverSignIn(email: string, password: string) {
   }
 }
 export async function serverSignOut() {
-  const supabase = createServerActionClient({ cookies })
+  const supabase = await getServerClient()
   await supabase.auth.signOut()
 }

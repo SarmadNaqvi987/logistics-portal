@@ -33,7 +33,7 @@ const isRiderLoginPath = (pathname: string) => {
   return pathname === "/rider/login" || pathname === "/rider/login/"
 }
 
-export async function middleware(request: NextRequest) {
+export async function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl
 
   if (isIgnoredPath(pathname)) {
