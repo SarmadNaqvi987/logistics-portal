@@ -97,8 +97,9 @@ export function CompanySelectionProvider({
   }, [user])
 
   const updateSelectedCompanyId = useCallback((companyId: string | null) => {
-    setSelectedCompanyId(companyId)
-    writeSelectedCompanyIdToDocument(companyId)
+    const normalized = companyId && companyId.toLowerCase() === "all" ? null : companyId
+    setSelectedCompanyId(normalized)
+    writeSelectedCompanyIdToDocument(normalized)
   }, [])
 
   return (

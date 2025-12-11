@@ -25,6 +25,7 @@ import dayjs from "dayjs"
 
 import type { User } from "@/types"
 import { claimShipmentForRider } from "@/app/app/actions/rider-assignments"
+import { supabase } from "@/lib/supabase"
 
 interface SupervisorScanPageProps {
     riders: User[]
@@ -43,6 +44,8 @@ export default function SupervisorScanPage({ riders }: SupervisorScanPageProps) 
     const [scanInput, setScanInput] = useState("")
     const [scanLogs, setScanLogs] = useState<ScanLog[]>([])
     const [isPending, startTransition] = useTransition()
+    const [todayAssignments, setTodayAssignments] = useState<any[]>([])
+    const [loadingAssignments, setLoadingAssignments] = useState(false)
     const inputRef = useRef<HTMLInputElement>(null)
 
     // Auto-focus input when rider is selected
@@ -50,7 +53,47 @@ export default function SupervisorScanPage({ riders }: SupervisorScanPageProps) 
         if (selectedRiderId && inputRef.current) {
             inputRef.current.focus()
         }
+        if (selectedRiderId) {
+            loadTodayAssignments(selectedRiderId)
+        } else {
+            setTodayAssignments([])
+        }
     }, [selectedRiderId])
+
+    const loadTodayAssignments = async (riderId: string) => {
+        setLoadingAssignments(true)
+        const today = dayjs().utcOffset(300).format("YYYY-MM-DD")
+        try {
+            const { data, error } = await supabase
+                .from("rider_assignments")
+                .select(
+                    `
+                  id,
+                  sequence,
+                  status,
+                  scheduled_date,
+                  order:orders!rider_assignments_order_id_fkey (
+                    tracking_id,
+                    tracking_number,
+                    consignee_name,
+                    cod_amount
+                  )
+                `,
+                )
+                .eq("rider_id", riderId)
+                .eq("scheduled_date", today)
+                .order("sequence", { ascending: true })
+
+            if (error) throw error
+            setTodayAssignments(data ?? [])
+        } catch (err: any) {
+            console.error("Failed to load today's assignments:", err)
+            toast.error(err.message || "Unable to load today's scans.")
+            setTodayAssignments([])
+        } finally {
+            setLoadingAssignments(false)
+        }
+    }
 
     const handleScanSubmit = async (e?: React.FormEvent) => {
         e?.preventDefault()
@@ -73,7 +116,7 @@ export default function SupervisorScanPage({ riders }: SupervisorScanPageProps) 
             try {
                 await claimShipmentForRider({
                     trackingInput: payload,
-                    scheduledDate: dayjs().format("YYYY-MM-DD"),
+                    scheduledDate: dayjs().utcOffset(300).format("YYYY-MM-DD"),
                     riderId: selectedRiderId,
                 })
 
@@ -88,6 +131,7 @@ export default function SupervisorScanPage({ riders }: SupervisorScanPageProps) 
                     ...prev,
                 ])
                 toast.success(`Added: ${payload}`)
+                loadTodayAssignments(selectedRiderId)
             } catch (error: any) {
                 setScanLogs((prev) => [
                     {
@@ -197,6 +241,54 @@ export default function SupervisorScanPage({ riders }: SupervisorScanPageProps) 
                         </Paper>
                     </Box>
                 )}
+
+                <Paper sx={{ p: 3 }}>
+                    <Stack spacing={2}>
+                        <Typography variant="h6">Today&apos;s assignments</Typography>
+                        {loadingAssignments ? (
+                            <Typography variant="body2" color="text.secondary">
+                                Loading…
+                            </Typography>
+                        ) : todayAssignments.length === 0 ? (
+                            <Alert severity="info">No shipments scanned today for this rider.</Alert>
+                        ) : (
+                            <List>
+                                {todayAssignments.map((assignment) => {
+                                    const tracking =
+                                        assignment.order?.tracking_id ??
+                                        assignment.order?.tracking_number ??
+                                        "—"
+                                    return (
+                                        <ListItem key={assignment.id} divider>
+                                            <ListItemText
+                                                primary={
+                                                    <Stack direction="row" spacing={1} alignItems="center">
+                                                        <Typography variant="body2" fontWeight={600}>
+                                                            #{assignment.sequence ?? "—"}
+                                                        </Typography>
+                                                        <Typography variant="body1">{tracking}</Typography>
+                                                        <Chip
+                                                            label={assignment.status}
+                                                            size="small"
+                                                            color={
+                                                                assignment.status === "completed"
+                                                                    ? "success"
+                                                                    : assignment.status === "locked"
+                                                                        ? "warning"
+                                                                        : "default"
+                                                            }
+                                                        />
+                                                    </Stack>
+                                                }
+                                                secondary={assignment.order?.consignee_name ?? "—"}
+                                            />
+                                        </ListItem>
+                                    )
+                                })}
+                            </List>
+                        )}
+                    </Stack>
+                </Paper>
             </Stack>
         </Container>
     )

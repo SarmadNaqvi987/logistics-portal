@@ -438,10 +438,10 @@ export async function generateRouteSheetPdf(
   const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" })
   const pageWidth = doc.internal.pageSize.getWidth()
   const pageHeight = doc.internal.pageSize.getHeight()
-  const margin = 10
-  const gutter = 4
+  const margin = 8
+  const gutter = 3
   const colWidth = (pageWidth - margin * 2 - gutter) / 2
-  const rowHeight = 35 // Adjusted for ~7-8 rows per page
+  const rowHeight = 36 // adjust to target ~14 entries (7 rows x 2 columns) per page
 
   const totalRecords = assignments.length
   const sheetDate = new Date(meta.scheduledDate).toLocaleDateString("en-GB", {
@@ -463,35 +463,35 @@ export async function generateRouteSheetPdf(
 
   // Helper to draw header
   const drawHeader = () => {
-    doc.setFontSize(14)
+    doc.setFontSize(12)
     doc.setFont("helvetica", "normal")
-    doc.text("Courier Route Sheet", margin, y + 5)
+    doc.text("Courier Route Sheet", margin, y + 4.5)
 
-    doc.setFontSize(9)
-    doc.text(`PRINTED BY : ${meta.printedBy || "Admin"}`, margin, y + 12)
-    doc.text(`SHEET # :`, margin, y + 17) // Placeholder for sheet number if needed
+    doc.setFontSize(8.5)
+    doc.text(`PRINTED BY : ${meta.printedBy || "Admin"}`, margin, y + 9.5)
+    doc.text(`SHEET # :`, margin, y + 14) // Placeholder for sheet number if needed
 
-    doc.text(`SHEET DATE : ${sheetDate}`, margin, y + 24)
-    doc.text(`COURIER : ${meta.riderName.toUpperCase()}`, margin, y + 29)
+    doc.text(`SHEET DATE : ${sheetDate}`, margin, y + 18.5)
+    doc.text(`COURIER : ${meta.riderName.toUpperCase()}`, margin, y + 23.5)
 
     // Right side header
     const rightX = pageWidth - margin - 50
     doc.text(`PRINT DATE :`, rightX - 25, y + 5)
     doc.text(printDate, rightX, y + 5)
 
-    doc.text(`Branch :`, rightX - 25, y + 10)
-    doc.text(`KHI`, rightX, y + 10) // Hardcoded for now or pass as prop
+    doc.text(`Branch :`, rightX - 25, y + 9)
+    doc.text(`KHI`, rightX, y + 9) // Hardcoded for now or pass as prop
 
-    doc.text(`Route :`, rightX - 25, y + 15)
-    doc.text(`KHI-2215`, rightX, y + 15) // Hardcoded or pass as prop
+    doc.text(`Route :`, rightX - 25, y + 12.5)
+    doc.text(`KHI-2215`, rightX, y + 12.5) // Hardcoded or pass as prop
 
-    doc.text(`Total Records : ${totalRecords}`, rightX - 25, y + 20)
+    doc.text(`Total Records : ${totalRecords}`, rightX - 25, y + 16)
 
     // Draw separator line
     doc.setLineWidth(0.5)
-    doc.line(margin, y + 33, pageWidth - margin, y + 33)
+    doc.line(margin, y + 26, pageWidth - margin, y + 26)
 
-    y += 35
+    y += 28
   }
 
   drawHeader()
@@ -500,44 +500,21 @@ export async function generateRouteSheetPdf(
   let x = margin
 
   assignments.forEach((assignment, i) => {
-    // Check for page break
+    // Determine column (left/right)
+    const isLeftColumn = i % 2 === 0
+    x = isLeftColumn ? margin : margin + colWidth + gutter
+
+    // Move to next row when starting a left column after the first item
+    if (i > 0 && isLeftColumn) {
+      y += rowHeight
+    }
+
+    // Page break check before drawing current card
     if (y + rowHeight > pageHeight - margin) {
       doc.addPage()
       currentPage++
       y = margin
       drawHeader()
-      x = margin
-    }
-
-    // Determine column (left or right)
-    // If we want 2 columns filling down then across, or left-right-left-right?
-    // The image shows index 2 on the right of index (presumably) 1. So left-right.
-    if (i % 2 === 1) {
-      x = margin + colWidth + gutter
-    } else {
-      x = margin
-      if (i > 0) {
-        // If it's the first column (even index) and not the very first item, move down
-        // But we only move down after completing a row (both columns filled or 1 filled)
-        // Actually, for left-right flow:
-        // Item 0: x=margin, y=current
-        // Item 1: x=right, y=current
-        // Item 2: x=margin, y=nextRow
-      }
-    }
-
-    // Adjust Y for the new row
-    if (i > 0 && i % 2 === 0) {
-      y += rowHeight
-      // Double check page break again after incrementing Y? 
-      // The loop start check handles the *next* iteration, but we just incremented Y for *this* iteration.
-      if (y + rowHeight > pageHeight - margin) {
-        doc.addPage()
-        currentPage++
-        y = margin
-        drawHeader()
-        x = margin
-      }
     }
 
     // Draw Cell Box

@@ -24,7 +24,6 @@ const Page = async ({ searchParams }: { searchParams: Promise<{ sort?: string }>
     .from("invoices")
     .select("*")
     .order("created_at", { ascending: false })
-    .limit(10)
 
   if (companyIdForFilter) {
     invoicesQuery = invoicesQuery.eq("company_id", companyIdForFilter)
@@ -36,11 +35,16 @@ const Page = async ({ searchParams }: { searchParams: Promise<{ sort?: string }>
     throw invoicesError
   }
 
-  const summaryParams: Record<string, any> = {
+  const summaryParams: {
+    timeframe: string
+    company_id?: string | null
+  } = {
     timeframe: sort,
+    company_id:null
   }
 
   if (companyIdForFilter) {
+    summaryParams.timeframe = sort,
     summaryParams.company_id = companyIdForFilter
   }
 

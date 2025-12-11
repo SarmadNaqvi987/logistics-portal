@@ -354,11 +354,11 @@ export default function CompaniesClient({ companies, users }: CompaniesClientPro
     })
   }
 
-  const eligibleRoles: User["role"][] = ["user", "admin", "viewer"]
   const eligibleUsers = useMemo(() => {
     if (!assignDialog.companyId) return []
+    // Admin assignment should only show admin role candidates
     return users.filter((user) => {
-      if (!eligibleRoles.includes(user.role)) return false
+      if (user.role !== "admin") return false
       if (
         user.memberships &&
         user.memberships.some((membership) => membership.company_id === assignDialog.companyId)
@@ -367,11 +367,11 @@ export default function CompaniesClient({ companies, users }: CompaniesClientPro
       }
       return true
     })
-  }, [assignDialog.companyId, eligibleRoles, users])
+  }, [assignDialog.companyId, users])
 
   const eligibleUsersForAssign = useMemo(() => {
     if (!assignUserDialog.companyId) return []
-    const allowedRoles = ["user", "viewer", "admin"]
+    const allowedRoles = ["user", "viewer"]
     return users.filter((user) => {
       // Filter by allowlisted roles
       if (!allowedRoles.includes(user.role)) return false

@@ -97,9 +97,7 @@ export async function getServerUser() {
       })
     } catch (err: any) {
       // Ignore cookie modification errors in Server Components
-      if (err.message && err.message.includes("Cookies can only be modified")) {
-        return
-      }
+      // but still return the user + supabase so callers are not broken.
       console.error("Error caching user data:", err)
     }
   }

@@ -8,7 +8,11 @@ import { SELECTED_COMPANY_COOKIE } from "@/lib/company-selection"
 export async function readSelectedCompanyIdFromCookies() {
   const cookieStore = await cookies()
   const cookie = cookieStore.get(SELECTED_COMPANY_COOKIE)
-  return cookie?.value ?? null
+  const value = cookie?.value ?? null
+  if (!value || value.toLowerCase() === "all") {
+    return null
+  }
+  return value
 }
 
 export async function getAvailableCompaniesForUser(user: User | null): Promise<Company[]> {

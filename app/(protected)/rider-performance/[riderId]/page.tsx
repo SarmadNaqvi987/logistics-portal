@@ -2,17 +2,13 @@ import { redirect } from "next/navigation"
 
 import {
   Box,
+  Button,
   Chip,
   Container,
   Grid,
   Paper,
   Stack,
-  Table,
-  TableBody,
-  TableCell,
-  TableContainer,
-  TableHead,
-  TableRow,
+  TextField,
   Typography,
 } from "@mui/material"
 import Link from "next/link"
@@ -20,7 +16,7 @@ import dayjs from "dayjs"
 
 import { getServerUser } from "@/lib/server-auth"
 import { formatDate } from "@/lib/utils"
-import AssignmentStatusSelector from "@/components/rider-performance/assignment-status-selector"
+import ActivitySection from "@/components/rider-performance/activity-section"
 
 type AssignmentRecord = {
   id: string
@@ -29,6 +25,7 @@ type AssignmentRecord = {
   status: string
   status_locked_reason?: string | null
   order?: {
+    status?: string | null
     tracking_id?: string | null
     tracking_number?: string | null
     consignee_name?: string | null
@@ -38,10 +35,13 @@ type AssignmentRecord = {
 
 export default async function RiderPerformancePage({
   params,
+  searchParams,
 }: {
   params: Promise<{ riderId: string }>
+  searchParams?: Promise<{ startDate?: string; endDate?: string; day?: string }>
 }) {
   const promParams = await params
+  const promSearchParams = (await searchParams) ?? {}
   const { riderId } = promParams
   const authData = await getServerUser()
   const user = authData?.user ?? null
@@ -69,7 +69,30 @@ export default async function RiderPerformancePage({
     redirect("/users")
   }
 
-  const startDate = dayjs().subtract(30, "day").format("YYYY-MM-DD")
+  const today = dayjs()
+  const defaultStart = today.subtract(30, "day")
+
+  const parsedStart = promSearchParams.startDate
+    ? dayjs(promSearchParams.startDate, "YYYY-MM-DD", true)
+    : null
+  const parsedEnd = promSearchParams.endDate ? dayjs(promSearchParams.endDate, "YYYY-MM-DD", true) : null
+
+  let startDate = parsedStart?.isValid() ? parsedStart : defaultStart
+  let endDate = parsedEnd?.isValid() ? parsedEnd : today
+
+  if (startDate.isAfter(endDate)) {
+    const temp = startDate
+    startDate = endDate
+    endDate = temp
+  }
+
+  const startDateValue = startDate.format("YYYY-MM-DD")
+  const endDateValue = endDate.format("YYYY-MM-DD")
+  const dateRangeLabel = `${startDate.format("DD MMM YYYY")} - ${endDate.format("DD MMM YYYY")}`
+  const selectedDay =
+    promSearchParams.day && dayjs(promSearchParams.day, "YYYY-MM-DD", true).isValid()
+      ? promSearchParams.day
+      : null
 
   const { data: assignmentsData, error: assignmentsError } = await supabase
     .from("rider_assignments")
@@ -82,6 +105,7 @@ export default async function RiderPerformancePage({
         status_locked_reason,
         order:orders!rider_assignments_order_id_fkey (
           id,
+          status,
           tracking_id,
           tracking_number,
           consignee_name,
@@ -90,9 +114,9 @@ export default async function RiderPerformancePage({
       `,
     )
     .eq("rider_id", riderId)
-    .gte("scheduled_date", startDate)
+    .gte("scheduled_date", startDateValue)
+    .lte("scheduled_date", endDateValue)
     .order("scheduled_date", { ascending: false })
-    .limit(25)
 
   if (assignmentsError) {
     throw assignmentsError
@@ -146,13 +170,13 @@ export default async function RiderPerformancePage({
 
         <Grid container spacing={2}>
           {[
-            { label: "Assignments (30d)", value: summary.total },
+            { label: `Assignments (${dateRangeLabel})`, value: summary.total },
             { label: "Completed", value: summary.completed },
             { label: "In Progress / Queued", value: summary.inProgress },
-            { label: "Locked", value: summary.locked },
+            // { label: "Locked", value: summary.locked },
             { label: "COD Total", value: `PKR ${summary.codTotal.toLocaleString("en-PK")}` },
           ].map((item) => (
-            <Grid size={{ xs: 12, sm: 6, md: 4 }} key={item.label}>
+            <Grid size={{ xs: 12, sm: 6, md: 3 }} key={item.label}>
               <Paper sx={{ p: 3 }}>
                 <Typography variant="subtitle2" color="text.secondary">
                   {item.label}
@@ -167,50 +191,61 @@ export default async function RiderPerformancePage({
 
         <Paper>
           <Box sx={{ p: 3 }}>
-            <Typography variant="h6" gutterBottom>
-              Recent Activity
-            </Typography>
-            {assignments.length === 0 ? (
-              <Typography variant="body2" color="text.secondary">
-                No assignments in the past 30 days.
-              </Typography>
-            ) : (
-              <TableContainer>
-                <Table size="small">
-                  <TableHead>
-                    <TableRow>
-                      <TableCell>Date</TableCell>
-                      <TableCell>Sequence</TableCell>
-                      <TableCell>Status</TableCell>
-                      <TableCell>Tracking</TableCell>
-                      <TableCell>Consignee</TableCell>
-                      <TableCell>COD (PKR)</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {assignments.map((assignment) => {
-                      const tracking = assignment.order?.tracking_id ?? assignment.order?.tracking_number ?? "—"
-                      return (
-                        <TableRow key={assignment.id}>
-                          <TableCell>
-                            {dayjs(assignment.scheduled_date).format("DD MMM YYYY")}
-                          </TableCell>
-                          <TableCell>{assignment.sequence}</TableCell>
-                          <TableCell>
-                            <AssignmentStatusSelector assignmentId={assignment.id} currentStatus={assignment.status} />
-                          </TableCell>
-                          <TableCell>{tracking}</TableCell>
-                          <TableCell>{assignment.order?.consignee_name ?? "—"}</TableCell>
-                          <TableCell>
-                            {(assignment.order?.cod_amount ?? 0).toLocaleString("en-PK")}
-                          </TableCell>
-                        </TableRow>
-                      )
-                    })}
-                  </TableBody>
-                </Table>
-              </TableContainer>
-            )}
+            <Stack
+              direction={{ xs: "column", md: "row" }}
+              spacing={2}
+              alignItems={{ xs: "flex-start", md: "center" }}
+              justifyContent="space-between"
+            >
+              <Box>
+                <Typography variant="h6" gutterBottom>
+                  Recent Activity
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  Showing assignments from {dateRangeLabel}.
+                </Typography>
+              </Box>
+              <Box
+                component="form"
+                method="get"
+                sx={{ display: "flex", gap: 2, flexWrap: "wrap", alignItems: "center" }}
+              >
+                <TextField
+                  label="Start date"
+                  name="startDate"
+                  type="date"
+                  size="small"
+                  defaultValue={startDateValue}
+                  InputLabelProps={{ shrink: true }}
+                />
+                <TextField
+                  label="End date"
+                  name="endDate"
+                  type="date"
+                  size="small"
+                  defaultValue={endDateValue}
+                  InputLabelProps={{ shrink: true }}
+                />
+                <Button type="submit" variant="contained" size="small">
+                  Apply
+                </Button>
+                <Button
+                  href={`/rider-performance/${riderId}`}
+                  variant="text"
+                  size="small"
+                  color="secondary"
+                >
+                  Reset
+                </Button>
+              </Box>
+            </Stack>
+            <ActivitySection
+              assignments={assignments}
+              startDateValue={startDateValue}
+              endDateValue={endDateValue}
+              selectedDay={selectedDay}
+              riderId={riderId}
+            />
           </Box>
         </Paper>
       </Stack>

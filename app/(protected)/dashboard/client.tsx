@@ -140,7 +140,7 @@ export default function DashboardPage({ invoice, sort, summary }: { invoice: Inv
               </Typography>
               {user?.role !== 'viewer' && (
                 <Stack direction="row" spacing={2} alignItems="center" flexWrap="wrap">
-                  <CompanyDropdown />
+                  <CompanyDropdown showAllOption={user?.role === "super_admin"} />
                   <FormControl sx={{ flex: 1 }} >
                     <InputLabel>Date Fillter</InputLabel>
                     <Select value={sortOrder} onChange={handleSortChange} label="Sort by">

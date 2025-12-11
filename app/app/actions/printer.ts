@@ -90,3 +90,46 @@ export async function getRiderManifest({ riderId, scheduledDate }: ManifestParam
     assignments,
   }
 }
+
+export async function removeAssignmentFromManifest(assignmentId: string) {
+  const authData = await getServerUser()
+  const user = authData?.user ?? null
+  const supabase = authData?.supabase!
+
+  if (!user || user.role !== 'supervisor') {
+    throw new Error('Only supervisors can remove shipments.')
+  }
+
+  if (!assignmentId) {
+    throw new Error('Missing assignment identifier.')
+  }
+
+  const { data: assignment, error: lookupError } = await supabase
+    .from('rider_assignments')
+    .select('id, scheduled_date')
+    .eq('id', assignmentId)
+    .maybeSingle()
+
+  if (lookupError) {
+    console.error('Failed to lookup assignment for removal:', lookupError)
+    throw new Error('Unable to verify assignment.')
+  }
+
+  if (!assignment) {
+    throw new Error('Assignment not found.')
+  }
+
+  const today = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Karachi' })).toISOString().slice(0, 10)
+  if (assignment.scheduled_date !== today) {
+    throw new Error('Only today’s shipments can be removed.')
+  }
+
+  const { error: deleteError } = await supabase.from('rider_assignments').delete().eq('id', assignmentId)
+
+  if (deleteError) {
+    console.error('Failed to remove assignment:', deleteError)
+    throw new Error('Unable to remove shipment.')
+  }
+
+  return { success: true }
+}

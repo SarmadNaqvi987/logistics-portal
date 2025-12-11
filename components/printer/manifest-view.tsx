@@ -25,7 +25,7 @@ import { DatePicker } from "@mui/x-date-pickers/DatePicker"
 import { toast } from "react-hot-toast"
 
 import type { RiderManifestRecord } from "@/types"
-import { getRiderManifest } from "@/app/app/actions/printer"
+import { getRiderManifest, removeAssignmentFromManifest } from "@/app/app/actions/printer"
 import { generateRouteSheetPdf } from "@/lib/utils"
 
 type RiderOption = {
@@ -39,6 +39,7 @@ type PrinterManifestViewProps = {
   riders: RiderOption[]
   defaultDate?: string
   printedBy?: string
+  userRole?: string | null
 }
 
 type ManifestState = {
@@ -53,13 +54,14 @@ const initialManifestState: ManifestState = {
   assignments: [],
 }
 
-export function PrinterManifestView({ riders, defaultDate, printedBy }: PrinterManifestViewProps) {
+export function PrinterManifestView({ riders, defaultDate, printedBy, userRole }: PrinterManifestViewProps) {
   const [selectedRiderId, setSelectedRiderId] = useState<string>(riders[0]?.rider_id ?? "")
   const [selectedDate, setSelectedDate] = useState<Dayjs | null>(
     defaultDate ? dayjs(defaultDate) : dayjs().startOf("day"),
   )
   const [manifest, setManifest] = useState<ManifestState>(initialManifestState)
   const [isPending, startTransition] = useTransition()
+  const [removingId, setRemovingId] = useState<string | null>(null)
 
   const totalCodAmount = useMemo(
     () => manifest.assignments.reduce((sum, assignment) => sum + (assignment.cod_amount ?? 0), 0),
@@ -93,6 +95,26 @@ export function PrinterManifestView({ riders, defaultDate, printedBy }: PrinterM
     })
   }
 
+  const handleRemoveAssignment = (assignmentId: string) => {
+    if (!selectedDate) return
+    startTransition(async () => {
+      try {
+        setRemovingId(assignmentId)
+        await removeAssignmentFromManifest(assignmentId)
+        setManifest((prev) => ({
+          ...prev,
+          assignments: prev.assignments.filter((item) => item.assignment_id !== assignmentId),
+        }))
+        toast.success("Shipment removed from today’s manifest.")
+      } catch (error: any) {
+        console.error("Failed to remove assignment:", error)
+        toast.error(error?.message || "Unable to remove shipment.")
+      } finally {
+        setRemovingId(null)
+      }
+    })
+  }
+
   const handleDownloadPdf = async () => {
     if (manifest.assignments.length === 0) {
       toast.error("Load assignments before downloading.")
@@ -121,6 +143,8 @@ export function PrinterManifestView({ riders, defaultDate, printedBy }: PrinterM
   }
 
   const selectedRider = riders.find((option) => option.rider_id === selectedRiderId)
+  const isToday = selectedDate ? selectedDate.isSame(dayjs(), "day") : false
+  const canRemoveToday = userRole === "supervisor" && isToday
 
   return (
     <LocalizationProvider dateAdapter={AdapterDayjs}>
@@ -207,19 +231,20 @@ export function PrinterManifestView({ riders, defaultDate, printedBy }: PrinterM
 
           <TableContainer component={Paper} variant="outlined">
             <Table size="small">
-              <TableHead>
-                <TableRow>
-                  <TableCell>#</TableCell>
-                  <TableCell>Consignee Name</TableCell>
-                  <TableCell>Address</TableCell>
-                  <TableCell>Tracking ID</TableCell>
-                  <TableCell align="right">COD Amount</TableCell>
-                  <TableCell>Phone</TableCell>
-                </TableRow>
-              </TableHead>
-              <TableBody>
-                {manifest.assignments.length === 0 ? (
-                  <TableRow>
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>#</TableCell>
+                      <TableCell>Consignee Name</TableCell>
+                      <TableCell>Address</TableCell>
+                      <TableCell>Tracking ID</TableCell>
+                      <TableCell align="right">COD Amount</TableCell>
+                      <TableCell>Phone</TableCell>
+                      {canRemoveToday && <TableCell align="right">Actions</TableCell>}
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {manifest.assignments.length === 0 ? (
+                      <TableRow>
                     <TableCell colSpan={6} align="center">
                       {isPending ? "Loading assignments…" : "No assignments loaded yet."}
                     </TableCell>
@@ -235,6 +260,18 @@ export function PrinterManifestView({ riders, defaultDate, printedBy }: PrinterM
                         {assignment.cod_amount ? assignment.cod_amount.toLocaleString("en-PK") : "0"}
                       </TableCell>
                       <TableCell>{assignment.consignee_phone}</TableCell>
+                      {canRemoveToday && (
+                        <TableCell align="right">
+                          <Button
+                            size="small"
+                            color="error"
+                            onClick={() => handleRemoveAssignment(assignment.assignment_id)}
+                            disabled={removingId === assignment.assignment_id}
+                          >
+                            {removingId === assignment.assignment_id ? "Removing..." : "Remove"}
+                          </Button>
+                        </TableCell>
+                      )}
                     </TableRow>
                   ))
                 )}

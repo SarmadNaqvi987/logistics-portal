@@ -35,6 +35,7 @@ export default async function PrinterDashboardPage() {
         riders={formattedRiders}
         defaultDate={new Date().toISOString().slice(0, 10)}
         printedBy={user.name}
+        userRole={user.role}
       />
     </Stack>
   )

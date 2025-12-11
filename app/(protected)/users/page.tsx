@@ -67,7 +67,7 @@ const Page = async () => {
     )
     .order("created_at", { ascending: false })
 
-  if (companyIdForFilter && user.role !== "supervisor" && user.role !== "super_admin") {
+  if (companyIdForFilter && user.role !== "supervisor") {
     usersQuery = usersQuery.eq("company_id", companyIdForFilter)
   }
 

@@ -6,7 +6,13 @@ import type { SelectChangeEvent } from "@mui/material"
 import { useRouter } from "next/navigation"
 import { useCompanySelection } from "./company-selection-context"
 
-export default function CompanyDropdown({ label = "Company" }: { label?: string }) {
+type CompanyDropdownProps = {
+  label?: string
+  showAllOption?: boolean
+  allLabel?: string
+}
+
+export default function CompanyDropdown({ label = "Company", showAllOption = false, allLabel = "All" }: CompanyDropdownProps) {
   const router = useRouter()
   const { availableCompanies, selectedCompanyId, setSelectedCompanyId, loading } = useCompanySelection()
   const [isChanging, startTransition] = useTransition()
@@ -18,7 +24,11 @@ export default function CompanyDropdown({ label = "Company" }: { label?: string 
   const handleChange = (event: SelectChangeEvent<string>) => {
     const value = event.target.value
     startTransition(() => {
-      setSelectedCompanyId(value || null)
+      if (value === "all") {
+        setSelectedCompanyId(null)
+      } else {
+        setSelectedCompanyId(value || null)
+      }
       router.refresh()
     })
   }
@@ -38,12 +48,17 @@ export default function CompanyDropdown({ label = "Company" }: { label?: string 
         <InputLabel id="company-dropdown-label">{label}</InputLabel>
         <Select
           labelId="company-dropdown-label"
-          value={selectedCompanyId ?? ""}
+          value={selectedCompanyId ?? (showAllOption ? "all" : "")}
           label={label}
           onChange={handleChange}
           disabled={loading || isChanging}
           displayEmpty
         >
+          {showAllOption && (
+            <MenuItem value="all">
+              {allLabel}
+            </MenuItem>
+          )}
           {availableCompanies.length === 0 ? (
             <MenuItem value="" disabled>
               {loading ? "Loading…" : "No company"}

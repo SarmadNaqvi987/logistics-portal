@@ -17,7 +17,11 @@ export function readSelectedCompanyIdFromDocument(): string | null {
   const [, rawValue] = cookieValue.split("=")
   const decoded = decodeURIComponent(rawValue ?? "")
 
-  return decoded || null
+  if (!decoded || decoded.toLowerCase() === "all") {
+    return null
+  }
+
+  return decoded
 }
 
 export function writeSelectedCompanyIdToDocument(value: string | null) {

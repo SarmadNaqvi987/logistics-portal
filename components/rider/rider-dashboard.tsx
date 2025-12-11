@@ -288,8 +288,8 @@ export function RiderDashboard({
           scheduledDate: selectedDateString,
         })
         toast.success("Shipment added to your assignments.")
+        setAddTrackingInput("")
         await refreshAssignments(selectedDateString)
-        closeDialog()
       } catch (error) {
         console.error("Failed to add shipment:", error)
         toast.error(error instanceof Error ? error.message : "Unable to add shipment.")

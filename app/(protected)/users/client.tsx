@@ -28,6 +28,7 @@ import { createUserOnServer } from "@/app/app/actions/users"
 import { adminResetUserPassword } from "@/app/app/actions/admin-password-reset"
 import type { SupervisorDashboardData } from "./dashboard-data"
 import { SupervisorReviewList } from "@/components/rider/supervisor-review-list"
+import CompanyDropdown from "@/components/company-selection/company-dropdown"
 
 import {
   Area,
@@ -258,14 +259,26 @@ export default function UsersPage({ usersData, companiesData, dashboardData, rid
   return (
     <Container maxWidth="xl">
       <Box sx={{ my: 4 }}>
-        <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 4 }}>
+        <Box
+          sx={{
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            mb: 4,
+            flexWrap: "wrap",
+            gap: 2,
+          }}
+        >
           <Typography variant="h4" component="h1" gutterBottom>
             {currentUser?.role === "supervisor" ? "Rider Management" : "User Management"}
           </Typography>
           {canManageUsers && (
-            <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreateDialogOpen(true)}>
-              Create New User
-            </Button>
+            <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap">
+              <CompanyDropdown label="Filter Company" />
+              <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreateDialogOpen(true)}>
+                Create New User
+              </Button>
+            </Stack>
           )}
         </Box>
 

@@ -1,4 +1,5 @@
 import { redirect } from "next/navigation"
+import dayjs from "dayjs"
 
 import { ensureRiderUserRecord, fetchRiderAssignmentsForDate, fetchRiderProfile } from "@/lib/riders-server"
 import { RiderDashboard } from "@/components/rider/rider-dashboard"
@@ -24,7 +25,8 @@ export default async function RiderHomePage({ searchParams }: RiderPageProps) {
     redirect("/rider/onboarding")
   }
 
-  const dateParam = searchParams?.date ?? new Date().toISOString().slice(0, 10)
+  const pakistanToday = dayjs().utcOffset(300).format("YYYY-MM-DD")
+  const dateParam = searchParams?.date ?? pakistanToday
   const assignments = await fetchRiderAssignmentsForDate(user.id, dateParam)
   const serverTime = new Date().toISOString()
 
