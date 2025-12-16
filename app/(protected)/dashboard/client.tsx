@@ -40,32 +40,32 @@ export default function DashboardPage({ invoice, sort, summary }: { invoice: Inv
     }
     window.location.search = params.toString();
   };
-      const fetchInvoices = async () => {
-        const companyId = selectedCompanyId ?? user?.company_id ?? null
+  const fetchInvoices = async () => {
+    const companyId = selectedCompanyId ?? user?.company_id ?? null
 
-        if (!companyId && user?.role !== "super_admin") {
-          toast.error("Select a company to view the summary.")
-          return
-        }
+    if (!companyId && user?.role !== "super_admin") {
+      toast.error("Select a company to view the summary.")
+      return
+    }
 
-        const params: Record<string, any> = {
-          start_date: startDate,
-          end_date: endDate,
-        }
+    const params: Record<string, any> = {
+      start_date: startDate,
+      end_date: endDate,
+    }
 
-        if (companyId) {
-          params.company_id = companyId
-        }
+    if (companyId) {
+      params.company_id = companyId
+    }
 
-        const { data, error } = await supabase.rpc("get_summary_data_by_date_range", params)
+    const { data, error } = await supabase.rpc("get_summary_data_by_date_range", params)
 
-        if (error) {
-          console.error("Error fetching filtered invoices:", error)
-        } else {
-          // setInvoices(data ||invoice);
-          console.log(data, "dat")
-        }
-      }
+    if (error) {
+      console.error("Error fetching filtered invoices:", error)
+    } else {
+      // setInvoices(data ||invoice);
+      console.log(data, "dat")
+    }
+  }
 
   const handleUploadExcel = async (data: { invoice: Invoice; orders: any[]; items: any[] }) => {
     try {
@@ -142,11 +142,11 @@ export default function DashboardPage({ invoice, sort, summary }: { invoice: Inv
                 <Stack direction="row" spacing={2} alignItems="center" flexWrap="wrap">
                   <CompanyDropdown showAllOption={user?.role === "super_admin"} />
                   <FormControl sx={{ flex: 1 }} >
-                    <InputLabel>Date Fillter</InputLabel>
+                    <InputLabel>Date Filter</InputLabel>
                     <Select value={sortOrder} onChange={handleSortChange} label="Sort by">
                       <MenuItem value="daily">Daily</MenuItem>
                       <MenuItem value="weekly">Weekly</MenuItem>
-                      <MenuItem value="monthly">Mounthly</MenuItem>
+                      <MenuItem value="monthly">Monthly</MenuItem>
                     </Select>
                   </FormControl>
                   <Button

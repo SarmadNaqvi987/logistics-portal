@@ -29,8 +29,9 @@ import {
     TableRow,
     TextField,
     Typography,
+    Divider,
 } from "@mui/material"
-import { AccountBalanceWallet as WalletIcon, Refresh as RefreshIcon } from "@mui/icons-material"
+import { AccountBalanceWallet as WalletIcon, Refresh as RefreshIcon, Visibility as VisibilityIcon } from "@mui/icons-material"
 import { DatePicker, LocalizationProvider } from "@mui/x-date-pickers"
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs"
 import { toast, Toaster } from "react-hot-toast"
@@ -90,6 +91,7 @@ export function CashCollectionsTab() {
     const [isLoading, startLoadingTransition] = useTransition()
 
     const [collectDialogOpen, setCollectDialogOpen] = useState(false)
+    const [isViewMode, setIsViewMode] = useState(false)
     const [selectedCollection, setSelectedCollection] = useState<CashCollection | null>(null)
     const [collectionItems, setCollectionItems] = useState<CollectionItem[]>([])
     const [amountInput, setAmountInput] = useState("")
@@ -136,9 +138,25 @@ export function CashCollectionsTab() {
     }, [loadRiders])
 
     const handleCollectClick = async (collection: CashCollection) => {
+        setIsViewMode(false)
         setSelectedCollection(collection)
         setAmountInput(collection.total_cod_amount.toString())
         setNotesInput("")
+
+        try {
+            const items = await fetchCollectionDetails(collection.id)
+            setCollectionItems(items)
+            setCollectDialogOpen(true)
+        } catch (error) {
+            toast.error("Failed to load collection details")
+        }
+    }
+
+    const handleViewClick = async (collection: CashCollection) => {
+        setIsViewMode(true)
+        setSelectedCollection(collection)
+        setAmountInput(collection.amount_collected.toString())
+        setNotesInput(collection.collection_notes || "")
 
         try {
             const items = await fetchCollectionDetails(collection.id)
@@ -300,6 +318,7 @@ export function CashCollectionsTab() {
                                     <TableCell>Collected By</TableCell>
                                     <TableCell>Collected At</TableCell>
                                     <TableCell align="center">Status</TableCell>
+                                    <TableCell align="center">Action</TableCell>
                                 </TableRow>
                             </TableHead>
                             <TableBody>
@@ -332,6 +351,16 @@ export function CashCollectionsTab() {
                                                     color={collection.status === "collected" ? "success" : "info"}
                                                     size="small"
                                                 />
+                                            </TableCell>
+                                            <TableCell align="center">
+                                                <Button
+                                                    variant="outlined"
+                                                    size="small"
+                                                    startIcon={<VisibilityIcon />}
+                                                    onClick={() => handleViewClick(collection)}
+                                                >
+                                                    View Details
+                                                </Button>
                                             </TableCell>
                                         </TableRow>
                                     ))
@@ -397,31 +426,64 @@ export function CashCollectionsTab() {
                                 </Table>
                             </TableContainer>
 
+                            {isViewMode && (
+                                <Stack spacing={2} sx={{ mt: 2 }}>
+                                    <Divider />
+                                    <Typography variant="subtitle2">Collection Details</Typography>
+                                    <Stack direction="row" spacing={3}>
+                                        <Box>
+                                            <Typography variant="caption" color="text.secondary">
+                                                Collected By
+                                            </Typography>
+                                            <Typography variant="body2">{selectedCollection?.collected_by || "—"}</Typography>
+                                        </Box>
+                                        <Box>
+                                            <Typography variant="caption" color="text.secondary">
+                                                Collected At
+                                            </Typography>
+                                            <Typography variant="body2">
+                                                {selectedCollection?.collected_at
+                                                    ? dayjs(selectedCollection.collected_at).format("DD MMM YYYY HH:mm")
+                                                    : "—"}
+                                            </Typography>
+                                        </Box>
+                                    </Stack>
+                                </Stack>
+                            )}
+
                             <TextField
-                                label="Amount Collected"
+                                label={isViewMode ? "Amount Collected" : "Amount to Collect"}
                                 type="number"
                                 value={amountInput}
                                 onChange={(e) => setAmountInput(e.target.value)}
                                 fullWidth
-                                required
-                                helperText={`Maximum: PKR ${selectedCollection?.total_cod_amount.toLocaleString("en-PK")}`}
+                                required={!isViewMode}
+                                disabled={isViewMode}
+                                helperText={
+                                    !isViewMode
+                                        ? `Maximum: PKR ${selectedCollection?.total_cod_amount.toLocaleString("en-PK")}`
+                                        : null
+                                }
                             />
 
                             <TextField
-                                label="Notes (Optional)"
+                                label="Notes"
                                 value={notesInput}
                                 onChange={(e) => setNotesInput(e.target.value)}
                                 multiline
                                 rows={3}
                                 fullWidth
+                                disabled={isViewMode}
                             />
                         </Stack>
                     </DialogContent>
                     <DialogActions>
-                        <Button onClick={() => setCollectDialogOpen(false)}>Cancel</Button>
-                        <Button onClick={handleCollectSubmit} variant="contained" disabled={isSubmitting}>
-                            {isSubmitting ? "Recording..." : "Record Collection"}
-                        </Button>
+                        <Button onClick={() => setCollectDialogOpen(false)}>{isViewMode ? "Close" : "Cancel"}</Button>
+                        {!isViewMode && (
+                            <Button onClick={handleCollectSubmit} variant="contained" disabled={isSubmitting}>
+                                {isSubmitting ? "Recording..." : "Record Collection"}
+                            </Button>
+                        )}
                     </DialogActions>
                 </Dialog>
             </Stack>

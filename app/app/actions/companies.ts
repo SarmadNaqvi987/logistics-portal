@@ -26,6 +26,41 @@ type UpdateCompanyStatusInput = {
   active: boolean
 }
 
+type UpdateCompanyInput = {
+  companyId: string
+  name: string
+  invoicePrefix?: string | null
+  orderPrefix?: string | null
+}
+
+export async function updateCompanyAction(input: UpdateCompanyInput) {
+  const authData = await getServerUser()
+  const user = authData?.user ?? null
+
+  if (!user || user.role !== "super_admin") {
+    throw new Error("Only super admins can update company details")
+  }
+
+  const { companyId, name, invoicePrefix, orderPrefix } = input
+
+  const { error } = await supabaseAdmin
+    .from("companies")
+    .update({
+      name,
+      invoice_prefix: invoicePrefix,
+      order_prefix: orderPrefix,
+      updated_at: new Date().toISOString(),
+    })
+    .eq("id", companyId)
+
+  if (error) {
+    console.error("Failed to update company", error)
+    throw new Error(error.message)
+  }
+
+  revalidatePath("/companies")
+}
+
 export async function createCompanyAction(input: CreateCompanyInput) {
   const authData = await getServerUser()
   const user = authData?.user ?? null

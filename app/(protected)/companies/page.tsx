@@ -22,7 +22,7 @@ export default async function CompaniesPage() {
     supabase.from("companies").select("*").order("created_at", { ascending: false }),
     supabase
       .from("users")
-      .select("id, name, email, role, active, company_id, created_at")
+      .select("id, name, email, role, active, company_id, created_at, memberships:user_companies(company_id)")
       .order("created_at", { ascending: false }),
   ])
 

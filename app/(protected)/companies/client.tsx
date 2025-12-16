@@ -40,11 +40,12 @@ import {
   Refresh as RefreshIcon,
   Visibility,
   VisibilityOff,
+  Edit as EditIcon,
 } from "@mui/icons-material"
 import { toast } from "react-hot-toast"
 
 import type { Company, User } from "@/types"
-import { assignCompanyAdminAction, createCompanyAction, updateCompanyStatusAction } from "@/app/app/actions/companies"
+import { assignCompanyAdminAction, createCompanyAction, updateCompanyStatusAction, updateCompanyAction } from "@/app/app/actions/companies"
 import UserFormDialog from "@/components/users/user-form-dialog"
 import { createUserOnServer } from "@/app/app/actions/users"
 import { supabase } from "@/lib/supabase"
@@ -107,6 +108,8 @@ export default function CompaniesClient({ companies, users }: CompaniesClientPro
   const [isPending, startTransition] = useTransition()
 
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
+  const [editDialogOpen, setEditDialogOpen] = useState(false)
+  const [editingCompany, setEditingCompany] = useState<Company | null>(null)
   const [assignDialog, setAssignDialog] = useState<AssignDialogState>({ open: false, companyId: null })
   const [assignUserDialog, setAssignUserDialog] = useState<AssignDialogState>({ open: false, companyId: null })
   const [createUserDialog, setCreateUserDialog] = useState<CreateUserDialogState>({ open: false, companyId: null })
@@ -134,11 +137,30 @@ export default function CompaniesClient({ companies, users }: CompaniesClientPro
   const usersByCompany = useMemo(() => {
     const map = new Map<string, User[]>()
     users.forEach((user) => {
-      const key = user.company_id ?? "unassigned"
-      if (!map.has(key)) {
-        map.set(key, [])
+      // Add based on primary company_id
+      const primaryKey = user.company_id ?? "unassigned"
+      if (!map.has(primaryKey)) {
+        map.set(primaryKey, [])
       }
-      map.get(key)!.push(user)
+      map.get(primaryKey)!.push(user)
+
+      // Add based on memberships
+      if (user.memberships && user.memberships.length > 0) {
+        user.memberships.forEach((membership) => {
+          const key = membership.company_id
+          // Avoid duplicates if primary company is same as membership (shouldn't happen ideally but good to be safe)
+          if (key !== primaryKey) {
+            if (!map.has(key)) {
+              map.set(key, [])
+            }
+            // Check if user is already in the list for this key to prevent duplicates
+            const list = map.get(key)!
+            if (!list.some(u => u.id === user.id)) {
+              list.push(user)
+            }
+          }
+        })
+      }
     })
     return map
   }, [users])
@@ -219,6 +241,41 @@ export default function CompaniesClient({ companies, users }: CompaniesClientPro
       } catch (error: any) {
         console.error(error)
         toast.error(error.message || "Failed to create company")
+      }
+    })
+  }
+
+  const handleEditClick = (company: Company) => {
+    setEditingCompany(company)
+    setCompanyName(company.name)
+    setInvoicePrefix(company.invoice_prefix || "")
+    setOrderPrefix(company.order_prefix || "")
+    setEditDialogOpen(true)
+  }
+
+  const handleUpdateCompany = () => {
+    if (!editingCompany) return
+    if (!companyName.trim()) {
+      toast.error("Company name is required")
+      return
+    }
+
+    startTransition(async () => {
+      try {
+        await updateCompanyAction({
+          companyId: editingCompany.id,
+          name: companyName,
+          invoicePrefix: invoicePrefix.trim() || null,
+          orderPrefix: orderPrefix.trim() || null,
+        })
+        toast.success("Company updated successfully")
+        setEditDialogOpen(false)
+        setEditingCompany(null)
+        clearCreateForm()
+        router.refresh()
+      } catch (error: any) {
+        console.error(error)
+        toast.error(error.message || "Failed to update company")
       }
     })
   }
@@ -482,6 +539,14 @@ export default function CompaniesClient({ companies, users }: CompaniesClientPro
                     <Stack direction="row" spacing={1} justifyContent="flex-end">
                       <Button
                         size="small"
+                        variant="outlined"
+                        startIcon={<EditIcon />}
+                        onClick={() => handleEditClick(company)}
+                      >
+                        Edit
+                      </Button>
+                      <Button
+                        size="small"
                         variant="contained"
                         startIcon={<PersonAddIcon />}
                         onClick={() => openCreateUserDialog(company.id)}
@@ -614,6 +679,55 @@ export default function CompaniesClient({ companies, users }: CompaniesClientPro
           <Button onClick={() => setCreateDialogOpen(false)}>Cancel</Button>
           <Button onClick={handleCreateCompany} variant="contained" disabled={isPending}>
             {isPending ? "Creating..." : "Create"}
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={editDialogOpen} onClose={() => setEditDialogOpen(false)} maxWidth="sm" fullWidth>
+        <DialogTitle>
+          Edit Company
+          <IconButton
+            aria-label="close"
+            onClick={() => setEditDialogOpen(false)}
+            sx={{ position: "absolute", right: 8, top: 8 }}
+          >
+            <CloseIcon />
+          </IconButton>
+        </DialogTitle>
+        <DialogContent dividers>
+          <Stack spacing={3} sx={{ mt: 1 }}>
+            <TextField
+              label="Company Name"
+              value={companyName}
+              onChange={(event) => setCompanyName(event.target.value)}
+              required
+            />
+            <TextField
+              label="Invoice Prefix"
+              value={invoicePrefix}
+              onChange={handleInvoicePrefixInputChange}
+              InputProps={{
+                endAdornment: <InputAdornment position="end">-INV-000000</InputAdornment>,
+              }}
+              helperText="Set the first 3 characters for invoice numbers; suffix remains -INV-000000."
+              inputProps={{ maxLength: 3 }}
+            />
+            <TextField
+              label="Order Prefix"
+              value={orderPrefix}
+              onChange={handleOrderPrefixInputChange}
+              InputProps={{
+                endAdornment: <InputAdornment position="end">-ORD-000000</InputAdornment>,
+              }}
+              helperText="Set the first 3 characters for order numbers; suffix remains -ORD-000000."
+              inputProps={{ maxLength: 3 }}
+            />
+          </Stack>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setEditDialogOpen(false)}>Cancel</Button>
+          <Button onClick={handleUpdateCompany} variant="contained" disabled={isPending}>
+            {isPending ? "Updating..." : "Update"}
           </Button>
         </DialogActions>
       </Dialog>

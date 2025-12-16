@@ -19,7 +19,7 @@ export default function InvoicesPage({ invoicesdata }: { invoicesdata: Invoice[]
     const { user } = useAuth()
     const { selectedCompanyId, availableCompanies } = useCompanySelection()
     const router = useRouter()
-    const [invoices, setInvoices] = useState<Invoice[]>(invoicesdata)
+    const invoices = invoicesdata
     const selectedCompany = availableCompanies.find((company) => company.id === selectedCompanyId)
     const currentCompany = selectedCompany ?? user?.company ?? null
     const selectedCompanyName = currentCompany?.name ?? null
@@ -27,26 +27,7 @@ export default function InvoicesPage({ invoicesdata }: { invoicesdata: Invoice[]
     const [uploadDialogOpen, setUploadDialogOpen] = useState(false)
     const [archiveDialogOpen, setArchiveDialogOpen] = useState(false)
 
-    //   useEffect(() => {
-    //     fetchInvoices()
-    //   }, [])
 
-    //   const fetchInvoices = async () => {
-    //     setLoading(true)
-    //     try {
-    //       
-    //         console.log("Invoices data:", data)
-    //       if (error) {
-    //         throw error
-    //       }
-
-    //       setInvoices(data as Invoice[])
-    //     } catch (error) {
-    //       console.error("Error fetching invoices:", error)
-    //     } finally {
-    //       setLoading(false)
-    //     }
-    //   }
 
     const handleUploadExcel = async (data: { invoice: Invoice; orders: any[]; items: any[] }) => {
         try {
