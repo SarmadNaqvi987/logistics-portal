@@ -274,7 +274,11 @@ export default function UsersPage({ usersData, companiesData, dashboardData, rid
           </Typography>
           {canManageUsers && (
             <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap">
-              <CompanyDropdown label="Filter Company" />
+              <CompanyDropdown
+                label="Filter Company"
+                showAllOption={currentUser?.role === "super_admin"}
+                allLabel="All Companies"
+              />
               <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreateDialogOpen(true)}>
                 Create New User
               </Button>

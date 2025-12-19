@@ -23,7 +23,7 @@ const Page = async () => {
     redirect("/dashboard")
   }
 
-  const selectedCompanyId = await readSelectedCompanyIdFromCookies().then((value) => value)
+  const selectedCompanyId = await readSelectedCompanyIdFromCookies()
   let membershipCompanies: Company[] = []
 
   if (user.role === "super_admin") {
@@ -58,7 +58,8 @@ const Page = async () => {
       ? null
       : selectedCompanyId ?? membershipCompanies[0]?.id ?? null
 
-  const companyIdForFilter = selectedCompanyId ?? defaultCompanyForFilter
+  const companyIdForFilter =
+    user.role === "super_admin" ? selectedCompanyId : selectedCompanyId ?? defaultCompanyForFilter
 
   let usersQuery = supabase
     .from("users")
@@ -67,7 +68,9 @@ const Page = async () => {
     )
     .order("created_at", { ascending: false })
 
-  if (companyIdForFilter && user.role !== "supervisor") {
+  const shouldFilterByCompany = Boolean(companyIdForFilter) && user.role !== "supervisor"
+
+  if (shouldFilterByCompany) {
     usersQuery = usersQuery.eq("company_id", companyIdForFilter)
   }
 

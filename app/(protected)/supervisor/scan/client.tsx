@@ -22,6 +22,9 @@ import {
 import { QrCodeScanner as QrCodeScannerIcon } from "@mui/icons-material"
 import { toast } from "react-hot-toast"
 import dayjs from "dayjs"
+import utc from "dayjs/plugin/utc"
+
+dayjs.extend(utc)
 
 import type { User } from "@/types"
 import { claimShipmentForRider } from "@/app/app/actions/rider-assignments"

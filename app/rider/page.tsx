@@ -1,5 +1,8 @@
 import { redirect } from "next/navigation"
 import dayjs from "dayjs"
+import utc from "dayjs/plugin/utc"
+
+dayjs.extend(utc)
 
 import { ensureRiderUserRecord, fetchRiderAssignmentsForDate, fetchRiderProfile } from "@/lib/riders-server"
 import { RiderDashboard } from "@/components/rider/rider-dashboard"
