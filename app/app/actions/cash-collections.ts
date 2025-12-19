@@ -20,6 +20,8 @@ type CashCollection = {
     company_id: string | null
     rider_name: string
     rider_email: string
+    cancelled_orders: number
+    reattempted_orders: number
 }
 
 type CollectionItem = {
@@ -31,6 +33,7 @@ type CollectionItem = {
     tracking_number: string
     consignee_name: string
     consignee_phone: string
+    status: string
 }
 
 export async function fetchPendingCollections(options?: {
@@ -95,6 +98,8 @@ export async function fetchPendingCollections(options?: {
         company_id: item.company_id,
         rider_name: item.rider?.name || 'Unknown',
         rider_email: item.rider?.email || '',
+        cancelled_orders: item.cancelled_orders || 0,
+        reattempted_orders: item.reattempted_orders || 0,
     })) as CashCollection[]
 }
 
@@ -167,7 +172,8 @@ export async function fetchCollectionDetails(collectionId: string) {
         .from('rider_cash_collection_items')
         .select(`
       *,
-      order:orders(tracking_id, tracking_number, consignee_name, consignee_phone)
+      order:orders(tracking_id, tracking_number, consignee_name, consignee_phone, status),
+      assignment:rider_assignments(status, status_locked_reason)
     `)
         .eq('collection_id', collectionId)
 
@@ -176,16 +182,29 @@ export async function fetchCollectionDetails(collectionId: string) {
         throw new Error('Unable to load collection details.')
     }
 
-    return (data || []).map((item: any) => ({
-        id: item.id,
-        assignment_id: item.assignment_id,
-        order_id: item.order_id,
-        cod_amount: item.cod_amount,
-        tracking_id: item.order?.tracking_id || '',
-        tracking_number: item.order?.tracking_number || '',
-        consignee_name: item.order?.consignee_name || '',
-        consignee_phone: item.order?.consignee_phone || '',
-    })) as CollectionItem[]
+    return (data || []).map((item: any) => {
+        let status = 'Unknown'
+        if (item.assignment?.status === 'completed') status = 'Delivered'
+        else if (item.assignment?.status === 'locked') {
+            if (item.assignment?.status_locked_reason?.includes('Cancel')) status = 'Cancelled'
+            else if (item.assignment?.status_locked_reason?.includes('Re Attempt')) status = 'Re Attempt'
+            else status = item.assignment?.status_locked_reason || 'Locked'
+        } else {
+            status = item.assignment?.status || 'Pending'
+        }
+
+        return {
+            id: item.id,
+            assignment_id: item.assignment_id,
+            order_id: item.order_id,
+            cod_amount: item.cod_amount,
+            tracking_id: item.order?.tracking_id || '',
+            tracking_number: item.order?.tracking_number || '',
+            consignee_name: item.order?.consignee_name || '',
+            consignee_phone: item.order?.consignee_phone || '',
+            status: status,
+        }
+    }) as CollectionItem[]
 }
 
 export async function recordCashCollection(options: {
@@ -279,4 +298,58 @@ export async function fetchRidersForFilter() {
     }
 
     return data || []
+}
+
+export async function updateAssignmentStatus(assignmentId: string, newStatus: string, reason?: string) {
+    const authData = await getServerUser()
+    const user = authData?.user ?? null
+
+    if (!assignmentId) {
+        throw new Error('Assignment ID is required.')
+    }
+
+    if (!user || !['supervisor', 'admin', 'super_admin'].includes(user.role)) {
+        throw new Error('Unauthorized.')
+    }
+
+    let updateData: any = {
+        updated_at: new Date().toISOString(),
+        completed_by: user.id,
+        completed_by_role: user.role
+    }
+
+    if (newStatus === 'Delivered') {
+        updateData.status = 'completed';
+        updateData.status_locked_reason = null;
+        updateData.status_locked_at = null;
+    } else if (newStatus === 'Cancelled') {
+        if (!reason) throw new Error('Reason is required for cancellation.')
+        updateData.status = 'locked';
+        updateData.status_locked_reason = reason;
+        updateData.status_locked_at = new Date().toISOString();
+    } else if (newStatus === 'Re Attempt') {
+        if (!reason) throw new Error('Reason is required for re-attempt.')
+        updateData.status = 'locked';
+        updateData.status_locked_reason = reason;
+        updateData.status_locked_at = new Date().toISOString();
+    } else {
+        throw new Error('Invalid status');
+    }
+
+    // Update the rider_assignments status
+    // The trigger 'trigger_update_cash_collection' on rider_assignments will handle the stats update
+    const { error: updateError } = await supabaseAdmin
+        .from('rider_assignments')
+        .update(updateData)
+        .eq('id', assignmentId)
+
+    if (updateError) {
+        console.error('Failed to update assignment status:', updateError)
+        throw new Error('Unable to update assignment status.')
+    }
+
+    // We should revalidate the collections page to reflect changes
+    revalidatePath('/supervisor/collections')
+
+    return { success: true }
 }

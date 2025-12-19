@@ -30,8 +30,15 @@ import {
     TextField,
     Typography,
     Divider,
+    IconButton,
+    Menu,
 } from "@mui/material"
-import { AccountBalanceWallet as WalletIcon, Refresh as RefreshIcon, Visibility as VisibilityIcon } from "@mui/icons-material"
+import {
+    AccountBalanceWallet as WalletIcon,
+    Refresh as RefreshIcon,
+    Visibility as VisibilityIcon,
+    Edit as EditIcon,
+} from "@mui/icons-material"
 import { DatePicker, LocalizationProvider } from "@mui/x-date-pickers"
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs"
 import { toast, Toaster } from "react-hot-toast"
@@ -39,9 +46,13 @@ import { toast, Toaster } from "react-hot-toast"
 import {
     fetchPendingCollections,
     fetchCollectionHistory,
+    // fetchCollectionDetails,
+    // recordCashCollection,
     fetchCollectionDetails,
     recordCashCollection,
     fetchRidersForFilter,
+    // fetchRidersForFilter,
+    updateAssignmentStatus,
 } from "@/app/app/actions/cash-collections"
 
 type CashCollection = {
@@ -59,6 +70,8 @@ type CashCollection = {
     company_id: string | null
     rider_name: string
     rider_email: string
+    cancelled_orders?: number
+    reattempted_orders?: number
 }
 
 type CollectionItem = {
@@ -70,6 +83,7 @@ type CollectionItem = {
     tracking_number: string
     consignee_name: string
     consignee_phone: string
+    status: string
 }
 
 type Rider = {
@@ -97,6 +111,31 @@ export function CashCollectionsTab() {
     const [amountInput, setAmountInput] = useState("")
     const [notesInput, setNotesInput] = useState("")
     const [isSubmitting, startSubmitTransition] = useTransition()
+    const [statusMenuAnchor, setStatusMenuAnchor] = useState<null | HTMLElement>(null)
+    const [selectedItemForStatusUpdate, setSelectedItemForStatusUpdate] = useState<CollectionItem | null>(null)
+    const [reasonDialogOpen, setReasonDialogOpen] = useState(false)
+    const [pendingStatus, setPendingStatus] = useState<string>("")
+    const [selectedReason, setSelectedReason] = useState<string>("")
+    const [customReason, setCustomReason] = useState("")
+
+    const CANCELLATION_REASONS = [
+        "Consignee refused",
+        "Wrong address",
+        "Duplicate order",
+        "Rider unavailable",
+        "Damaged Shipment",
+        "Open Shipment Refused",
+        "Other"
+    ]
+
+    const REATTEMPT_REASONS = [
+        "Consignee not available",
+        "Shop closed",
+        "Cash not ready",
+        "Call not answered",
+        "Address incomplete",
+        "Other"
+    ]
 
     const loadData = useCallback(() => {
         startLoadingTransition(async () => {
@@ -193,6 +232,65 @@ export function CashCollectionsTab() {
         })
     }
 
+    const handleStatusMenuOpen = (event: React.MouseEvent<HTMLElement>, item: CollectionItem) => {
+        setStatusMenuAnchor(event.currentTarget)
+        setSelectedItemForStatusUpdate(item)
+    }
+
+    const handleStatusMenuClose = () => {
+        setStatusMenuAnchor(null)
+        setSelectedItemForStatusUpdate(null)
+    }
+
+    const handleStatusUpdate = (newStatus: string) => {
+        if (!selectedItemForStatusUpdate) return
+        handleStatusMenuClose()
+
+        if (newStatus === "Delivered") {
+            // Directly update for Delivered
+            executeStatusUpdate(newStatus)
+        } else {
+            // Open reason dialog for Cancelled/ReAttempt
+            setPendingStatus(newStatus)
+            setSelectedReason("")
+            setCustomReason("")
+            setReasonDialogOpen(true)
+        }
+    }
+
+    const executeStatusUpdate = (status: string, reason?: string) => {
+        if (!selectedItemForStatusUpdate) return
+
+        startSubmitTransition(async () => {
+            try {
+                await updateAssignmentStatus(selectedItemForStatusUpdate.assignment_id, status, reason)
+                toast.success(`Order marked as ${status}`)
+
+                // Refresh items
+                if (selectedCollection) {
+                    const items = await fetchCollectionDetails(selectedCollection.id)
+                    setCollectionItems(items)
+                }
+
+                // Also refresh main list to update counts if needed
+                loadData()
+            } catch (error) {
+                console.error("Failed to update status:", error)
+                toast.error(error instanceof Error ? error.message : "Failed to update status")
+            }
+            setReasonDialogOpen(false)
+        })
+    }
+
+    const handleReasonSubmit = () => {
+        const finalReason = selectedReason === "Other" ? customReason : selectedReason
+        if (!finalReason) {
+            toast.error("Please provide a reason")
+            return
+        }
+        executeStatusUpdate(pendingStatus, finalReason)
+    }
+
     return (
         <LocalizationProvider dateAdapter={AdapterDayjs}>
             <Toaster position="top-center" />
@@ -252,6 +350,8 @@ export function CashCollectionsTab() {
                                     <TableCell>Rider Name</TableCell>
                                     <TableCell align="right">Total Orders</TableCell>
                                     <TableCell align="right">Delivered</TableCell>
+                                    <TableCell align="right">Cancelled</TableCell>
+                                    <TableCell align="right">Reattempt</TableCell>
                                     <TableCell align="right">Total Amount</TableCell>
                                     <TableCell align="center">Status</TableCell>
                                     <TableCell align="center">Action</TableCell>
@@ -284,6 +384,8 @@ export function CashCollectionsTab() {
                                             </TableCell>
                                             <TableCell align="right">{collection.total_orders}</TableCell>
                                             <TableCell align="right">{collection.delivered_orders}</TableCell>
+                                            <TableCell align="right">{collection.cancelled_orders || 0}</TableCell>
+                                            <TableCell align="right">{collection.reattempted_orders || 0}</TableCell>
                                             <TableCell align="right">PKR {collection.total_cod_amount.toLocaleString("en-PK")}</TableCell>
                                             <TableCell align="center">
                                                 <Chip label={collection.status} color="warning" size="small" />
@@ -400,6 +502,29 @@ export function CashCollectionsTab() {
                                                 PKR {selectedCollection?.total_cod_amount.toLocaleString("en-PK")}
                                             </Typography>
                                         </Stack>
+
+                                        <Divider sx={{ my: 1 }} />
+
+                                        <Stack direction="row" spacing={2} justifyContent="space-between">
+                                            <Chip
+                                                label={`Delivered: ${selectedCollection?.delivered_orders || 0}`}
+                                                color="success"
+                                                variant="outlined"
+                                                size="small"
+                                            />
+                                            <Chip
+                                                label={`Cancelled: ${selectedCollection?.cancelled_orders || 0}`}
+                                                color="error"
+                                                variant="outlined"
+                                                size="small"
+                                            />
+                                            <Chip
+                                                label={`Reattempt: ${selectedCollection?.reattempted_orders || 0}`}
+                                                color="warning"
+                                                variant="outlined"
+                                                size="small"
+                                            />
+                                        </Stack>
                                     </Stack>
                                 </CardContent>
                             </Card>
@@ -411,7 +536,9 @@ export function CashCollectionsTab() {
                                         <TableRow>
                                             <TableCell>Tracking</TableCell>
                                             <TableCell>Consignee</TableCell>
+                                            <TableCell>Status</TableCell>
                                             <TableCell align="right">COD Amount</TableCell>
+                                            <TableCell align="center">Action</TableCell>
                                         </TableRow>
                                     </TableHead>
                                     <TableBody>
@@ -419,12 +546,39 @@ export function CashCollectionsTab() {
                                             <TableRow key={item.id}>
                                                 <TableCell>{item.tracking_id || item.tracking_number}</TableCell>
                                                 <TableCell>{item.consignee_name}</TableCell>
+                                                <TableCell>
+                                                    <Chip
+                                                        label={item.status}
+                                                        size="small"
+                                                        color={
+                                                            item.status === 'Delivered' ? 'success' :
+                                                                item.status === 'Cancelled' ? 'error' :
+                                                                    item.status === 'Re Attempt' ? 'warning' : 'default'
+                                                        }
+                                                        variant="outlined"
+                                                    />
+                                                </TableCell>
                                                 <TableCell align="right">PKR {item.cod_amount.toLocaleString("en-PK")}</TableCell>
+                                                <TableCell align="center">
+                                                    <IconButton size="small" onClick={(e) => handleStatusMenuOpen(e, item)}>
+                                                        <EditIcon fontSize="small" />
+                                                    </IconButton>
+                                                </TableCell>
                                             </TableRow>
                                         ))}
                                     </TableBody>
                                 </Table>
                             </TableContainer>
+
+                            <Menu
+                                anchorEl={statusMenuAnchor}
+                                open={Boolean(statusMenuAnchor)}
+                                onClose={handleStatusMenuClose}
+                            >
+                                <MenuItem onClick={() => handleStatusUpdate("Delivered")}>Mark Delivered</MenuItem>
+                                <MenuItem onClick={() => handleStatusUpdate("Cancelled")}>Mark Cancelled</MenuItem>
+                                <MenuItem onClick={() => handleStatusUpdate("Re Attempt")}>Mark Re-Attempt</MenuItem>
+                            </Menu>
 
                             {isViewMode && (
                                 <Stack spacing={2} sx={{ mt: 2 }}>
@@ -485,8 +639,46 @@ export function CashCollectionsTab() {
                             </Button>
                         )}
                     </DialogActions>
-                </Dialog>
-            </Stack>
-        </LocalizationProvider>
+                    <Dialog open={reasonDialogOpen} onClose={() => setReasonDialogOpen(false)} maxWidth="xs" fullWidth>
+                        <DialogTitle>Reason for {pendingStatus}</DialogTitle>
+                        <DialogContent>
+                            <Stack spacing={2} sx={{ mt: 1 }}>
+                                <FormControl fullWidth>
+                                    <InputLabel>Select Reason</InputLabel>
+                                    <Select
+                                        value={selectedReason}
+                                        label="Select Reason"
+                                        onChange={(e) => setSelectedReason(e.target.value)}
+                                    >
+                                        {(pendingStatus === "Cancelled" ? CANCELLATION_REASONS : REATTEMPT_REASONS).map((reason) => (
+                                            <MenuItem key={reason} value={reason}>
+                                                {reason}
+                                            </MenuItem>
+                                        ))}
+                                    </Select>
+                                </FormControl>
+
+                                {selectedReason === "Other" && (
+                                    <TextField
+                                        label="Custom Reason"
+                                        value={customReason}
+                                        onChange={(e) => setCustomReason(e.target.value)}
+                                        multiline
+                                        rows={2}
+                                        fullWidth
+                                    />
+                                )}
+                            </Stack>
+                        </DialogContent>
+                        <DialogActions>
+                            <Button onClick={() => setReasonDialogOpen(false)}>Cancel</Button>
+                            <Button onClick={handleReasonSubmit} variant="contained" disabled={isSubmitting}>
+                                Confirm
+                            </Button>
+                        </DialogActions>
+                    </Dialog>
+                </Dialog >
+            </Stack >
+        </LocalizationProvider >
     )
 }

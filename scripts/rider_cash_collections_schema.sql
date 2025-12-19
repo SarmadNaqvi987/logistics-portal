@@ -19,6 +19,10 @@ CREATE TABLE IF NOT EXISTS rider_cash_collections (
   total_cod_amount DECIMAL(10, 2) NOT NULL DEFAULT 0,
   amount_collected DECIMAL(10, 2) NOT NULL DEFAULT 0,
   
+  -- Tracking Specifics
+  cancelled_orders INTEGER NOT NULL DEFAULT 0,
+  reattempted_orders INTEGER NOT NULL DEFAULT 0,
+  
   -- Collection Status
   status VARCHAR(20) NOT NULL DEFAULT 'pending',
   
@@ -91,9 +95,10 @@ DECLARE
   v_collection_id UUID;
   v_company_id UUID;
   v_cod_amount DECIMAL(10, 2);
+  v_scan_type VARCHAR(50);
 BEGIN
-  -- Only process when status changes to 'completed'
-  IF NEW.status = 'completed' AND (OLD.status IS NULL OR OLD.status != 'completed') THEN
+  -- Only process when status changes to 'completed' or 'locked'
+  IF (NEW.status = 'completed' OR NEW.status = 'locked') AND (OLD.status IS NULL OR OLD.status != NEW.status) THEN
     
     -- Get company_id from the order
     SELECT company_id INTO v_company_id
@@ -101,9 +106,21 @@ BEGIN
     WHERE id = NEW.order_id;
     
     -- Get COD amount from order
-    SELECT COALESCE(cod_amount, 0) INTO v_cod_amount
-    FROM orders
     WHERE id = NEW.order_id;
+
+    -- Determine the type of event based on the last scan
+    IF NEW.last_scan_event_id IS NOT NULL THEN
+        SELECT scan_type INTO v_scan_type
+        FROM rider_scan_events
+        WHERE id = NEW.last_scan_event_id;
+    ELSE
+         -- Fallback
+        IF NEW.status = 'completed' THEN
+            v_scan_type := 'complete';
+        ELSE
+             v_scan_type := 'unknown';
+        END IF;
+    END IF;
     
     -- Insert or update cash collection record
     INSERT INTO rider_cash_collections (
@@ -117,18 +134,24 @@ BEGIN
     )
     VALUES (
       NEW.rider_id,
-      NEW.scheduled_date,
+      CURRENT_DATE,
       v_company_id,
       1,
-      1,
-      v_cod_amount,
+      CASE WHEN v_scan_type = 'complete' THEN 1 ELSE 0 END,
+      CASE WHEN v_scan_type = 'complete' THEN v_cod_amount ELSE 0 END,
       'pending'
     )
     ON CONFLICT (rider_id, collection_date, company_id)
     DO UPDATE SET
       total_orders = rider_cash_collections.total_orders + 1,
-      delivered_orders = rider_cash_collections.delivered_orders + 1,
-      total_cod_amount = rider_cash_collections.total_cod_amount + v_cod_amount,
+      delivered_orders = rider_cash_collections.delivered_orders + 
+                         CASE WHEN v_scan_type = 'complete' THEN 1 ELSE 0 END,
+      cancelled_orders = rider_cash_collections.cancelled_orders + 
+                         CASE WHEN v_scan_type = 'cancelled' THEN 1 ELSE 0 END,
+      reattempted_orders = rider_cash_collections.reattempted_orders + 
+                           CASE WHEN v_scan_type = 'reattempt' THEN 1 ELSE 0 END,
+      total_cod_amount = rider_cash_collections.total_cod_amount + 
+                         CASE WHEN v_scan_type = 'complete' THEN v_cod_amount ELSE 0 END,
       updated_at = NOW()
     RETURNING id INTO v_collection_id;
     
@@ -143,7 +166,7 @@ BEGIN
       v_collection_id,
       NEW.id,
       NEW.order_id,
-      v_cod_amount
+      CASE WHEN v_scan_type = 'complete' THEN v_cod_amount ELSE 0 END
     )
     ON CONFLICT (assignment_id) DO NOTHING;
     
