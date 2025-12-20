@@ -18,7 +18,35 @@ const Page = async ({ searchParams }: { searchParams: Promise<{ sort?: string }>
   }
 
   const selectedCompanyId = await readSelectedCompanyIdFromCookies().then((value) => value)
-  const companyIdForFilter = selectedCompanyId ?? (user.role !== "super_admin" ? user.company_id : null)
+  let companyIdForFilter = selectedCompanyId
+
+  if (!companyIdForFilter) {
+    if (user.role === "super_admin") {
+      companyIdForFilter = null
+    } else {
+      // Fallback to user.company_id first
+      if (user.company_id) {
+        companyIdForFilter = user.company_id
+      } else {
+        // If no primary company_id, fetch from memberships and take the first one
+        const { data: memberships } = await supabase
+          .from("user_companies")
+          .select("company:companies!user_companies_company_id_fkey(id, name)")
+          .eq("user_id", user.id)
+
+        if (memberships) {
+          const companies = memberships
+            .map((m: any) => m.company)
+            .filter(Boolean)
+            .sort((a: any, b: any) => a.name.localeCompare(b.name))
+
+          if (companies.length > 0) {
+            companyIdForFilter = companies[0].id
+          }
+        }
+      }
+    }
+  }
 
   let invoicesQuery = supabase
     .from("invoices")
@@ -40,12 +68,12 @@ const Page = async ({ searchParams }: { searchParams: Promise<{ sort?: string }>
     company_id?: string | null
   } = {
     timeframe: sort,
-    company_id:null
+    company_id: null
   }
 
   if (companyIdForFilter) {
     summaryParams.timeframe = sort,
-    summaryParams.company_id = companyIdForFilter
+      summaryParams.company_id = companyIdForFilter
   }
 
   // if (user.role !== "super_admin" && user.company_id) {

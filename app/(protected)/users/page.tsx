@@ -61,28 +61,30 @@ const Page = async () => {
   const companyIdForFilter =
     user.role === "super_admin" ? selectedCompanyId : selectedCompanyId ?? defaultCompanyForFilter
 
-  let usersQuery = supabase
-    .from("users")
-    .select(
-      "*, company:companies!users_company_id_fkey(*), memberships:user_companies!user_companies_user_id_fkey(company_id)",
-    )
-    .order("created_at", { ascending: false })
+  let usersQuery = supabase.from("users")
 
   const shouldFilterByCompany = Boolean(companyIdForFilter) && user.role !== "supervisor"
 
   if (shouldFilterByCompany) {
-    usersQuery = usersQuery.eq("company_id", companyIdForFilter)
+    // Start with select including inner join to filter by membership
+    usersQuery = usersQuery
+      .select(
+        "*, company:companies!users_company_id_fkey(*), memberships:user_companies!user_companies_user_id_fkey!inner(company_id)",
+      )
+      .eq("memberships.company_id", companyIdForFilter)
+  } else {
+    usersQuery = usersQuery.select(
+      "*, company:companies!users_company_id_fkey(*), memberships:user_companies!user_companies_user_id_fkey(company_id)",
+    )
   }
+
+  usersQuery = usersQuery.order("created_at", { ascending: false })
 
   // Supervisors see only riders in their company
   if (user.role === "supervisor") {
     usersQuery = usersQuery.eq("role", "rider")
   }
 
-  // Super Admin should not see riders
-  if (user.role === "super_admin") {
-    usersQuery = usersQuery.neq("role", "rider")
-  }
 
   let usersData: (User & { company?: Company | null; memberships?: { company_id: string }[] })[] = []
 

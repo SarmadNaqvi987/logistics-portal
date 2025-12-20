@@ -539,7 +539,7 @@ export function RiderDashboard({
         </DialogContent>
         <DialogActions>
           <Button onClick={closeDialog}>Cancel</Button>
-          <Button onClick={handleAddShipment} variant="contained" disabled={isSubmitting}>
+          <Button onClick={() => handleAddShipment(addTrackingInput)} variant="contained" disabled={isSubmitting}>
             {isSubmitting ? "Adding..." : "Add to Route"}
           </Button>
         </DialogActions>
