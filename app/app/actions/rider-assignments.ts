@@ -561,7 +561,7 @@ export async function updateAssignmentStatus(options: {
 
   const { data: assignment, error: assignmentError } = await supabase
     .from("rider_assignments")
-    .select("id")
+    .select("id, order_id")
     .eq("id", assignmentId)
     .maybeSingle()
 
@@ -595,6 +595,49 @@ export async function updateAssignmentStatus(options: {
   if (updateError) {
     console.error("Failed to update assignment status:", updateError)
     throw new Error("Unable to update assignment status.")
+  }
+
+  // Sync to Orders
+  if (assignment.order_id) {
+    let orderStatus = null
+    let orderReason = null
+
+    if (status === 'completed') {
+      orderStatus = 'Delivered'
+    } else if (status === 'locked') {
+      const r = (reason || '').toLowerCase()
+      if (r.includes('cancel') || r.includes('fake') || r.includes('refused') || r.includes('duplicate') || r.includes('wrong')) {
+        orderStatus = 'Cancelled'
+        orderReason = reason
+      } else if (r.includes('return')) {
+        orderStatus = 'Returned'
+        orderReason = reason
+      } else {
+        orderStatus = 'Re-Attempt'
+        orderReason = reason
+      }
+    } else if (status === 'queued' || status === 'in_progress') {
+      orderStatus = 'Out for Delivery'
+    }
+
+    if (orderStatus) {
+      await supabase.from('orders').update({
+        status: orderStatus,
+        reason: orderReason,
+        updated_at: new Date().toISOString(),
+        // Update payment status?
+        // If Delivered, payment_status -> 'Paid' if COD?
+        // Maybe too aggressive. Keep it simple.
+      }).eq('id', assignment.order_id)
+
+      await supabase.from('status_history').insert({
+        id: crypto.randomUUID(),
+        order_id: assignment.order_id,
+        status: orderStatus,
+        created_at: new Date().toISOString(),
+        updated_by: user.id
+      })
+    }
   }
 
   return { success: true }

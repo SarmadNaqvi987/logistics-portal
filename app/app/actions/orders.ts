@@ -41,6 +41,55 @@ export async function updateOrderStatus(
   const { error } = await updateQuery
   if (error) throw error
 
+  // Sync to Rider Assignments
+  const { data: assignments } = await supabase
+    .from('rider_assignments')
+    .select('id, status')
+    .eq('order_id', orderId)
+    .order('scheduled_date', { ascending: false })
+    .limit(1)
+
+  if (assignments && assignments.length > 0) {
+    const assignment = assignments[0]
+    let assignStatus = null
+    let assignReason = null
+
+    if (status === 'Delivered') {
+      assignStatus = 'completed'
+    } else if (status === 'Cancelled') {
+      assignStatus = 'locked'
+      assignReason = reason || 'Cancelled via Order'
+    } else if (status === 'Re-Attempt') {
+      assignStatus = 'locked'
+      assignReason = reason || 'Re-Attempt via Order'
+    } else if (status === 'Returned') {
+      assignStatus = 'locked'
+      assignReason = reason || 'Returned via Order'
+    } else if (status === 'Out for Delivery') {
+      assignStatus = 'queued'
+    }
+
+    if (assignStatus) {
+      const assignUpdates: any = {
+        status: assignStatus,
+        updated_at: new Date().toISOString()
+      }
+
+      if (assignStatus === 'locked') {
+        assignUpdates.status_locked_at = new Date().toISOString()
+        assignUpdates.status_locked_reason = assignReason
+      } else {
+        // Reset lock if moving out of locked
+        assignUpdates.status_locked_at = null
+        assignUpdates.status_locked_reason = null
+      }
+
+      await supabase.from('rider_assignments')
+        .update(assignUpdates)
+        .eq('id', assignment.id)
+    }
+  }
+
   await supabase.from('status_history').insert({
     id: crypto.randomUUID(),
     order_id: orderId,
