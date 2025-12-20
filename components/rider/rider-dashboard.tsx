@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState, useTransition } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import dayjs, { type Dayjs } from "dayjs"
 import duration from "dayjs/plugin/duration"
-import { Add as AddIcon } from "@mui/icons-material"
+import { Add as AddIcon, ArrowBack, ArrowForward } from "@mui/icons-material"
 import {
   Box,
   Button,
@@ -122,13 +122,24 @@ export function RiderDashboard({
 
   const midnightCountdown = useMidnightCountdown(selectedDateString, getCurrentServerTime)
 
-  const nextAssignment = useMemo(
+  const pendingAssignments = useMemo(
     () =>
-      assignments.find(
+      assignments.filter(
         (assignment) => assignment.status !== "completed" && assignment.status !== "locked",
       ),
     [assignments],
   )
+
+  const [viewIndex, setViewIndex] = useState(0)
+
+  // Reset or adjust viewIndex when list changes
+  useEffect(() => {
+    if (viewIndex >= pendingAssignments.length) {
+      setViewIndex(Math.max(0, pendingAssignments.length - 1))
+    }
+  }, [pendingAssignments.length, viewIndex])
+
+  const activeAssignment = pendingAssignments[viewIndex]
 
   const completedCount = assignments.filter((assignment) => assignment.status === "completed").length
   const lockedCount = assignments.filter((assignment) => assignment.status === "locked").length
@@ -360,34 +371,53 @@ export function RiderDashboard({
           </Paper>
         ) : (
           <>
-            {nextAssignment && (
+            {activeAssignment && (
               <Paper variant="outlined" sx={{ p: 3, borderLeft: "4px solid", borderColor: "primary.main" }}>
                 <Stack spacing={1.5}>
-                  <Typography variant="subtitle1" fontWeight={600}>
-                    Next Ride • #{nextAssignment.sequence}
-                  </Typography>
+                  <Stack direction="row" justifyContent="space-between" alignItems="center">
+                    <Button
+                      size="small"
+                      onClick={() => setViewIndex(prev => Math.max(0, prev - 1))}
+                      disabled={viewIndex === 0}
+                      startIcon={<ArrowBack />}
+                    >
+                      Prev
+                    </Button>
+                    <Typography variant="subtitle1" fontWeight={600}>
+                      #{activeAssignment.sequence}
+                    </Typography>
+                    <Button
+                      size="small"
+                      onClick={() => setViewIndex(prev => Math.min(pendingAssignments.length - 1, prev + 1))}
+                      disabled={viewIndex === pendingAssignments.length - 1}
+                      endIcon={<ArrowForward />}
+                    >
+                      Next
+                    </Button>
+                  </Stack>
+
                   <Typography variant="body1" fontWeight={500}>
-                    {nextAssignment.order?.consignee_name ?? "Consignee"}
+                    {activeAssignment.order?.consignee_name ?? "Consignee"}
                   </Typography>
                   <Typography variant="body2" color="text.secondary">
-                    {nextAssignment.order?.consignee_address ?? "Address not available"}
+                    {activeAssignment.order?.consignee_address ?? "Address not available"}
                   </Typography>
-                  <Typography variant="body2">Phone: {nextAssignment.order?.consignee_phone ?? "—"}</Typography>
+                  <Typography variant="body2">Phone: {activeAssignment.order?.consignee_phone ?? "—"}</Typography>
                   <Typography variant="body2">
-                    Tracking: {nextAssignment.order?.tracking_id ?? nextAssignment.order?.tracking_number ?? "—"}
+                    Tracking: {activeAssignment.order?.tracking_id ?? activeAssignment.order?.tracking_number ?? "—"}
                   </Typography>
                   <Typography variant="body2">
-                    COD: PKR {(nextAssignment.order?.cod_amount ?? 0).toLocaleString("en-PK")}
+                    COD: PKR {(activeAssignment.order?.cod_amount ?? 0).toLocaleString("en-PK")}
                   </Typography>
 
                   <Stack direction={{ xs: "column", sm: "row" }} spacing={2} sx={{ mt: 1 }}>
-                    <Button variant="contained" onClick={() => openDialog("complete", nextAssignment)}>
+                    <Button variant="contained" onClick={() => openDialog("complete", activeAssignment)}>
                       Mark Delivered
                     </Button>
-                    <Button variant="outlined" color="error" onClick={() => openDialog("cancel", nextAssignment)}>
+                    <Button variant="outlined" color="error" onClick={() => openDialog("cancel", activeAssignment)}>
                       Cancel
                     </Button>
-                    <Button variant="outlined" color="warning" onClick={() => openDialog("reattempt", nextAssignment)}>
+                    <Button variant="outlined" color="warning" onClick={() => openDialog("reattempt", activeAssignment)}>
                       Flag for Reattempt
                     </Button>
                   </Stack>

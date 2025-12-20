@@ -53,15 +53,22 @@ export default function SupervisorScanPage({ riders }: SupervisorScanPageProps) 
 
     // Auto-focus input when rider is selected
     useEffect(() => {
-        if (selectedRiderId && inputRef.current) {
-            inputRef.current.focus()
-        }
         if (selectedRiderId) {
             loadTodayAssignments(selectedRiderId)
         } else {
             setTodayAssignments([])
         }
     }, [selectedRiderId])
+
+    // Ensure focus when rider is selected or pending state ends
+    useEffect(() => {
+        if (selectedRiderId && !isPending) {
+            // Slight delay to ensure DOM is ready and disabled state is cleared
+            setTimeout(() => {
+                inputRef.current?.focus()
+            }, 50)
+        }
+    }, [selectedRiderId, isPending])
 
     const loadTodayAssignments = async (riderId: string) => {
         setLoadingAssignments(true)
@@ -98,7 +105,7 @@ export default function SupervisorScanPage({ riders }: SupervisorScanPageProps) 
         }
     }
 
-    const handleScanSubmit = async (e?: React.FormEvent) => {
+    const handleScanSubmit = async (e?: React.SyntheticEvent) => {
         e?.preventDefault()
 
         if (!selectedRiderId) {
@@ -111,6 +118,10 @@ export default function SupervisorScanPage({ riders }: SupervisorScanPageProps) 
 
         // Clear input immediately for next scan
         setScanInput("")
+        // Use timeout to ensure focus happens after button click/event loop
+        setTimeout(() => {
+            inputRef.current?.focus()
+        }, 10)
 
         const tempId = crypto.randomUUID()
         const timestamp = dayjs().format("HH:mm:ss")
@@ -194,10 +205,13 @@ export default function SupervisorScanPage({ riders }: SupervisorScanPageProps) 
                                 value={scanInput}
                                 onChange={(e) => setScanInput(e.target.value)}
                                 onKeyDown={handleKeyDown}
+                                autoFocus
                                 disabled={!selectedRiderId || isPending}
                                 placeholder="Click here and scan..."
-                                InputProps={{
-                                    endAdornment: <QrCodeScannerIcon color="action" />,
+                                slotProps={{
+                                    input: {
+                                        endAdornment: <QrCodeScannerIcon color="action" />,
+                                    }
                                 }}
                                 helperText={!selectedRiderId ? "Select a rider to enable scanning" : "Press Enter to submit"}
                             />
@@ -206,7 +220,7 @@ export default function SupervisorScanPage({ riders }: SupervisorScanPageProps) 
                         <Button
                             variant="contained"
                             size="large"
-                            onClick={() => handleScanSubmit()}
+                            onClick={(e) => handleScanSubmit(e)}
                             disabled={!selectedRiderId || !scanInput.trim() || isPending}
                         >
                             Add Shipment
