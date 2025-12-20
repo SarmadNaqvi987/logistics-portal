@@ -245,6 +245,7 @@ export default async function RiderPerformancePage({
               endDateValue={endDateValue}
               selectedDay={selectedDay}
               riderId={riderId}
+              canEdit={true}
             />
           </Box>
         </Paper>

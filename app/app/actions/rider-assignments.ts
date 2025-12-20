@@ -541,8 +541,9 @@ export async function cancelRiderAssignment(options: {
 export async function updateAssignmentStatus(options: {
   assignmentId: string
   status: "queued" | "in_progress" | "completed" | "locked"
+  reason?: string
 }) {
-  const { assignmentId, status } = options
+  const { assignmentId, status, reason } = options
 
   if (!assignmentId) {
     throw new Error("Assignment ID is required.")
@@ -551,6 +552,8 @@ export async function updateAssignmentStatus(options: {
   const authData = await getServerUser()
   const user = authData?.user ?? null
   const supabase = authData?.supabase!
+
+  // ... (auth checks are good)
 
   if (!user || !["supervisor", "admin", "super_admin"].includes(user.role)) {
     throw new Error("Only supervisors or admins can update assignment statuses.")
@@ -578,7 +581,7 @@ export async function updateAssignmentStatus(options: {
 
   if (status === "locked") {
     updates.status_locked_at = new Date().toISOString()
-    updates.status_locked_reason = "Manually updated by supervisor"
+    updates.status_locked_reason = reason ?? "Manually updated by supervisor"
   } else {
     updates.status_locked_at = null
     updates.status_locked_reason = null

@@ -346,12 +346,13 @@ export function CashCollectionsTab() {
                         <Table>
                             <TableHead>
                                 <TableRow>
-                                    <TableCell>Date</TableCell>
+                                    <TableCell align="center">Date</TableCell>
                                     <TableCell>Rider Name</TableCell>
-                                    <TableCell align="right">Total Orders</TableCell>
-                                    <TableCell align="right">Delivered</TableCell>
-                                    <TableCell align="right">Cancelled</TableCell>
-                                    <TableCell align="right">Reattempt</TableCell>
+                                    <TableCell align="center">Total Orders</TableCell>
+                                    <TableCell align="center">Delivered</TableCell>
+                                    <TableCell align="center">Cancelled</TableCell>
+                                    <TableCell align="center">Reattempt</TableCell>
+                                    <TableCell align="center">Pending</TableCell>
                                     <TableCell align="right">Total Amount</TableCell>
                                     <TableCell align="center">Status</TableCell>
                                     <TableCell align="center">Action</TableCell>
@@ -360,20 +361,20 @@ export function CashCollectionsTab() {
                             <TableBody>
                                 {isLoading ? (
                                     <TableRow>
-                                        <TableCell colSpan={7} align="center">
+                                        <TableCell colSpan={10} align="center">
                                             Loading...
                                         </TableCell>
                                     </TableRow>
                                 ) : pendingCollections.length === 0 ? (
                                     <TableRow>
-                                        <TableCell colSpan={7} align="center">
+                                        <TableCell colSpan={10} align="center">
                                             No pending collections
                                         </TableCell>
                                     </TableRow>
                                 ) : (
                                     pendingCollections.map((collection) => (
                                         <TableRow key={collection.id}>
-                                            <TableCell>{dayjs(collection.collection_date).format("DD MMM YYYY")}</TableCell>
+                                            <TableCell align="center">{dayjs(collection.collection_date).format("DD MMM YYYY")}</TableCell>
                                             <TableCell>
                                                 <Typography variant="body2" fontWeight={500}>
                                                     {collection.rider_name}
@@ -382,10 +383,11 @@ export function CashCollectionsTab() {
                                                     {collection.rider_email}
                                                 </Typography>
                                             </TableCell>
-                                            <TableCell align="right">{collection.total_orders}</TableCell>
-                                            <TableCell align="right">{collection.delivered_orders}</TableCell>
-                                            <TableCell align="right">{collection.cancelled_orders || 0}</TableCell>
-                                            <TableCell align="right">{collection.reattempted_orders || 0}</TableCell>
+                                            <TableCell align="center">{collection.total_orders}</TableCell>
+                                            <TableCell align="center">{collection.delivered_orders}</TableCell>
+                                            <TableCell align="center">{collection.cancelled_orders || 0}</TableCell>
+                                            <TableCell align="center">{collection.reattempted_orders || 0}</TableCell>
+                                            <TableCell align="center">{collection.pending_orders || 0}</TableCell>
                                             <TableCell align="right">PKR {collection.total_cod_amount.toLocaleString("en-PK")}</TableCell>
                                             <TableCell align="center">
                                                 <Chip label={collection.status} color="warning" size="small" />
@@ -505,7 +507,7 @@ export function CashCollectionsTab() {
 
                                         <Divider sx={{ my: 1 }} />
 
-                                        <Stack direction="row" spacing={2} justifyContent="space-between">
+                                        <Stack direction="row" spacing={2} justifyContent="flex-start" flexWrap="wrap" rowGap={1}>
                                             <Chip
                                                 label={`Delivered: ${selectedCollection?.delivered_orders || 0}`}
                                                 color="success"
@@ -521,6 +523,12 @@ export function CashCollectionsTab() {
                                             <Chip
                                                 label={`Reattempt: ${selectedCollection?.reattempted_orders || 0}`}
                                                 color="warning"
+                                                variant="outlined"
+                                                size="small"
+                                            />
+                                            <Chip
+                                                label={`Pending: ${(selectedCollection?.total_orders || 0) - (selectedCollection?.delivered_orders || 0) - (selectedCollection?.cancelled_orders || 0) - (selectedCollection?.reattempted_orders || 0)}`}
+                                                color="default"
                                                 variant="outlined"
                                                 size="small"
                                             />

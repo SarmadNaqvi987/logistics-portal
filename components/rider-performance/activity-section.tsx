@@ -1,6 +1,6 @@
 "use client"
 
-import { useMemo } from "react"
+import { useMemo, useState, useTransition } from "react"
 import dayjs from "dayjs"
 import {
   Box,
@@ -16,7 +16,21 @@ import {
   TableRow,
   Typography,
   Paper,
+  IconButton,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  FormControl,
+  InputLabel,
+  Select,
+  MenuItem,
+  TextField,
 } from "@mui/material"
+import { Edit as EditIcon } from "@mui/icons-material"
+import { toast } from "react-hot-toast"
+
+import { updateAssignmentStatus } from "@/app/app/actions/rider-assignments"
 
 type AssignmentRecord = {
   id: string
@@ -39,6 +53,7 @@ type ActivitySectionProps = {
   endDateValue: string
   selectedDay: string | null
   riderId: string
+  canEdit: boolean
 }
 
 type DayGroup = {
@@ -47,7 +62,22 @@ type DayGroup = {
   reattempt: number
   cancelled: number
   total: number
+
 }
+
+const DEFAULT_REASON_OPTIONS = [
+  "Consignee not available",
+  "Address incomplete",
+  "Customer requested reattempt",
+  "Unable to contact",
+]
+
+const CANCEL_REASON_OPTIONS = [
+  "Reattempt",
+  "Fake Reason",
+  "Return Accepted",
+  "Reattempt with change address",
+]
 
 export default function ActivitySection({
   assignments,
@@ -55,7 +85,84 @@ export default function ActivitySection({
   endDateValue,
   selectedDay,
   riderId,
+  canEdit,
 }: ActivitySectionProps) {
+  const [editingAssignment, setEditingAssignment] = useState<AssignmentRecord | null>(null)
+  const [editStatus, setEditStatus] = useState<string>("")
+  const [editReasonOption, setEditReasonOption] = useState<string>("")
+  const [customReason, setCustomReason] = useState<string>("")
+  const [isUpdating, startTransition] = useTransition()
+
+  const handleEditClick = (assignment: AssignmentRecord) => {
+    setEditingAssignment(assignment)
+    setEditStatus(assignment.status)
+    const currentReason = assignment.status_locked_reason ?? ""
+    // We cannot easily determine if the existing reason came from the list or is custom.
+    // For editing existing ones, if it matches a list item we could pre-select it, but status context matters.
+    // Simplifying: Default to empty selection for list, set custom reason to current.
+    // User can re-select from list if needed.
+    setEditReasonOption("")
+    setCustomReason(currentReason)
+  }
+
+  const handleCloseEdit = () => {
+    setEditingAssignment(null)
+    setEditStatus("")
+    setEditReasonOption("")
+    setCustomReason("")
+  }
+
+  const handleSaveStatus = () => {
+    if (!editingAssignment) return
+
+    startTransition(async () => {
+      try {
+        let finalStatus = editStatus
+        let finalReason = ""
+
+        if (editStatus === "reattempt" || editStatus === "cancelled") {
+          finalReason = editReasonOption === "custom" ? customReason : editReasonOption
+          if (!finalReason) {
+            // If they selected nothing and custom is empty (or they selected nothing)
+            // Wait, if they select nothing in dropdown, finalReason is empty.
+            // We should probably enforce selection or default.
+            // But previously we defaulted if empty.
+            // Let's keep the logic simple: if empty here, the next blocks handle defaults for "Cancelled by supervisor" etc?
+            // No, the UI logic implies they must select something.
+            // But let's allow the fallbacks below to catch it if they don't select?
+            // Actually the `updateAssignmentStatus` logic below overrides it if empty.
+          }
+        }
+
+        // Map UI selections to DB status/reason
+        if (editStatus === "delivered") {
+          finalStatus = "completed"
+          finalReason = ""
+        } else if (editStatus === "cancelled") {
+          finalStatus = "locked"
+          if (!finalReason) finalReason = "Cancelled by supervisor"
+        } else if (editStatus === "reattempt") {
+          finalStatus = "locked"
+          if (!finalReason) finalReason = "Reattempt requested by supervisor"
+        } else if (editStatus === "queued") {
+          finalStatus = "queued"
+          finalReason = ""
+        }
+
+        await updateAssignmentStatus({
+          assignmentId: editingAssignment.id,
+          status: finalStatus as any,
+          reason: finalReason
+        })
+        toast.success("Status updated successfully")
+        handleCloseEdit()
+      } catch (error) {
+        console.error("Failed to update status:", error)
+        toast.error("Failed to update status")
+      }
+    })
+  }
+
   const grouped = useMemo(() => {
     const map = new Map<string, DayGroup>()
 
@@ -71,18 +178,30 @@ export default function ActivitySection({
           total: 0,
         }
 
-      const normalizedOrderStatus = (assignment.order?.status ?? "").toLowerCase()
-      const isDelivered = assignment.status === "completed" || normalizedOrderStatus.includes("delivered")
-      const isCancelled =
-        normalizedOrderStatus.includes("cancel") || normalizedOrderStatus.includes("return") || assignment.status === "cancelled"
+      const status = assignment.status
+      const reason = (assignment.status_locked_reason ?? "").toLowerCase()
+
+      const isDelivered = status === "completed"
       const isReattempt =
-        normalizedOrderStatus.includes("reattempt") ||
-        normalizedOrderStatus.includes("re attempt") ||
-        assignment.status === "locked"
+        status === "locked" &&
+        (reason.includes("reattempt") ||
+          reason.includes("not available") ||
+          reason.includes("incomplete") ||
+          reason.includes("contact") ||
+          reason.includes("later"))
+
+      const isCancelled =
+        status === "cancelled" ||
+        (status === "locked" &&
+          !isReattempt &&
+          (reason.includes("cancel") || reason.includes("return") || reason.includes("fake")))
+
+      // Default extra locked items to reattempt if not explicitly cancelled
+      const isOtherLocked = status === "locked" && !isReattempt && !isCancelled
 
       if (isDelivered) group.delivered += 1
       else if (isCancelled) group.cancelled += 1
-      else if (isReattempt) group.reattempt += 1
+      else if (isReattempt || isOtherLocked) group.reattempt += 1
 
       group.total += 1
       map.set(key, group)
@@ -115,8 +234,7 @@ export default function ActivitySection({
       const cod = assignment.order?.cod_amount ?? 0
       const date = dayjs(assignment.scheduled_date).format("YYYY-MM-DD")
       const status =
-        assignment.order?.status ??
-        (assignment.status_locked_reason ? `${assignment.status} (${assignment.status_locked_reason})` : assignment.status)
+        assignment.status_locked_reason ? `${assignment.status} (${assignment.status_locked_reason})` : assignment.status
 
       return [
         date,
@@ -207,32 +325,34 @@ export default function ActivitySection({
                   <TableCell>Tracking</TableCell>
                   <TableCell>Consignee</TableCell>
                   <TableCell>COD (PKR)</TableCell>
+                  {canEdit && <TableCell align="right">Action</TableCell>}
                 </TableRow>
               </TableHead>
               <TableBody>
                 {detailAssignments.map((assignment) => {
                   const tracking = assignment.order?.tracking_id ?? assignment.order?.tracking_number ?? "—"
                   const isToday = dayjs(assignment.scheduled_date).isSame(dayjs(), "day")
-                  const normalizedOrderStatus = (assignment.order?.status ?? "").toLowerCase()
+                  const reason = (assignment.status_locked_reason ?? "").toLowerCase()
 
                   let chipColor: "default" | "success" | "error" | "warning" = "default"
                   if (!isToday) {
-                    if (assignment.status === "completed" || normalizedOrderStatus.includes("delivered")) {
+                    if (assignment.status === "completed") {
                       chipColor = "success"
-                    } else if (normalizedOrderStatus.includes("cancel") || normalizedOrderStatus.includes("return")) {
-                      chipColor = "error"
                     } else if (
-                      normalizedOrderStatus.includes("reattempt") ||
-                      normalizedOrderStatus.includes("re attempt") ||
-                      assignment.status === "locked"
+                      assignment.status === "cancelled" ||
+                      (assignment.status === "locked" &&
+                        (reason.includes("cancel") || reason.includes("return") || reason.includes("fake")))
                     ) {
+                      chipColor = "error"
+                    } else if (assignment.status === "locked") {
                       chipColor = "warning"
                     }
                   }
 
                   const statusLabel =
-                    assignment.order?.status ??
-                    (assignment.status_locked_reason ? `${assignment.status} · ${assignment.status_locked_reason}` : assignment.status)
+                    assignment.status_locked_reason
+                      ? `${assignment.status} · ${assignment.status_locked_reason}`
+                      : assignment.status
 
                   return (
                     <TableRow key={assignment.id}>
@@ -243,6 +363,13 @@ export default function ActivitySection({
                       <TableCell>{tracking}</TableCell>
                       <TableCell>{assignment.order?.consignee_name ?? "—"}</TableCell>
                       <TableCell>{(assignment.order?.cod_amount ?? 0).toLocaleString("en-PK")}</TableCell>
+                      {canEdit && (
+                        <TableCell align="right">
+                          <IconButton size="small" onClick={() => handleEditClick(assignment)}>
+                            <EditIcon fontSize="small" />
+                          </IconButton>
+                        </TableCell>
+                      )}
                     </TableRow>
                   )
                 })}
@@ -259,6 +386,66 @@ export default function ActivitySection({
         <Typography variant="body2" color="text.secondary">
           Select a day to view all shipments for that date.
         </Typography>
+      )}
+      {canEdit && (
+        <Dialog open={Boolean(editingAssignment)} onClose={handleCloseEdit}>
+          <DialogTitle>Edit Shipment Status</DialogTitle>
+          <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 2, minWidth: 300 }}>
+            <FormControl fullWidth size="small">
+              <InputLabel>Status</InputLabel>
+              <Select
+                value={editStatus}
+                label="Status"
+                onChange={(e) => setEditStatus(e.target.value)}
+              >
+                <MenuItem value="queued">Queued (Reset)</MenuItem>
+                <MenuItem value="in_progress">In Progress</MenuItem>
+                <MenuItem value="delivered">Delivered</MenuItem>
+                <MenuItem value="reattempt">Reattempt</MenuItem>
+                <MenuItem value="cancelled">Cancelled</MenuItem>
+              </Select>
+            </FormControl>
+
+            {(editStatus === "reattempt" || editStatus === "cancelled") && (
+              <>
+                <FormControl fullWidth size="small">
+                  <InputLabel>Reason</InputLabel>
+                  <Select
+                    value={editReasonOption}
+                    label="Reason"
+                    onChange={(e) => setEditReasonOption(e.target.value)}
+                  >
+                    <MenuItem value="">
+                      <em>Select a reason</em>
+                    </MenuItem>
+                    {(editStatus === "reattempt" ? DEFAULT_REASON_OPTIONS : CANCEL_REASON_OPTIONS).map(
+                      (opt) => (
+                        <MenuItem key={opt} value={opt}>
+                          {opt}
+                        </MenuItem>
+                      ),
+                    )}
+                    <MenuItem value="custom">Other (enter custom reason)</MenuItem>
+                  </Select>
+                </FormControl>
+                {editReasonOption === "custom" && (
+                  <TextField
+                    label="Custom Reason"
+                    value={customReason}
+                    onChange={(e) => setCustomReason(e.target.value)}
+                    size="small"
+                    fullWidth
+                    multiline
+                  />
+                )}
+              </>
+            )}
+          </DialogContent>
+          <DialogActions>
+            <Button onClick={handleCloseEdit}>Cancel</Button>
+            <Button variant="contained" onClick={handleSaveStatus} disabled={isUpdating}>Save</Button>
+          </DialogActions>
+        </Dialog>
       )}
     </Stack>
   )

@@ -22,6 +22,7 @@ type CashCollection = {
     rider_email: string
     cancelled_orders: number
     reattempted_orders: number
+    pending_orders: number
 }
 
 type CollectionItem = {
@@ -51,56 +52,170 @@ export async function fetchPendingCollections(options?: {
 
     const { dateFrom, dateTo, riderId, companyId } = options || {}
 
-    let query = supabaseAdmin
+    // 1. Fetch Assignments for real-time coverage and stats
+    let assignmentsQuery = supabaseAdmin
+        .from('rider_assignments')
+        .select(`
+            rider_id,
+            scheduled_date,
+            status,
+            status_locked_reason,
+            order:orders(cod_amount),
+            rider:users!rider_assignments_rider_id_fkey(name, email, company_id)
+        `)
+
+    if (dateFrom) assignmentsQuery = assignmentsQuery.gte('scheduled_date', dateFrom)
+    if (dateTo) assignmentsQuery = assignmentsQuery.lte('scheduled_date', dateTo)
+    if (riderId) assignmentsQuery = assignmentsQuery.eq('rider_id', riderId)
+
+    const { data: assignments, error: assignmentsError } = await assignmentsQuery
+
+    if (assignmentsError) {
+        console.error('Failed to fetch assignments:', assignmentsError)
+        throw new Error('Unable to load assignments.')
+    }
+
+    // Filter by companyId in memory (since cross-table filtering can be complex)
+    const filteredAssignments = companyId
+        ? assignments.filter((a: any) => a.rider?.company_id === companyId)
+        : assignments
+
+    // 2. Group and Calculate Stats
+    const statsMap = new Map<string, any>()
+    const getKey = (rid: string, date: string) => `${rid}|${date}`
+
+    filteredAssignments.forEach((a: any) => {
+        const key = getKey(a.rider_id, a.scheduled_date)
+        if (!statsMap.has(key)) {
+            statsMap.set(key, {
+                rider_id: a.rider_id,
+                collection_date: a.scheduled_date,
+                rider_name: a.rider?.name || 'Unknown',
+                rider_email: a.rider?.email || '',
+                company_id: a.rider?.company_id,
+                total_orders: 0,
+                delivered_orders: 0,
+                cancelled_orders: 0,
+                reattempted_orders: 0,
+                total_cod_amount: 0
+            })
+        }
+
+        const stats = statsMap.get(key)
+        stats.total_orders++
+
+        if (a.status === 'completed') {
+            stats.delivered_orders++
+            stats.total_cod_amount += a.order?.cod_amount || 0
+        } else if (a.status === 'locked') {
+            const r = (a.status_locked_reason || '').toLowerCase()
+            if (r.includes('cancel') || r.includes('refused') || r.includes('wrong') || r.includes('fake') || r.includes('return') || r.includes('damage') || r.includes('duplicate')) {
+                stats.cancelled_orders++
+            } else {
+                stats.reattempted_orders++
+            }
+        }
+    })
+
+    // 3. Fetch Existing Collections
+    let collectionsQuery = supabaseAdmin
         .from('rider_cash_collections')
         .select(`
-      *,
-      rider:users!rider_cash_collections_rider_id_fkey(name, email)
-    `)
+             *,
+             rider:users!rider_cash_collections_rider_id_fkey(name, email)
+        `)
         .eq('status', 'pending')
         .order('collection_date', { ascending: false })
 
-    if (dateFrom) {
-        query = query.gte('collection_date', dateFrom)
-    }
+    if (dateFrom) collectionsQuery = collectionsQuery.gte('collection_date', dateFrom)
+    if (dateTo) collectionsQuery = collectionsQuery.lte('collection_date', dateTo)
+    if (riderId) collectionsQuery = collectionsQuery.eq('rider_id', riderId)
+    if (companyId) collectionsQuery = collectionsQuery.eq('company_id', companyId)
 
-    if (dateTo) {
-        query = query.lte('collection_date', dateTo)
-    }
+    const { data: collections, error: collectionsError } = await collectionsQuery
 
-    if (riderId) {
-        query = query.eq('rider_id', riderId)
-    }
-
-    if (companyId) {
-        query = query.eq('company_id', companyId)
-    }
-
-    const { data, error } = await query
-
-    if (error) {
-        console.error('Failed to fetch pending collections:', error)
+    if (collectionsError) {
+        console.error('Failed to fetch pending collections:', collectionsError)
         throw new Error('Unable to load pending collections.')
     }
 
-    return (data || []).map((item: any) => ({
-        id: item.id,
-        rider_id: item.rider_id,
-        collection_date: item.collection_date,
-        total_orders: item.total_orders,
-        delivered_orders: item.delivered_orders,
-        total_cod_amount: item.total_cod_amount,
-        amount_collected: item.amount_collected,
-        status: item.status,
-        collected_by: item.collected_by,
-        collected_at: item.collected_at,
-        collection_notes: item.collection_notes,
-        company_id: item.company_id,
-        rider_name: item.rider?.name || 'Unknown',
-        rider_email: item.rider?.email || '',
-        cancelled_orders: item.cancelled_orders || 0,
-        reattempted_orders: item.reattempted_orders || 0,
-    })) as CashCollection[]
+    // 4. Merge Data
+    const result: CashCollection[] = []
+    const processedKeys = new Set<string>()
+
+    // Use existing collections first (preserving IDs and notes)
+    collections.forEach((item: any) => {
+        const key = getKey(item.rider_id, item.collection_date)
+        processedKeys.add(key)
+
+        const stats = statsMap.get(key)
+        if (stats) {
+            const pending = stats.total_orders - stats.delivered_orders - stats.cancelled_orders - stats.reattempted_orders
+            result.push({
+                ...item,
+                rider_name: item.rider?.name || 'Unknown',
+                rider_email: item.rider?.email || '',
+                total_orders: stats.total_orders,
+                delivered_orders: stats.delivered_orders,
+                cancelled_orders: stats.cancelled_orders,
+                reattempted_orders: stats.reattempted_orders,
+                pending_orders: pending,
+                total_cod_amount: stats.total_cod_amount,
+            })
+        } else {
+            // Collection exists without assignments (unlikely but possible)
+            result.push({
+                id: item.id,
+                rider_id: item.rider_id,
+                collection_date: item.collection_date,
+                total_orders: item.total_orders || 0,
+                delivered_orders: item.delivered_orders || 0,
+                total_cod_amount: item.total_cod_amount || 0,
+                amount_collected: item.amount_collected || 0,
+                status: item.status,
+                collected_by: item.collected_by,
+                collected_at: item.collected_at,
+                collection_notes: item.collection_notes,
+                company_id: item.company_id,
+                rider_name: item.rider?.name || 'Unknown',
+                rider_email: item.rider?.email || '',
+                cancelled_orders: item.cancelled_orders || 0,
+                reattempted_orders: item.reattempted_orders || 0,
+                pending_orders: 0
+            })
+        }
+    })
+
+    // Add virtual collections for assignments without DB record
+    statsMap.forEach((stats, key) => {
+        if (!processedKeys.has(key)) {
+            const pending = stats.total_orders - stats.delivered_orders - stats.cancelled_orders - stats.reattempted_orders
+            // We use a virtual ID format: "virtual|<rider_id>|<date>"
+            const virtualId = `virtual|${stats.rider_id}|${stats.collection_date}`
+
+            result.push({
+                id: virtualId,
+                rider_id: stats.rider_id,
+                collection_date: stats.collection_date,
+                total_orders: stats.total_orders,
+                delivered_orders: stats.delivered_orders,
+                total_cod_amount: stats.total_cod_amount,
+                amount_collected: 0,
+                status: 'pending',
+                collected_by: null,
+                collected_at: null,
+                collection_notes: null,
+                company_id: stats.company_id || null,
+                rider_name: stats.rider_name,
+                rider_email: stats.rider_email,
+                cancelled_orders: stats.cancelled_orders,
+                reattempted_orders: stats.reattempted_orders,
+                pending_orders: pending
+            })
+        }
+    })
+
+    return result.sort((a, b) => b.collection_date.localeCompare(a.collection_date))
 }
 
 export async function fetchCollectionHistory(options?: {
@@ -168,40 +283,82 @@ export async function fetchCollectionDetails(collectionId: string) {
         throw new Error('Only supervisors and admins can view collection details.')
     }
 
-    const { data, error } = await supabaseAdmin
-        .from('rider_cash_collection_items')
-        .select(`
-      *,
-      order:orders(tracking_id, tracking_number, consignee_name, consignee_phone, status),
-      assignment:rider_assignments(status, status_locked_reason)
-    `)
-        .eq('collection_id', collectionId)
+    let riderId = ''
+    let collectionDate = ''
 
-    if (error) {
-        console.error('Failed to fetch collection details:', error)
-        throw new Error('Unable to load collection details.')
+    if (collectionId.startsWith('virtual|')) {
+        const parts = collectionId.split('|')
+        if (parts.length === 3) {
+            riderId = parts[1]
+            collectionDate = parts[2]
+        } else {
+            throw new Error('Invalid virtual collection ID')
+        }
+    } else {
+        // 1. Get collection metadata
+        const { data: collection, error: collectionError } = await supabaseAdmin
+            .from('rider_cash_collections')
+            .select('rider_id, collection_date')
+            .eq('id', collectionId)
+            .single()
+
+        if (collectionError || !collection) {
+            console.error('Failed to fetch collection metadata:', collectionError)
+            throw new Error('Collection not found.')
+        }
+        riderId = collection.rider_id
+        collectionDate = collection.collection_date
     }
 
-    return (data || []).map((item: any) => {
+    // 2. Fetch all assignments for this rider on this date
+    const { data, error } = await supabaseAdmin
+        .from('rider_assignments')
+        .select(`
+            id,
+            status,
+            status_locked_reason,
+            sequence,
+            order:orders(id, tracking_id, tracking_number, consignee_name, consignee_phone, status, cod_amount)
+        `)
+        .eq('rider_id', riderId)
+        .eq('scheduled_date', collectionDate)
+        .order('sequence', { ascending: true })
+
+    if (error) {
+        console.error('Failed to fetch assignments for collection:', error)
+        throw new Error('Unable to load assignments.')
+    }
+
+    // 3. Map to CollectionItem
+    return (data || []).map((assignment: any) => {
         let status = 'Unknown'
-        if (item.assignment?.status === 'completed') status = 'Delivered'
-        else if (item.assignment?.status === 'locked') {
-            if (item.assignment?.status_locked_reason?.includes('Cancel')) status = 'Cancelled'
-            else if (item.assignment?.status_locked_reason?.includes('Re Attempt')) status = 'Re Attempt'
-            else status = item.assignment?.status_locked_reason || 'Locked'
+        // Logic to determine display status
+        if (assignment.status === 'completed') {
+            status = 'Delivered'
+        } else if (assignment.status === 'locked') {
+            const reason = (assignment.status_locked_reason || '').toLowerCase()
+            if (reason.includes("cancel") || reason.includes("refused") || reason.includes("wrong") || reason.includes("fake") || reason.includes("return") || reason.includes("damage") || reason.includes("duplicate")) {
+                status = 'Cancelled'
+            } else {
+                status = 'Re Attempt'
+            }
+        } else if (assignment.status === 'queued') {
+            status = 'Queued'
+        } else if (assignment.status === 'in_progress') {
+            status = 'In Progress'
         } else {
-            status = item.assignment?.status || 'Pending'
+            status = assignment.status
         }
 
         return {
-            id: item.id,
-            assignment_id: item.assignment_id,
-            order_id: item.order_id,
-            cod_amount: item.cod_amount,
-            tracking_id: item.order?.tracking_id || '',
-            tracking_number: item.order?.tracking_number || '',
-            consignee_name: item.order?.consignee_name || '',
-            consignee_phone: item.order?.consignee_phone || '',
+            id: assignment.id, // Using assignment ID as unique key
+            assignment_id: assignment.id,
+            order_id: assignment.order?.id,
+            cod_amount: assignment.order?.cod_amount || 0,
+            tracking_id: assignment.order?.tracking_id || '',
+            tracking_number: assignment.order?.tracking_number || '',
+            consignee_name: assignment.order?.consignee_name || '',
+            consignee_phone: assignment.order?.consignee_phone || '',
             status: status,
         }
     }) as CollectionItem[]
@@ -229,29 +386,101 @@ export async function recordCashCollection(options: {
         throw new Error('Only supervisors and admins can record cash collections.')
     }
 
-    // Fetch the collection to verify total amount
-    const { data: collection, error: fetchError } = await supabaseAdmin
-        .from('rider_cash_collections')
-        .select('total_cod_amount, status')
-        .eq('id', collectionId)
-        .single()
+    let targetCollectionId = collectionId
+    let currentTotalCod = 0
 
-    if (fetchError || !collection) {
-        console.error('Failed to fetch collection:', fetchError)
-        throw new Error('Collection not found.')
+    if (collectionId.startsWith('virtual|')) {
+        const parts = collectionId.split('|')
+        if (parts.length !== 3) throw new Error('Invalid virtual ID')
+
+        const riderId = parts[1]
+        const collectionDate = parts[2]
+
+        // Fetch rider details (company)
+        const { data: riderData } = await supabaseAdmin
+            .from('users')
+            .select('company_id')
+            .eq('id', riderId)
+            .single()
+
+        // Calculate Total COD from completed assignments
+        const { data: assignments } = await supabaseAdmin
+            .from('rider_assignments')
+            .select(`status, order:orders(cod_amount)`)
+            .eq('rider_id', riderId)
+            .eq('scheduled_date', collectionDate)
+            .eq('status', 'completed')
+
+        const calculatedTotal = (assignments || []).reduce((sum, a: any) => sum + (a.order?.cod_amount || 0), 0)
+        currentTotalCod = calculatedTotal
+
+        // Try to insert new collection
+        const { data: newCollection, error: createError } = await supabaseAdmin
+            .from('rider_cash_collections')
+            .insert({
+                rider_id: riderId,
+                collection_date: collectionDate,
+                total_cod_amount: calculatedTotal,
+                amount_collected: 0,
+                status: 'pending',
+                company_id: riderData?.company_id,
+                total_orders: 0, // Triggers might update this, or we set defaults
+                delivered_orders: 0,
+                cancelled_orders: 0,
+                reattempted_orders: 0
+            })
+            .select()
+            .single()
+
+        if (createError) {
+            // Handle race condition: check if it exists
+            const { data: existing } = await supabaseAdmin
+                .from('rider_cash_collections')
+                .select('id, total_cod_amount, status')
+                .eq('rider_id', riderId)
+                .eq('collection_date', collectionDate)
+                .single()
+
+            if (existing) {
+                if (existing.status !== 'pending') throw new Error('Collection already processed.')
+                targetCollectionId = existing.id
+                currentTotalCod = existing.total_cod_amount
+            } else {
+                console.error('Create collection failed:', createError)
+                throw new Error('Unable to create collection record.')
+            }
+        } else {
+            targetCollectionId = newCollection.id
+        }
+
+    } else {
+        // Normal flow for existing collection
+        const { data: collection, error: fetchError } = await supabaseAdmin
+            .from('rider_cash_collections')
+            .select('id, total_cod_amount, status')
+            .eq('id', collectionId)
+            .single()
+
+        if (fetchError || !collection) {
+            console.error('Failed to fetch collection:', fetchError)
+            throw new Error('Collection not found.')
+        }
+
+        if (collection.status !== 'pending') {
+            throw new Error('This collection has already been processed.')
+        }
+
+        targetCollectionId = collection.id
+        currentTotalCod = collection.total_cod_amount
     }
 
-    if (collection.status !== 'pending') {
-        throw new Error('This collection has already been processed.')
-    }
-
-    if (amountCollected > collection.total_cod_amount) {
+    if (amountCollected > currentTotalCod) {
         throw new Error('Amount collected cannot exceed total COD amount.')
     }
 
     // Determine status based on amount
     let status: 'collected' | 'partial' = 'collected'
-    if (amountCollected < collection.total_cod_amount) {
+    if (amountCollected < currentTotalCod) {
         status = 'partial'
     }
 
@@ -265,7 +494,7 @@ export async function recordCashCollection(options: {
             collection_notes: notes || null,
             updated_at: new Date().toISOString(),
         })
-        .eq('id', collectionId)
+        .eq('id', targetCollectionId)
 
     if (updateError) {
         console.error('Failed to record cash collection:', updateError)
