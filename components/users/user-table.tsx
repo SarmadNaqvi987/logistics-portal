@@ -81,9 +81,9 @@ export default function UserTable({
     setPage(0)
   }
 
-  const handleEditClick = (user: User) => {
+  const handleEditClick = (user: User, userCompanies: string[]) => {
     if (!canManageUsers) return
-    setSelectedUser(user)
+    setSelectedUser({ ...user, memberships: userCompanies.map(c => ({ company_id: c })) })
     setEditDialogOpen(true)
   }
 
@@ -207,7 +207,7 @@ export default function UserTable({
                         {canManageUsers && (
                           <>
                             <Tooltip title="Edit User">
-                              <IconButton size="small" onClick={() => handleEditClick(user)} color="primary">
+                              <IconButton size="small" onClick={() => handleEditClick(user, userCompanies)} color="primary">
                                 <EditIcon fontSize="small" />
                               </IconButton>
                             </Tooltip>

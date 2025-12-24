@@ -65,6 +65,7 @@ export default function UserFormDialog({
     user?.memberships?.map((membership) => membership.company_id) ??
     (defaultCompanyId ? [defaultCompanyId] : []),
   )
+  console.log(selectedCompanyIds, user)
 
   useEffect(() => {
     setFormData({
@@ -77,9 +78,14 @@ export default function UserFormDialog({
     setErrors({})
     setShowPassword(false)
     setShowNewPassword(false)
-    setSelectedCompanyIds(
-      user?.memberships?.map((membership) => membership.company_id) ?? (defaultCompanyId ? [defaultCompanyId] : []),
-    )
+    let companyIds: string[] = []
+    if (user?.memberships) {
+      companyIds = user?.memberships?.map((membership) => membership.company_id)
+    }
+    if (user?.company_id) {
+      companyIds.push(user?.company_id)
+    }
+    setSelectedCompanyIds(companyIds.length > 0 ? Array.from(new Set(companyIds.filter(Boolean))) : defaultCompanyId ? [defaultCompanyId] : [])
   }, [user, defaultCompanyId, isEdit])
 
   const availableRoles: User["role"][] = useMemo(() => {

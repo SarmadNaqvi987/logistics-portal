@@ -72,10 +72,18 @@ const Page = async () => {
         "*, company:companies!users_company_id_fkey(*), memberships:user_companies!user_companies_user_id_fkey!inner(company_id)",
       )
       .eq("memberships.company_id", companyIdForFilter)
+      .neq("role", "super_admin")
+      .neq("role", "supervisor")
+      .neq("role", "printer")
+      .neq("role", "rider")
   } else {
     usersQuery = usersQuery.select(
       "*, company:companies!users_company_id_fkey(*), memberships:user_companies!user_companies_user_id_fkey(company_id)",
     )
+      .neq("role", "super_admin")
+      .neq("role", "supervisor")
+      .neq("role", "printer")
+      .neq("role", "rider")
   }
 
   usersQuery = usersQuery.order("created_at", { ascending: false })

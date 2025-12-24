@@ -527,7 +527,7 @@ export function CashCollectionsTab() {
                                                 size="small"
                                             />
                                             <Chip
-                                                label={`Pending: ${(selectedCollection?.total_orders || 0) - (selectedCollection?.delivered_orders || 0) - (selectedCollection?.cancelled_orders || 0) - (selectedCollection?.reattempted_orders || 0)}`}
+                                                label={`In Transit: ${(selectedCollection?.total_orders || 0) - (selectedCollection?.delivered_orders || 0) - (selectedCollection?.cancelled_orders || 0) - (selectedCollection?.reattempted_orders || 0)}`}
                                                 color="default"
                                                 variant="outlined"
                                                 size="small"
@@ -556,7 +556,7 @@ export function CashCollectionsTab() {
                                                 <TableCell>{item.consignee_name}</TableCell>
                                                 <TableCell>
                                                     <Chip
-                                                        label={item.status}
+                                                        label={item.status === 'Queued' ? 'In Transit' : item.status}
                                                         size="small"
                                                         color={
                                                             item.status === 'Delivered' ? 'success' :

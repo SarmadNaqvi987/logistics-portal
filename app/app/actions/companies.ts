@@ -124,13 +124,24 @@ export async function createCompanyAction(input: CreateCompanyInput) {
 
     adminUserId = createdUser.user.id
 
+    // Add to user_companies
+    const { error: membershipError } = await supabaseAdmin
+      .from("user_companies")
+      .insert({
+        user_id: createdUser.user.id,
+        company_id: company.id,
+      })
+
+    if (membershipError) {
+      console.error("Failed to create admin membership", membershipError)
+    }
+
     const { error: updateError } = await supabaseAdmin
       .from("users")
       .update({
         name,
         role: "admin",
         active: true,
-        company_id: company.id,
       })
       .eq("id", createdUser.user.id)
 
@@ -157,18 +168,32 @@ export async function assignCompanyAdminAction({ companyId, userId }: AssignComp
     throw new Error("Only super admins can assign company admins")
   }
 
+  // Update user role
   const { error } = await supabaseAdmin
     .from("users")
     .update({
       role: "admin",
-      company_id: companyId,
       active: true,
     })
     .eq("id", userId)
 
   if (error) {
-    console.error("Failed to assign admin to company", error)
+    console.error("Failed to update user role", error)
     throw new Error(error.message)
+  }
+
+  // Add to user_companies
+  const { error: membershipError } = await supabaseAdmin
+    .from("user_companies")
+    .upsert(
+      { user_id: userId, company_id: companyId },
+      { onConflict: 'user_id, company_id', ignoreDuplicates: true }
+    )
+    .select()
+
+  if (membershipError) {
+    console.error("Failed to create admin membership", membershipError)
+    throw new Error(membershipError.message)
   }
 
   revalidatePath("/companies")

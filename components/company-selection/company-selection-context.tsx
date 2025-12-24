@@ -50,6 +50,7 @@ export function CompanySelectionProvider({
           if (error) throw error
           companies = (data ?? []) as Company[]
         } else {
+          // 1) linked companies
           const { data: links, error } = await supabase
             .from("user_companies")
             .select("company:companies!user_companies_company_id_fkey(*)")
@@ -57,10 +58,26 @@ export function CompanySelectionProvider({
 
           if (error) throw error
 
-          companies = (links ?? [])
-            .map((link) => link.company)
-            .filter((company): company is Company => Boolean(company) && company.active === true)
-          companies.sort((a, b) => a.name.localeCompare(b.name))
+          // 2) primary company from users.company_id
+          const { data: userComany, error: err } = await supabase
+            .from("users")
+            .select("company:users_company_id_fkey(*)")
+            .eq("id", user.id)
+            .maybeSingle()
+
+          if (err) throw err
+
+          // 3) de-dupe + active filter
+          const byId = new Map<string, Company>()
+
+          for (const c of (links ?? []).map(l => l.company).filter(Boolean) as Company[]) {
+            if (c.active) byId.set(c.id, c)
+          }
+
+          const userCompany = userComany?.company as Company | null | undefined
+          if (userCompany?.active) byId.set(userCompany.id, userCompany)
+
+          companies = Array.from(byId.values()).sort((a, b) => a.name.localeCompare(b.name))
         }
 
         if (isCancelled) return
