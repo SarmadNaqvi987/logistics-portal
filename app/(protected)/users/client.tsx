@@ -177,6 +177,9 @@ export default function UsersPage({ usersData, companiesData, dashboardData, rid
 
   const handleEditUser = async (userData: Partial<User>, password?: string, companyIds?: string[]) => {
     try {
+      if (!userData.id) {
+        throw new Error("User ID is required for editing")
+      }
       const normalizedCompanyIds = normalizeCompanyIds(companyIds)
       const targetCompanyId = resolveCompanyId(userData, normalizedCompanyIds)
 
@@ -418,6 +421,7 @@ export default function UsersPage({ usersData, companiesData, dashboardData, rid
                 canViewPerformance={Boolean(
                   currentUser && ["supervisor", "admin", "super_admin"].includes(currentUser.role),
                 )}
+                currentUserId={currentUser?.id}
               />
             )}
 

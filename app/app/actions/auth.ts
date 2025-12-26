@@ -37,6 +37,17 @@ export async function serverSignIn(email: string, password: string) {
       if (!userFetchError && userRecord) {
         appUser = userRecord as User
 
+        if (!appUser.active) {
+          return {
+            error: {
+              message: "Your account has been suspended.",
+              code: "account_suspended",
+              status: 403,
+            },
+            data: null,
+          }
+        }
+
         if (appUser.role === "rider") {
           redirectTo = "/rider"
         } else if (appUser.role === "printer") {

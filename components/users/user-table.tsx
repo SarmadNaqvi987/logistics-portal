@@ -42,6 +42,7 @@ interface UserTableProps {
   canManageUsers?: boolean
   canToggleActive?: boolean
   canViewPerformance?: boolean
+  currentUserId?: string
 }
 
 export default function UserTable({
@@ -56,6 +57,7 @@ export default function UserTable({
   canManageUsers = true,
   canToggleActive = false,
   canViewPerformance = false,
+  currentUserId,
 }: UserTableProps) {
   const [page, setPage] = useState(0)
   const [rowsPerPage, setRowsPerPage] = useState(10)
@@ -223,16 +225,18 @@ export default function UserTable({
                             </Tooltip>
                           </>
                         )}
-                        {canToggleActive && user.role === "rider" && (
+                        {canToggleActive && (
                           <Tooltip title={user.active ? "Suspend login" : "Restore login"}>
-                            <IconButton
-                              size="small"
-                              onClick={() => handleToggleActiveClick(user)}
-                              color="error"
-                              disabled={activeToggleId === user.id}
-                            >
-                              <BlockIcon fontSize="small" />
-                            </IconButton>
+                            <span>
+                              <IconButton
+                                size="small"
+                                onClick={() => handleToggleActiveClick(user)}
+                                color="error"
+                                disabled={activeToggleId === user.id || user.id === currentUserId}
+                              >
+                                <BlockIcon fontSize="small" />
+                              </IconButton>
+                            </span>
                           </Tooltip>
                         )}
                         {canViewPerformance && user.role === "rider" && (

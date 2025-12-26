@@ -14,7 +14,7 @@ export default function RiderLoginPage() {
   const [loading, setLoading] = useState(false)
 
   const redirectTo = useMemo(() => {
-    const origin ='https://www.ajnlogistics.com'
+    const origin = 'https://www.ajnlogistics.com'
     if (!origin) {
       return undefined
     }
@@ -89,9 +89,9 @@ export default function RiderLoginPage() {
           {loading ? "Connecting…" : "Continue with Google"}
         </Button>
 
-        <Button variant="text" color="inherit" onClick={handleBackToPortal}>
+        {/* <Button variant="text" color="inherit" onClick={handleBackToPortal}>
           Back to admin portal
-        </Button>
+        </Button> */}
       </Stack>
     </Paper>
   )
