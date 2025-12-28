@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, useTransition } from "react"
 import { useRouter } from "next/navigation"
 import dayjs, { type Dayjs } from "dayjs"
+import isSameOrAfter from "dayjs/plugin/isSameOrAfter"
 import {
     Box,
     Button,
@@ -52,8 +53,10 @@ import {
     recordCashCollection,
     fetchRidersForFilter,
     // fetchRidersForFilter,
-    updateAssignmentStatus,
 } from "@/app/app/actions/cash-collections"
+import { updateAssignmentStatus, removeAssignment } from "@/app/app/actions/rider-assignments"
+
+dayjs.extend(isSameOrAfter)
 
 type CashCollection = {
     id: string
@@ -94,6 +97,7 @@ type Rider = {
 
 export function CashCollectionsTab() {
     const router = useRouter()
+    const [isPending, startTransition] = useTransition()
     const [activeTab, setActiveTab] = useState(0)
     const [dateFrom, setDateFrom] = useState<Dayjs | null>(dayjs().subtract(7, "days"))
     const [dateTo, setDateTo] = useState<Dayjs | null>(dayjs())
@@ -261,9 +265,29 @@ export function CashCollectionsTab() {
     const executeStatusUpdate = (status: string, reason?: string) => {
         if (!selectedItemForStatusUpdate) return
 
+        let apiStatus: "completed" | "locked" | "queued" = "completed"
+        let apiReason = reason || ""
+
+        if (status === "Delivered") {
+            apiStatus = "completed"
+        } else if (status === "Cancelled") {
+            apiStatus = "locked"
+            if (!apiReason.toLowerCase().match(/cancel|refused|fake|duplicate|wrong/)) {
+                apiReason = `Cancelled: ${apiReason}`
+            }
+        } else if (status === "Re Attempt" || status === "Re-Attempt") {
+            apiStatus = "locked"
+        } else {
+            apiStatus = "completed"
+        }
+
         startSubmitTransition(async () => {
             try {
-                await updateAssignmentStatus(selectedItemForStatusUpdate.assignment_id, status, reason)
+                await updateAssignmentStatus({
+                    assignmentId: selectedItemForStatusUpdate.assignment_id,
+                    status: apiStatus,
+                    reason: apiReason
+                })
                 toast.success(`Order marked as ${status}`)
 
                 // Refresh items
@@ -289,6 +313,25 @@ export function CashCollectionsTab() {
             return
         }
         executeStatusUpdate(pendingStatus, finalReason)
+    }
+
+    const handleDeleteAssignment = (assignmentId: string) => {
+        if (!confirm("Are you sure you want to remove this package? It will be returned to the pool.")) return
+
+        startTransition(async () => {
+            try {
+                await removeAssignment(assignmentId)
+                toast.success("Assignment removed successfully")
+                if (selectedCollection) {
+                    loadData()
+                    const data = await fetchCollectionDetails(selectedCollection.id)
+                    setCollectionItems(data)
+                }
+            } catch (error: any) {
+                console.error("Failed to remove assignment:", error)
+                toast.error(error.message || "Failed to remove assignment")
+            }
+        })
     }
 
     return (
@@ -568,9 +611,16 @@ export function CashCollectionsTab() {
                                                 </TableCell>
                                                 <TableCell align="right">PKR {item.cod_amount.toLocaleString("en-PK")}</TableCell>
                                                 <TableCell align="center">
-                                                    <IconButton size="small" onClick={(e) => handleStatusMenuOpen(e, item)}>
-                                                        <EditIcon fontSize="small" />
-                                                    </IconButton>
+                                                    <Stack direction="row" justifyContent="center">
+                                                        <IconButton size="small" onClick={(e) => handleStatusMenuOpen(e, item)}>
+                                                            <EditIcon fontSize="small" />
+                                                        </IconButton>
+                                                        {dayjs(selectedCollection?.collection_date).isSameOrAfter(dayjs(), 'day') && (
+                                                            <IconButton size="small" color="error" onClick={() => handleDeleteAssignment(item.id)}>
+                                                                <DeleteIcon fontSize="small" />
+                                                            </IconButton>
+                                                        )}
+                                                    </Stack>
                                                 </TableCell>
                                             </TableRow>
                                         ))}

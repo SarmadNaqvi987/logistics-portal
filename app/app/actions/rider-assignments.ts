@@ -642,3 +642,62 @@ export async function updateAssignmentStatus(options: {
 
   return { success: true }
 }
+
+export async function removeAssignment(assignmentId: string) {
+  if (!assignmentId) throw new Error("Assignment ID is required.")
+
+  const authData = await getServerUser()
+  const user = authData?.user ?? null
+  const supabase = authData?.supabase!
+
+  if (!user || !["supervisor", "admin", "super_admin"].includes(user.role)) {
+    throw new Error("Only supervisors or admins can remove assignments.")
+  }
+
+  const { data: assignment, error: fetchError } = await supabase
+    .from("rider_assignments")
+    .select("id, order_id, scheduled_date")
+    .eq("id", assignmentId)
+    .single()
+
+  if (fetchError || !assignment) {
+    throw new Error("Assignment not found.")
+  }
+
+  // Validate Date (Today or Future)
+  const today = new Date().toISOString().split('T')[0]
+  if (assignment.scheduled_date < today) {
+    throw new Error("Cannot remove past assignments.")
+  }
+
+  // Delete Assignment
+  const { error: deleteError } = await supabase
+    .from("rider_assignments")
+    .delete()
+    .eq("id", assignmentId)
+
+  if (deleteError) {
+    console.error("Failed to delete assignment:", deleteError)
+    throw new Error("Failed to remove assignment.")
+  }
+
+  // Reset Order Status
+  if (assignment.order_id) {
+    await supabase.from("orders").update({
+      status: "In Transit",
+      updated_at: new Date().toISOString(),
+      reason: null
+    }).eq("id", assignment.order_id)
+
+    await supabase.from("status_history").insert({
+      id: crypto.randomUUID(),
+      order_id: assignment.order_id,
+      status: "In Transit",
+      created_at: new Date().toISOString(),
+      updated_by: user.id
+    })
+  }
+
+  revalidatePath('/rider')
+  return { success: true }
+}
