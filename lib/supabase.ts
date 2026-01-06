@@ -6,17 +6,6 @@ import type { Database } from "@/lib/database.types"
 // Check if environment variables are defined
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-const supabaseServiceKey = process.env.NEXT_PUBLIC_SUPABASE_SERVICE_ROLE_KEY
-
-// Validate environment variables
-if (!supabaseUrl) {
-  console.error("Missing environment variable: NEXT_PUBLIC_SUPABASE_URL")
-}
-
-if (!supabaseAnonKey) {
-  console.error("Missing environment variable: NEXT_PUBLIC_SUPABASE_ANON_KEY")
-}
-
 const clientOptions = {
   auth: {
     flowType: "pkce",
@@ -30,9 +19,6 @@ export const supabase = createBrowserClient<Database>(
   supabaseAnonKey ?? "",
   clientOptions
 )
-
-// Create a Supabase admin client with the service role key for server-side operations
-export const supabaseAdmin = supabaseServiceKey ? createClient(supabaseUrl || "", supabaseServiceKey) : supabase // Fallback to regular client if service key is not available
 
 // Helper function to get user session
 export async function getUserSession() {

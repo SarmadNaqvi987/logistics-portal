@@ -1,7 +1,8 @@
 "use client"
 
 import { useEffect, useRef, useState } from "react"
-import { Box, Typography } from "@mui/material"
+import { Box, Typography, CircularProgress } from "@mui/material"
+import { Html5Qrcode } from "html5-qrcode"
 
 type RiderQrScannerProps = {
   active: boolean
@@ -10,88 +11,80 @@ type RiderQrScannerProps = {
 }
 
 export function RiderQrScanner({ active, onScan, onError }: RiderQrScannerProps) {
-  const videoRef = useRef<HTMLVideoElement>(null)
   const [statusMessage, setStatusMessage] = useState<string>("")
   const [initializing, setInitializing] = useState(false)
+  const [hasError, setHasError] = useState(false)
+  const scannerRef = useRef<Html5Qrcode | null>(null)
+  const containerId = "qr-reader"
 
   useEffect(() => {
     if (!active) {
-      setStatusMessage("")
-      if (videoRef.current?.srcObject instanceof MediaStream) {
-        videoRef.current.srcObject.getTracks().forEach((track) => track.stop())
-        videoRef.current.srcObject = null
+      if (scannerRef.current) {
+        if (scannerRef.current.isScanning) {
+          scannerRef.current.stop().catch((err) => console.error("Error stopping scanner:", err))
+        }
+        scannerRef.current = null
       }
+      setStatusMessage("")
+      setInitializing(false)
+      setHasError(false)
       return
     }
-
-    const hasSupport =
-      typeof window !== "undefined" &&
-      typeof navigator !== "undefined" &&
-      !!navigator.mediaDevices &&
-      "BarcodeDetector" in window
-
-    if (!hasSupport) {
-      setStatusMessage("Camera scanning is not supported on this device. Enter the tracking ID manually.")
-      onError?.("QR scanning not supported in this browser.")
-      return
-    }
-
-    let isCancelled = false
-    let animationFrame: number | null = null
-    let stream: MediaStream | null = null
-    const BarcodeDetectorCtor = (window as typeof window & { BarcodeDetector?: any }).BarcodeDetector
-    const detector = BarcodeDetectorCtor ? new BarcodeDetectorCtor({ formats: ["qr_code"] }) : null
 
     const startScanner = async () => {
-      if (!detector) return
       setInitializing(true)
-      setStatusMessage("Initializing camera…")
+      setHasError(false)
+      setStatusMessage("Starting camera…")
 
       try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 720 } },
-          audio: false,
-        })
+        // Ensure container exists
+        const container = document.getElementById(containerId)
+        if (!container) return
 
-        if (!videoRef.current) return
-
-        videoRef.current.srcObject = stream
-        await videoRef.current.play()
-        setInitializing(false)
-        setStatusMessage("Point the camera at the QR code.")
-
-        const detect = async () => {
-          if (isCancelled || !detector || !videoRef.current) return
-
-          try {
-            const results = await detector.detect(videoRef.current)
-            const match = results.find((result) => result.rawValue)
-            if (match?.rawValue) {
-              onScan(match.rawValue)
-              return
-            }
-          } catch (error) {
-            console.error("QR detection error:", error)
-          }
-
-          animationFrame = requestAnimationFrame(detect)
+        if (!scannerRef.current) {
+          scannerRef.current = new Html5Qrcode(containerId)
         }
 
-        detect()
-      } catch (error) {
-        console.error("Camera initialization failed:", error)
+        const config = {
+          fps: 10,
+          qrbox: { width: 250, height: 250 },
+          aspectRatio: 1.0,
+        }
+
+        await scannerRef.current.start(
+          { facingMode: "environment" },
+          config,
+          (decodedText) => {
+            onScan(decodedText)
+            // Optionally stop after one scan if the parent doesn't close the scanner immediately
+          },
+          () => {
+            // Success call for each frame - nothing to do here
+          }
+        )
+
         setInitializing(false)
-        setStatusMessage("Unable to access the camera. Please allow permissions or enter the tracking ID manually.")
-        onError?.("Camera permission denied or unavailable.")
+        setStatusMessage("Point camera at QR code")
+      } catch (err: any) {
+        console.error("QR Scanner catch error:", err)
+        setInitializing(false)
+        setHasError(true)
+        const message = err?.message || "Camera access denied or unavailable."
+        setStatusMessage(message)
+        onError?.(message)
       }
     }
 
-    startScanner()
+    // Small delay to ensure the container is mounted
+    const timeout = setTimeout(startScanner, 100)
 
     return () => {
-      isCancelled = true
-      if (animationFrame) cancelAnimationFrame(animationFrame)
-      if (stream) stream.getTracks().forEach((track) => track.stop())
+      clearTimeout(timeout)
+      if (scannerRef.current) {
+        if (scannerRef.current.isScanning) {
+          scannerRef.current.stop().catch((err) => console.error("Error stopping scanner on unmount:", err))
+        }
+      }
     }
   }, [active, onScan, onError])
 
@@ -99,36 +92,57 @@ export function RiderQrScanner({ active, onScan, onError }: RiderQrScannerProps)
     <Box
       sx={{
         border: "1px dashed",
-        borderColor: "divider",
+        borderColor: hasError ? "error.main" : "divider",
         borderRadius: 2,
         overflow: "hidden",
         position: "relative",
-        minHeight: 220,
+        minHeight: 280,
         backgroundColor: "black",
+        display: "flex",
+        flexDirection: "column",
+        alignItems: "center",
+        justifyContent: "center",
       }}
     >
-      <video
-        ref={videoRef}
-        playsInline
-        muted
-        autoPlay
-        style={{ width: "100%", height: "100%", objectFit: "cover" }}
-        aria-label="QR scanner preview"
+      <Box
+        id={containerId}
+        sx={{
+          width: "100%",
+          height: active ? "auto" : 0,
+          "& video": {
+            objectFit: "cover !important",
+            width: "100% !important",
+            height: "100% !important",
+            borderRadius: "8px",
+          },
+          "& #qr-shaded-region": {
+            borderWidth: "40px !important",
+          }
+        }}
       />
-      {statusMessage && (
+
+      {initializing && (
+        <Box sx={{ position: "absolute", textAlign: "center", color: "white" }}>
+          <CircularProgress color="inherit" size={32} sx={{ mb: 1 }} />
+          <Typography variant="body2">Starting camera...</Typography>
+        </Box>
+      )}
+
+      {statusMessage && !initializing && (
         <Box
           sx={{
             position: "absolute",
             bottom: 0,
             left: 0,
             right: 0,
-            bgcolor: "rgba(0, 0, 0, 0.6)",
+            bgcolor: hasError ? "rgba(211, 47, 47, 0.9)" : "rgba(0, 0, 0, 0.7)",
             color: "common.white",
-            py: 1,
+            py: 1.5,
             px: 2,
+            textAlign: "center"
           }}
         >
-          <Typography variant="caption">{initializing ? "Starting camera…" : statusMessage}</Typography>
+          <Typography variant="body2">{statusMessage}</Typography>
         </Box>
       )}
     </Box>

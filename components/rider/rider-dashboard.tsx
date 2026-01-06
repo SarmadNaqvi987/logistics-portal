@@ -59,16 +59,19 @@ type DialogState = {
 
 const DEFAULT_REASON_OPTIONS = [
   "Consignee not available",
+  "Shop closed",
+  "Cash not ready",
+  "Call not answered",
   "Address incomplete",
-  "Customer requested reattempt",
-  "Unable to contact",
 ]
 
 const CANCEL_REASON_OPTIONS = [
-  "Reattempt",
-  "Fake Reason",
-  "Return Accepted",
-  "Reattempt with change address",
+  "Consignee refused",
+  "Wrong address",
+  "Duplicate order",
+  "Rider unavailable",
+  "Damaged Shipment",
+  "Open Shipment Refused",
 ]
 
 export function RiderDashboard({
@@ -147,6 +150,13 @@ export function RiderDashboard({
   const totalCodAmount = assignments.reduce((sum, assignment) => {
     const codAmount = assignment.order?.cod_amount ?? 0
     return sum + codAmount
+  }, 0)
+
+  const cashCollectedAmount = assignments.reduce((sum, assignment) => {
+    if (assignment.status === "completed") {
+      return sum + (assignment.order?.cod_amount ?? 0)
+    }
+    return sum
   }, 0)
 
   const handleDateChange = (value: Dayjs | null) => {
@@ -346,6 +356,11 @@ export function RiderDashboard({
                 <SummaryChip label="Completed" value={completedCount} />
                 <SummaryChip label="Locked" value={lockedCount} />
                 <SummaryChip label="COD Total" value={`PKR ${totalCodAmount.toLocaleString("en-PK")}`} />
+                <SummaryChip
+                  label="Cash Collected"
+                  value={`PKR ${cashCollectedAmount.toLocaleString("en-PK")}`}
+                  color="success"
+                />
                 <SummaryChip
                   label="Cutoff"
                   value={midnightCountdown}
@@ -685,11 +700,16 @@ function SummaryChip({
 }: {
   label: string
   value: string | number
-  color?: "default" | "error" | "info"
+  color?: "default" | "error" | "info" | "success"
 }) {
-  const paletteKey = color === "error" ? "error.main" : color === "info" ? "info.main" : "primary.main"
+  const paletteKey =
+    color === "error" ? "error.main" :
+      color === "info" ? "info.main" :
+        color === "success" ? "success.main" : "primary.main"
   const backgroundKey =
-    color === "error" ? "rgba(211, 47, 47, 0.08)" : color === "info" ? "rgba(25, 118, 210, 0.08)" : "rgba(59, 130, 246, 0.08)"
+    color === "error" ? "rgba(211, 47, 47, 0.08)" :
+      color === "info" ? "rgba(25, 118, 210, 0.08)" :
+        color === "success" ? "rgba(46, 125, 50, 0.08)" : "rgba(59, 130, 246, 0.08)"
 
   return (
     <Box
@@ -718,7 +738,7 @@ function SummaryChip({
 
 function StatusBadge({ assignment }: { assignment: RiderAssignmentWithOrder }) {
   let color: "default" | "warning" | "success" | "error" = "default"
-  let label = assignment.status
+  let label: string = assignment.status
 
   if (assignment.status === "completed") {
     color = "success"

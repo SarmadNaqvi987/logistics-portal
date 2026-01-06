@@ -19,7 +19,7 @@ import {
 import { Add as AddIcon } from "@mui/icons-material"
 import { toast } from "react-hot-toast"
 
-import { supabase, supabaseAdmin } from "@/lib/supabase"
+import { supabase } from "@/lib/supabase"
 import type { Company, User } from "@/types"
 import UserTable from "@/components/users/user-table"
 import UserFormDialog from "@/components/users/user-form-dialog"
@@ -204,8 +204,7 @@ export default function UsersPage({ usersData, companiesData, dashboardData, rid
       await upsertUserCompanies(userData.id!, normalizedCompanyIds)
 
       if (password) {
-        const { error: passwordError } = await supabaseAdmin.auth.admin.updateUserById(userData.id!, { password })
-        if (passwordError) throw passwordError
+        await handleResetPassword(userData.id!, password)
       }
 
       toast.success("User updated successfully")

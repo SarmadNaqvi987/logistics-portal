@@ -96,9 +96,9 @@ export async function getServerUser() {
         maxAge: Math.floor(CACHE_DURATION / 1000), // Convert to seconds
       })
     } catch (err: any) {
-      // Ignore cookie modification errors in Server Components
-      // but still return the user + supabase so callers are not broken.
-      console.error("Error caching user data:", err)
+      // Ignore cookie modification errors in Server Components.
+      // The `set` method will fail when called from a Server Component,
+      // but we still return the user + supabase so callers are not broken.
     }
   }
 

@@ -67,16 +67,19 @@ type DayGroup = {
 
 const DEFAULT_REASON_OPTIONS = [
   "Consignee not available",
+  "Shop closed",
+  "Cash not ready",
+  "Call not answered",
   "Address incomplete",
-  "Customer requested reattempt",
-  "Unable to contact",
 ]
 
 const CANCEL_REASON_OPTIONS = [
-  "Reattempt",
-  "Fake Reason",
-  "Return Accepted",
-  "Reattempt with change address",
+  "Consignee refused",
+  "Wrong address",
+  "Duplicate order",
+  "Rider unavailable",
+  "Damaged Shipment",
+  "Open Shipment Refused",
 ]
 
 export default function ActivitySection({

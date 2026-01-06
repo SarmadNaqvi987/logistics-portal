@@ -540,9 +540,12 @@ export async function generateRouteSheetPdf(
     const name = assignment.consignee_name || "—"
     doc.text(name.substring(0, 25), x + padding, cellY + 9)
 
+    const phone = assignment.consignee_phone || "—"
+    doc.text(phone.substring(0, 25), x + padding, cellY + 13)
+
     const address = assignment.consignee_address || "—"
     const addressLines = doc.splitTextToSize(address, colWidth * 0.6)
-    doc.text(addressLines.slice(0, 2), x + padding, cellY + 13)
+    doc.text(addressLines.slice(0, 2), x + padding, cellY + 17)
 
     // Pcs / Wt Box (Top Middle/Right)
     const statsBoxX = x + colWidth * 0.65

@@ -7,6 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
+    "typegen": "next typegen",
     "gen:type": "npx supabase gen types typescript --project-id djoozjbnzkcwmoonamon --schema public > lib/database.types.ts"
   },
   "dependencies": {
@@ -59,6 +60,7 @@
     "dayjs": "latest",
     "embla-carousel-react": "latest",
     "file-saver": "latest",
+    "html5-qrcode": "^2.3.8",
     "input-otp": "latest",
     "jspdf": "latest",
     "jspdf-autotable": "latest",
