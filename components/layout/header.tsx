@@ -4,7 +4,7 @@ import type React from "react"
 
 import { useState } from "react"
 import { AppBar, Box, Toolbar, IconButton, Typography, Menu, MenuItem, Avatar, Tooltip } from "@mui/material"
-import { Menu as MenuIcon } from "@mui/icons-material"
+import { Menu as MenuIcon, DeleteSweep } from "@mui/icons-material"
 import { useAuth } from "../auth-provider"
 import { useRouter } from "next/navigation"
 
@@ -29,6 +29,19 @@ export default function Header({ handleDrawerToggle }: HeaderProps) {
     await signOut()
     
     handleClose()
+  }
+
+  const handleClearStorage = () => {
+    if (confirm("This will clear all local storage, session storage, and cookies. Are you sure?")) {
+      localStorage.clear()
+      sessionStorage.clear()
+      document.cookie.split(";").forEach((c) => {
+        document.cookie = c
+          .replace(/^ +/, "")
+          .replace(/=.*/, "=;expires=" + new Date().toUTCString() + ";path=/")
+      })
+      window.location.reload()
+    }
   }
 
   return (
@@ -57,6 +70,11 @@ export default function Header({ handleDrawerToggle }: HeaderProps) {
             <Typography variant="body1" sx={{ mr: 2 }}>
               {user?.name}
             </Typography>
+            <Tooltip title="Clear Storage (Temporary)">
+              <IconButton color="inherit" onClick={handleClearStorage} sx={{ mr: 1 }}>
+                <DeleteSweep />
+              </IconButton>
+            </Tooltip>
             <Tooltip title="Account settings">
               <IconButton
                 size="large"

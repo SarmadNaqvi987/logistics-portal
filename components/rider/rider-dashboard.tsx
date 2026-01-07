@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState, useTransition } from "react"
 import { useRouter, useSearchParams } from "next/navigation"
 import dayjs, { type Dayjs } from "dayjs"
 import duration from "dayjs/plugin/duration"
-import { Add as AddIcon, ArrowBack, ArrowForward } from "@mui/icons-material"
+import { Add as AddIcon, ArrowBack, ArrowForward, DeleteSweep } from "@mui/icons-material"
 import {
   Box,
   Button,
@@ -318,6 +318,19 @@ export function RiderDashboard({
     })
   }
 
+  const handleClearStorage = () => {
+    if (confirm("This will clear all local storage, session storage, and cookies. Are you sure?")) {
+      localStorage.clear()
+      sessionStorage.clear()
+      document.cookie.split(";").forEach((c) => {
+        document.cookie = c
+          .replace(/^ +/, "")
+          .replace(/=.*/, "=;expires=" + new Date().toUTCString() + ";path=/")
+      })
+      window.location.reload()
+    }
+  }
+
   return (
     <LocalizationProvider dateAdapter={AdapterDayjs}>
       <Toaster position="top-center" />
@@ -331,6 +344,19 @@ export function RiderDashboard({
               Update each ride before midnight Pakistan time. After the cutoff, assignments lock automatically and are
               carried over as reattempts.
             </Typography>
+
+            <Box>
+              <Button
+                variant="outlined"
+                color="info"
+                size="small"
+                startIcon={<DeleteSweep />}
+                onClick={handleClearStorage}
+                sx={{ mt: 1 }}
+              >
+                Clear Browser Storage (Temporary)
+              </Button>
+            </Box>
 
             <Stack
               direction={{ xs: "column" }}
