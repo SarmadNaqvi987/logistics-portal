@@ -222,17 +222,19 @@ export function RiderDashboard({
     const tracking = dialog.assignment.order?.tracking_id ?? dialog.assignment.order?.tracking_number ?? ""
 
     startSubmitTransition(async () => {
-      try {
-        await completeRiderAssignment({
-          assignmentId: dialog.assignment!.id,
-          scanPayload: tracking, // Auto-filling tracking ID to satisfy server check
-        })
+      const result = await completeRiderAssignment({
+        assignmentId: dialog.assignment!.id,
+        scanPayload: tracking, // Auto-filling tracking ID to satisfy server check
+      })
+
+      if (result.success) {
         toast.success("Shipment marked as delivered.")
         await refreshAssignments(selectedDateString)
         closeDialog()
-      } catch (error) {
-        console.error("Failed to complete assignment:", error)
-        toast.error(error instanceof Error ? error.message : "Unable to complete assignment.")
+      } else {
+        const errorMsg = result.error || "Unable to complete assignment."
+        console.error("Failed to complete assignment:", errorMsg)
+        toast.error(errorMsg)
       }
     })
   }
@@ -246,17 +248,19 @@ export function RiderDashboard({
     }
 
     startSubmitTransition(async () => {
-      try {
-        await cancelRiderAssignment({
-          assignmentId: dialog.assignment!.id,
-          reason,
-        })
+      const result = await cancelRiderAssignment({
+        assignmentId: dialog.assignment!.id,
+        reason,
+      })
+
+      if (result.success) {
         toast.success("Assignment cancelled.")
         await refreshAssignments(selectedDateString)
         closeDialog()
-      } catch (error) {
-        console.error("Failed to cancel assignment:", error)
-        toast.error(error instanceof Error ? error.message : "Unable to cancel assignment.")
+      } else {
+        const errorMsg = result.error || "Unable to cancel assignment."
+        console.error("Failed to cancel assignment:", errorMsg)
+        toast.error(errorMsg)
       }
     })
   }
@@ -277,17 +281,19 @@ export function RiderDashboard({
     }
 
     startSubmitTransition(async () => {
-      try {
-        await flagAssignmentForReattempt({
-          assignmentId: dialog.assignment!.id,
-          reason,
-        })
+      const result = await flagAssignmentForReattempt({
+        assignmentId: dialog.assignment!.id,
+        reason,
+      })
+
+      if (result.success) {
         toast.success("Assignment marked for reattempt.")
         await refreshAssignments(selectedDateString)
         closeDialog()
-      } catch (error) {
-        console.error("Failed to flag assignment:", error)
-        toast.error(error instanceof Error ? error.message : "Unable to update assignment.")
+      } else {
+        const errorMsg = result.error || "Unable to update assignment."
+        console.error("Failed to flag assignment:", errorMsg)
+        toast.error(errorMsg)
       }
     })
   }
@@ -303,17 +309,19 @@ export function RiderDashboard({
     }
 
     startSubmitTransition(async () => {
-      try {
-        await claimShipmentForRider({
-          trackingInput: payload,
-          scheduledDate: selectedDateString,
-        })
+      const result = await claimShipmentForRider({
+        trackingInput: payload,
+        scheduledDate: selectedDateString,
+      })
+
+      if (result.success) {
         toast.success("Shipment added to your assignments.")
         setAddTrackingInput("")
         await refreshAssignments(selectedDateString)
-      } catch (error) {
-        console.error("Failed to add shipment:", error)
-        toast.error(error instanceof Error ? error.message : "Unable to add shipment.")
+      } else {
+        const errorMsg = result.error || "Unable to add shipment."
+        console.error("Failed to add shipment:", errorMsg)
+        toast.error(errorMsg)
       }
     })
   }

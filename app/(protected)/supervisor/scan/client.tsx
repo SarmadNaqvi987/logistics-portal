@@ -127,13 +127,13 @@ export default function SupervisorScanPage({ riders }: SupervisorScanPageProps) 
         const timestamp = dayjs().format("HH:mm:ss")
 
         startTransition(async () => {
-            try {
-                await claimShipmentForRider({
-                    trackingInput: payload,
-                    scheduledDate: dayjs().utcOffset(300).format("YYYY-MM-DD"),
-                    riderId: selectedRiderId,
-                })
+            const result = await claimShipmentForRider({
+                trackingInput: payload,
+                scheduledDate: dayjs().utcOffset(300).format("YYYY-MM-DD"),
+                riderId: selectedRiderId,
+            })
 
+            if (result.success) {
                 setScanLogs((prev) => [
                     {
                         id: tempId,
@@ -146,18 +146,19 @@ export default function SupervisorScanPage({ riders }: SupervisorScanPageProps) 
                 ])
                 toast.success(`Added: ${payload}`)
                 loadTodayAssignments(selectedRiderId)
-            } catch (error: any) {
+            } else {
+                const errorMsg = result.error || "Failed to add"
                 setScanLogs((prev) => [
                     {
                         id: tempId,
                         trackingId: payload,
                         timestamp,
                         status: "error",
-                        message: error.message || "Failed to add",
+                        message: errorMsg,
                     },
                     ...prev,
                 ])
-                toast.error(error.message || "Failed to add shipment")
+                toast.error(errorMsg)
             }
         })
     }
