@@ -16,11 +16,10 @@ export default async function RiderLayout({ children }: { children: ReactNode })
       component="main"
       sx={{
         minHeight: "100vh",
-        background: "linear-gradient(180deg, rgba(29, 78, 216, 0.08) 0%, rgba(15, 23, 42, 0.08) 100%)",
         display: "flex",
-        alignItems: "center",
+        alignItems: { xs: "flex-start", md: "center" },
         justifyContent: "center",
-        py: 8,
+        py: { xs: 2, md: 8 },
       }}
     >
       <Container maxWidth="md" sx={{ display: "flex", justifyContent: "center" }}>

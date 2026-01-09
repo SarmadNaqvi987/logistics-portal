@@ -353,9 +353,9 @@ export function RiderDashboard({
               sx={{ width: "100%" }}
             >
               <Stack
-                direction={{ xs: "column" }}
+                direction={{ xs: "column", sm: "row" }}
                 spacing={2}
-                alignItems={{ md: "center" }}
+                alignItems={{ xs: "stretch", md: "center" }}
                 sx={{ width: "100%", flexWrap: "wrap", flexGrow: 1 }}
               >
                 <DatePicker
@@ -454,78 +454,82 @@ export function RiderDashboard({
               </Paper>
             )}
 
-            <TableContainer component={Paper} variant="outlined">
-              <Table size="small">
-                <TableHead>
-                  <TableRow>
-                    <TableCell>#</TableCell>
-                    <TableCell>Status</TableCell>
-                    <TableCell>Consignee</TableCell>
-                    <TableCell>Tracking</TableCell>
-                    <TableCell>COD (PKR)</TableCell>
-                    <TableCell>Phone</TableCell>
-                    <TableCell align="right">Actions</TableCell>
-                  </TableRow>
-                </TableHead>
-                <TableBody>
-                  {assignments.map((assignment) => {
-                    const tracking = assignment.order?.tracking_id ?? assignment.order?.tracking_number ?? "—"
-                    const isLocked = assignment.status === "locked" || Boolean(assignment.status_locked_at)
-                    const isComplete = assignment.status === "completed"
+            <Box sx={{ width: "100%", overflowX: "auto" }}>
+              <TableContainer component={Paper} variant="outlined" sx={{ minWidth: 650 }}>
+                <Table size="small">
+                  <TableHead>
+                    <TableRow>
+                      <TableCell>#</TableCell>
+                      <TableCell>Status</TableCell>
+                      <TableCell>Consignee</TableCell>
+                      <TableCell>Tracking</TableCell>
+                      <TableCell>COD (PKR)</TableCell>
+                      <TableCell>Phone</TableCell>
+                      <TableCell align="right">Actions</TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {assignments.map((assignment) => {
+                      const tracking = assignment.order?.tracking_id ?? assignment.order?.tracking_number ?? "—"
+                      const isLocked = assignment.status === "locked" || Boolean(assignment.status_locked_at)
+                      const isComplete = assignment.status === "completed"
 
-                    return (
-                      <TableRow key={assignment.id}>
-                        <TableCell>{assignment.sequence}</TableCell>
-                        <TableCell>
-                          <StatusBadge assignment={assignment} />
-                        </TableCell>
-                        <TableCell>
-                          <Typography variant="body2" fontWeight={500}>
-                            {assignment.order?.consignee_name ?? "Consignee"}
-                          </Typography>
-                          <Typography variant="caption" color="text.secondary">
-                            {assignment.order?.consignee_address ?? "Address not available"}
-                          </Typography>
-                        </TableCell>
-                        <TableCell>{tracking}</TableCell>
-                        <TableCell>{(assignment.order?.cod_amount ?? 0).toLocaleString("en-PK")}</TableCell>
-                        <TableCell>{assignment.order?.consignee_phone ?? "—"}</TableCell>
-                        <TableCell align="right">
-                          <Stack direction="row" spacing={1} justifyContent="flex-end">
-                            <Button
-                              size="small"
-                              variant="contained"
-                              onClick={() => openDialog("complete", assignment)}
-                              disabled={isComplete || isLocked}
-                            >
-                              Delivered
-                            </Button>
-                            <Button
-                              size="small"
-                              variant="outlined"
-                              color="error"
-                              onClick={() => openDialog("cancel", assignment)}
-                              disabled={isLocked || isComplete}
-                            >
-                              Cancel
-                            </Button>
-                            <Button
-                              size="small"
-                              variant="outlined"
-                              color="warning"
-                              onClick={() => openDialog("reattempt", assignment)}
-                              disabled={isLocked || isComplete}
-                            >
-                              Reattempt
-                            </Button>
-                          </Stack>
-                        </TableCell>
-                      </TableRow>
-                    )
-                  })}
-                </TableBody>
-              </Table>
-            </TableContainer>
+                      return (
+                        <TableRow key={assignment.id}>
+                          <TableCell>{assignment.sequence}</TableCell>
+                          <TableCell>
+                            <StatusBadge assignment={assignment} />
+                          </TableCell>
+                          <TableCell>
+                            <Box sx={{ minWidth: 200 }}>
+                              <Typography variant="body2" fontWeight={500}>
+                                {assignment.order?.consignee_name ?? "Consignee"}
+                              </Typography>
+                              <Typography variant="caption" color="text.secondary">
+                                {assignment.order?.consignee_address ?? "Address not available"}
+                              </Typography>
+                            </Box>
+                          </TableCell>
+                          <TableCell>{tracking}</TableCell>
+                          <TableCell>{(assignment.order?.cod_amount ?? 0).toLocaleString("en-PK")}</TableCell>
+                          <TableCell>{assignment.order?.consignee_phone ?? "—"}</TableCell>
+                          <TableCell align="right">
+                            <Stack direction="row" spacing={1} justifyContent="flex-end">
+                              <Button
+                                size="small"
+                                variant="contained"
+                                onClick={() => openDialog("complete", assignment)}
+                                disabled={isComplete || isLocked}
+                              >
+                                Delivered
+                              </Button>
+                              <Button
+                                size="small"
+                                variant="outlined"
+                                color="error"
+                                onClick={() => openDialog("cancel", assignment)}
+                                disabled={isLocked || isComplete}
+                              >
+                                Cancel
+                              </Button>
+                              <Button
+                                size="small"
+                                variant="outlined"
+                                color="warning"
+                                onClick={() => openDialog("reattempt", assignment)}
+                                disabled={isLocked || isComplete}
+                              >
+                                Reattempt
+                              </Button>
+                            </Stack>
+                          </TableCell>
+                        </TableRow>
+                      )
+                    })}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+            </Box>
           </>
         )}
       </Stack>
