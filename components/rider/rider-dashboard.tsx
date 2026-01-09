@@ -174,13 +174,13 @@ export function RiderDashboard({
     })
   }
 
-  const refreshAssignments = async (date: string) => {
+  const refreshAssignments = useCallback(async (date: string) => {
     const result = await loadAssignmentsForDate(date)
     setAssignments(result.assignments)
     updateServerTimeReference(result.serverTime)
-  }
+  }, [updateServerTimeReference])
 
-  const openDialog = (type: DialogState["type"], assignment?: RiderAssignmentWithOrder) => {
+  const openDialog = useCallback((type: DialogState["type"], assignment?: RiderAssignmentWithOrder) => {
     setDialog({ type, assignment })
     setScanInput("")
     setReasonOption("")
@@ -188,37 +188,16 @@ export function RiderDashboard({
     if (type === "add") {
       setAddTrackingInput("")
     }
-  }
+  }, [])
 
-  const closeDialog = () => {
+  const closeDialog = useCallback(() => {
     setDialog({ type: null })
     setAddTrackingInput("")
-  }
-
-  const handleComplete = () => {
-    if (!dialog.assignment) return
-    startSubmitTransition(async () => {
-      try {
-        await completeRiderAssignment({
-          assignmentId: dialog.assignment!.id,
-          scanPayload: "BYPASS_SCAN", // Or handle this in server action if needed, but for now passing a dummy or updating server action to allow optional scan?
-          // The server action expects scanPayload to match tracking if provided.
-          // Wait, the user said "just confirm". 
-          // If I pass existing tracking ID as scanPayload, it should work.
-        })
-        // Actually, let's look at completeRiderAssignment in previous file content
-        // It checks if (expectedTracking && scanPayload) ...
-        // If I need to bypass, I might need to adjust server action or pass the correct tracking ID automatically.
-        // Let's pass the tracking ID automatically to simulate a scan.
-      } catch (error) {
-        // ...
-      }
-    })
-  }
+  }, [])
 
   // Refined handleCompleteWithAutoScan
-  const handleCompleteWithAutoScan = () => {
-    if (!dialog.assignment) return
+  const handleCompleteWithAutoScan = useCallback(() => {
+    if (!dialog.assignment || isSubmitting) return
     const tracking = dialog.assignment.order?.tracking_id ?? dialog.assignment.order?.tracking_number ?? ""
 
     startSubmitTransition(async () => {
@@ -237,10 +216,17 @@ export function RiderDashboard({
         toast.error(errorMsg)
       }
     })
-  }
+  }, [dialog.assignment, isSubmitting, refreshAssignments, selectedDateString, closeDialog])
 
-  const handleCancel = () => {
-    if (!dialog.assignment) return
+  const resolveReason = useCallback(() => {
+    if (reasonOption === "custom") {
+      return customReason.trim()
+    }
+    return reasonOption
+  }, [customReason, reasonOption])
+
+  const handleCancel = useCallback(() => {
+    if (!dialog.assignment || isSubmitting) return
     const reason = resolveReason()
     if (!reason) {
       toast.error("Please select or enter a reason.")
@@ -263,17 +249,10 @@ export function RiderDashboard({
         toast.error(errorMsg)
       }
     })
-  }
+  }, [dialog.assignment, isSubmitting, resolveReason, refreshAssignments, selectedDateString, closeDialog])
 
-  const resolveReason = () => {
-    if (reasonOption === "custom") {
-      return customReason.trim()
-    }
-    return reasonOption
-  }
-
-  const handleReattempt = () => {
-    if (!dialog.assignment) return
+  const handleReattempt = useCallback(() => {
+    if (!dialog.assignment || isSubmitting) return
     const reason = resolveReason()
     if (!reason) {
       toast.error("Please select or enter a reason.")
@@ -296,9 +275,10 @@ export function RiderDashboard({
         toast.error(errorMsg)
       }
     })
-  }
+  }, [dialog.assignment, isSubmitting, resolveReason, refreshAssignments, selectedDateString, closeDialog])
 
-  const handleAddShipment = (overrideInput?: string) => {
+  const handleAddShipment = useCallback((overrideInput?: string) => {
+    if (isSubmitting) return
     const payload = (overrideInput ?? addTrackingInput).trim()
     if (overrideInput) {
       setAddTrackingInput(overrideInput.trim())
@@ -324,9 +304,9 @@ export function RiderDashboard({
         toast.error(errorMsg)
       }
     })
-  }
+  }, [addTrackingInput, isSubmitting, refreshAssignments, selectedDateString])
 
-  const handleClearStorage = () => {
+  const handleClearStorage = useCallback(() => {
     if (confirm("This will clear all local storage, session storage, and cookies. Are you sure?")) {
       localStorage.clear()
       sessionStorage.clear()
@@ -337,7 +317,7 @@ export function RiderDashboard({
       })
       window.location.reload()
     }
-  }
+  }, [])
 
   return (
     <LocalizationProvider dateAdapter={AdapterDayjs}>

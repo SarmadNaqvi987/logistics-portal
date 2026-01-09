@@ -15,15 +15,23 @@ export function RiderQrScanner({ active, onScan, onError }: RiderQrScannerProps)
   const [initializing, setInitializing] = useState(false)
   const [hasError, setHasError] = useState(false)
   const scannerRef = useRef<Html5Qrcode | null>(null)
+  const isStoppingRef = useRef(false)
+  const lastScanTimeRef = useRef(0)
   const containerId = "qr-reader"
 
   useEffect(() => {
     if (!active) {
-      if (scannerRef.current) {
-        if (scannerRef.current.isScanning) {
-          scannerRef.current.stop().catch((err) => console.error("Error stopping scanner:", err))
-        }
-        scannerRef.current = null
+      if (scannerRef.current && scannerRef.current.isScanning && !isStoppingRef.current) {
+        isStoppingRef.current = true
+        scannerRef.current.stop()
+          .then(() => {
+            scannerRef.current = null
+            isStoppingRef.current = false
+          })
+          .catch((err) => {
+            console.error("Error stopping scanner:", err)
+            isStoppingRef.current = false
+          })
       }
       setStatusMessage("")
       setInitializing(false)
@@ -32,12 +40,13 @@ export function RiderQrScanner({ active, onScan, onError }: RiderQrScannerProps)
     }
 
     const startScanner = async () => {
+      if (isStoppingRef.current) return // Wait for stop to finish
+
       setInitializing(true)
       setHasError(false)
       setStatusMessage("Starting camera…")
 
       try {
-        // Ensure container exists
         const container = document.getElementById(containerId)
         if (!container) return
 
@@ -55,17 +64,26 @@ export function RiderQrScanner({ active, onScan, onError }: RiderQrScannerProps)
           { facingMode: "environment" },
           config,
           (decodedText) => {
+            const now = Date.now()
+            if (now - lastScanTimeRef.current < 2000) {
+              // Ignore scans within 2 seconds of each other
+              return
+            }
+            lastScanTimeRef.current = now
             onScan(decodedText)
-            // Optionally stop after one scan if the parent doesn't close the scanner immediately
           },
           () => {
-            // Success call for each frame - nothing to do here
+            // Success call for each frame
           }
         )
 
         setInitializing(false)
         setStatusMessage("Point camera at QR code")
       } catch (err: any) {
+        if (err?.message?.includes("already under transition")) {
+          // Silent ignore for transition errors during startup/shutdown
+          return
+        }
         console.error("QR Scanner catch error:", err)
         setInitializing(false)
         setHasError(true)
@@ -75,15 +93,20 @@ export function RiderQrScanner({ active, onScan, onError }: RiderQrScannerProps)
       }
     }
 
-    // Small delay to ensure the container is mounted
     const timeout = setTimeout(startScanner, 100)
 
     return () => {
       clearTimeout(timeout)
-      if (scannerRef.current) {
-        if (scannerRef.current.isScanning) {
-          scannerRef.current.stop().catch((err) => console.error("Error stopping scanner on unmount:", err))
-        }
+      if (scannerRef.current && scannerRef.current.isScanning && !isStoppingRef.current) {
+        isStoppingRef.current = true
+        scannerRef.current.stop()
+          .then(() => {
+            isStoppingRef.current = false
+          })
+          .catch((err) => {
+            console.error("Error stopping scanner on unmount:", err)
+            isStoppingRef.current = false
+          })
       }
     }
   }, [active, onScan, onError])
