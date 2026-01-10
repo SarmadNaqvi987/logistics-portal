@@ -243,10 +243,10 @@ export function CashCollectionsTab() {
 
     const handleStatusMenuClose = () => {
         setStatusMenuAnchor(null)
-        setSelectedItemForStatusUpdate(null)
     }
 
     const handleStatusUpdate = (newStatus: string) => {
+        console.log("Selected item for status update:", selectedItemForStatusUpdate)
         if (!selectedItemForStatusUpdate) return
         handleStatusMenuClose()
 
@@ -263,6 +263,7 @@ export function CashCollectionsTab() {
     }
 
     const executeStatusUpdate = (status: string, reason?: string) => {
+        console.log("Selected item for status update:", selectedItemForStatusUpdate)
         if (!selectedItemForStatusUpdate) return
 
         let apiStatus: "completed" | "locked" | "queued" = "completed"
@@ -280,7 +281,8 @@ export function CashCollectionsTab() {
         } else {
             apiStatus = "completed"
         }
-
+        console.log("API Status:", apiStatus)
+        console.log("API Reason:", apiReason)
         startSubmitTransition(async () => {
             try {
                 await updateAssignmentStatus({
@@ -298,6 +300,7 @@ export function CashCollectionsTab() {
 
                 // Also refresh main list to update counts if needed
                 loadData()
+                setSelectedItemForStatusUpdate(null)
             } catch (error) {
                 console.error("Failed to update status:", error)
                 toast.error(error instanceof Error ? error.message : "Failed to update status")
@@ -312,6 +315,9 @@ export function CashCollectionsTab() {
             toast.error("Please provide a reason")
             return
         }
+        console.log("Pending status:", pendingStatus)
+        console.log("Final reason:", finalReason)
+        console.log("Selected item for status update:", selectedItemForStatusUpdate)
         executeStatusUpdate(pendingStatus, finalReason)
     }
 
@@ -430,7 +436,7 @@ export function CashCollectionsTab() {
                                             <TableCell align="center">{collection.delivered_orders}</TableCell>
                                             <TableCell align="center">{collection.cancelled_orders || 0}</TableCell>
                                             <TableCell align="center">{collection.reattempted_orders || 0}</TableCell>
-                                            <TableCell align="center">{collection.pending_orders || 0}</TableCell>
+                                            <TableCell align="center">{collection?.pending_orders || 0}</TableCell>
                                             <TableCell align="right">PKR {collection.total_cod_amount.toLocaleString("en-PK")}</TableCell>
                                             <TableCell align="center">
                                                 <Chip label={collection.status} color="warning" size="small" />
@@ -697,7 +703,10 @@ export function CashCollectionsTab() {
                             </Button>
                         )}
                     </DialogActions>
-                    <Dialog open={reasonDialogOpen} onClose={() => setReasonDialogOpen(false)} maxWidth="xs" fullWidth>
+                    <Dialog open={reasonDialogOpen} onClose={() => {
+                        setReasonDialogOpen(false)
+                        setSelectedItemForStatusUpdate(null)
+                    }} maxWidth="xs" fullWidth>
                         <DialogTitle>Reason for {pendingStatus}</DialogTitle>
                         <DialogContent>
                             <Stack spacing={2} sx={{ mt: 1 }}>
@@ -729,7 +738,10 @@ export function CashCollectionsTab() {
                             </Stack>
                         </DialogContent>
                         <DialogActions>
-                            <Button onClick={() => setReasonDialogOpen(false)}>Cancel</Button>
+                            <Button onClick={() => {
+                                setReasonDialogOpen(false)
+                                setSelectedItemForStatusUpdate(null)
+                            }}>Cancel</Button>
                             <Button onClick={handleReasonSubmit} variant="contained" disabled={isSubmitting}>
                                 Confirm
                             </Button>

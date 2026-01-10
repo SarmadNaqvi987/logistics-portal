@@ -23,12 +23,12 @@ BEGIN
       status = 'locked',
       updated_at = NOW(),
       status_locked_at = NOW(),
-      status_locked_reason = CASE 
+      status_locked_reason = COALESCE(NEW.reason, CASE 
         WHEN NEW.status = 'Cancelled' THEN 'Order Cancelled'
         WHEN NEW.status = 'Re Attempt' THEN 'Order Marked for Reattempt'
         WHEN NEW.status = 'In Transit' THEN 'Order In Transit'
         ELSE 'Synced with Order Status'
-      END
+      END)
     WHERE order_id = NEW.id
       AND status != 'locked';
   END IF;

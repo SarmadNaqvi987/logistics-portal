@@ -21,7 +21,7 @@ export type Company = {
   order_prefix?: string | null
 }
 
-export type OrderStatus = "Delivered" | "Cancelled" | "In Transit" | "Re Attempt" | "In Process"
+export type OrderStatus = "Delivered" | "Cancelled" | "In Transit" | "Re Attempt" | "In Process" | "Returned" | "Out for Delivery"
 export type PaymentStatus = "Cash" | "Online" | "N/A" | "No"
 export type ShipperAdvice = "Reattempt" | "Fake Reason" | "Return Accepted" | "Reattempt with change address"
 export type InvoiceStatus = "Pending" | "Partial" | "Paid" | "Overdue"

@@ -638,7 +638,7 @@ export async function updateAssignmentStatus(options: {
         orderStatus = 'Returned'
         orderReason = reason
       } else {
-        orderStatus = 'Re-Attempt'
+        orderStatus = 'Re Attempt'
         orderReason = reason
       }
     } else if (status === 'queued' || status === 'in_progress') {
@@ -664,6 +664,9 @@ export async function updateAssignmentStatus(options: {
       })
     }
   }
+
+  revalidatePath('/supervisor/collections')
+  revalidatePath('/rider')
 
   return { success: true }
 }

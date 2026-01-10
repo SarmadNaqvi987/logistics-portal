@@ -59,9 +59,9 @@ export async function updateOrderStatus(
     } else if (status === 'Cancelled') {
       assignStatus = 'locked'
       assignReason = reason || 'Cancelled via Order'
-    } else if (status === 'Re-Attempt') {
+    } else if (status === 'Re Attempt') {
       assignStatus = 'locked'
-      assignReason = reason || 'Re-Attempt via Order'
+      assignReason = reason || 'Re Attempt via Order'
     } else if (status === 'Returned') {
       assignStatus = 'locked'
       assignReason = reason || 'Returned via Order'
