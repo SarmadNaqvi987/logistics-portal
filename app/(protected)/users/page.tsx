@@ -8,7 +8,11 @@ import UsersPage from "./client"
 import type { SupervisorDashboardData } from "./dashboard-data"
 import { readSelectedCompanyIdFromCookies } from "@/lib/company-selection-server"
 
-const Page = async () => {
+const Page = async (props: { searchParams?: Promise<{ [key: string]: string | string[] | undefined }> }) => {
+  const searchParams = await props.searchParams
+  const fromStr = typeof searchParams?.from === "string" ? searchParams.from : undefined
+  const toStr = typeof searchParams?.to === "string" ? searchParams.to : undefined
+
   const authData = await getServerUser()
   const user = authData?.user ?? null
   const supabase = authData?.supabase!
@@ -114,7 +118,7 @@ const Page = async () => {
   let riderProfiles: any[] = []
 
   if (user.role === "supervisor") {
-    dashboardData = await buildSupervisorDashboardData(supabase, usersData)
+    dashboardData = await buildSupervisorDashboardData(supabase, usersData, fromStr, toStr)
     // Fetch rider profiles for the approvals tab
     const { fetchRiderProfiles } = await import("@/lib/riders-server")
     riderProfiles = await fetchRiderProfiles()
@@ -165,12 +169,21 @@ type RiderPerformanceStats = {
 async function buildSupervisorDashboardData(
   supabase: SupabaseServerClient,
   riders: (User & { company?: Company | null })[],
+  fromStr?: string,
+  toStr?: string,
 ): Promise<SupervisorDashboardData> {
   const riderIds = riders.map((rider) => rider.id)
   const riderLookup = new Map(riders.map((rider) => [rider.id, rider]))
   const timelineMap = new Map<string, TimelineBucket>()
   const statsMap = new Map<string, RiderPerformanceStats>()
-  const startDate = dayjs().subtract(30, "day").startOf("day").format("YYYY-MM-DD")
+
+  const startDay = fromStr ? dayjs(fromStr).startOf("day") : dayjs().subtract(15, "day").startOf("day")
+  const endDay = toStr ? dayjs(toStr).endOf("day") : dayjs().endOf("day")
+
+  const startDate = startDay.format("YYYY-MM-DD")
+  const endDate = endDay.format("YYYY-MM-DD")
+
+  const timelineWindowDaysCount = Math.max(1, endDay.diff(startDay, "day") + 1)
 
   if (riderIds.length > 0) {
     const { data: assignmentsData, error: assignmentsError } = await supabase
@@ -190,6 +203,7 @@ async function buildSupervisorDashboardData(
       )
       .in("rider_id", riderIds)
       .gte("scheduled_date", startDate)
+      .lte("scheduled_date", endDate)
 
     if (assignmentsError) {
       throw assignmentsError
@@ -265,8 +279,8 @@ async function buildSupervisorDashboardData(
     })
   }
 
-  const activityTimeline = Array.from({ length: TIMELINE_WINDOW_DAYS }, (_, index) => {
-    const day = dayjs().subtract(TIMELINE_WINDOW_DAYS - 1 - index, "day")
+  const activityTimeline = Array.from({ length: timelineWindowDaysCount }, (_, index) => {
+    const day = startDay.add(index, "day")
     const key = day.format("YYYY-MM-DD")
     const bucket = timelineMap.get(key) ?? { total: 0, completed: 0, cancelled: 0, reattempt: 0 }
     return {

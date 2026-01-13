@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useMemo, useState } from "react"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 
 import {
   Alert,
@@ -18,6 +18,9 @@ import {
 } from "@mui/material"
 import { Add as AddIcon } from "@mui/icons-material"
 import { toast } from "react-hot-toast"
+import dayjs, { type Dayjs } from "dayjs"
+import { DatePicker, LocalizationProvider } from "@mui/x-date-pickers"
+import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs"
 
 import { supabase } from "@/lib/supabase"
 import type { Company, User } from "@/types"
@@ -50,12 +53,28 @@ type UsersPageProps = {
 
 export default function UsersPage({ usersData, companiesData, dashboardData, riderProfiles = [] }: UsersPageProps) {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const { user: currentUser } = useAuth()
   const [users, setUsers] = useState<(User & { company?: Company | null; memberships?: { company_id: string }[] })[]>(usersData)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
   const [activeTab, setActiveTab] = useState(0)
+
+  const fromParam = searchParams.get("from")
+  const toParam = searchParams.get("to")
+
+  const [dateFrom, setDateFrom] = useState<Dayjs | null>(fromParam ? dayjs(fromParam) : dayjs().subtract(15, "day"))
+  const [dateTo, setDateTo] = useState<Dayjs | null>(toParam ? dayjs(toParam) : dayjs())
+
+  const handleDateChange = (newFrom: Dayjs | null, newTo: Dayjs | null) => {
+    const params = new URLSearchParams(searchParams.toString())
+    if (newFrom) params.set("from", newFrom.format("YYYY-MM-DD"))
+    else params.delete("from")
+    if (newTo) params.set("to", newTo.format("YYYY-MM-DD"))
+    else params.delete("to")
+    router.push(`?${params.toString()}`)
+  }
 
   const canAccessUsersPage = useMemo(() => {
     if (!currentUser) return false
@@ -259,189 +278,213 @@ export default function UsersPage({ usersData, companiesData, dashboardData, rid
   }
 
   return (
-    <Container maxWidth="xl">
-      <Box sx={{ my: 4 }}>
-        <Box
-          sx={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            mb: 4,
-            flexWrap: "wrap",
-            gap: 2,
-          }}
-        >
-          <Typography variant="h4" component="h1" gutterBottom>
-            {currentUser?.role === "supervisor" ? "Rider Management" : "User Management"}
-          </Typography>
-          {canManageUsers && (
-            <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap">
-              <CompanyDropdown
-                label="Filter Company"
-                showAllOption={currentUser?.role === "super_admin"}
-                allLabel="All Companies"
-              />
-              <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreateDialogOpen(true)}>
-                Create New User
-              </Button>
-            </Stack>
+    <LocalizationProvider dateAdapter={AdapterDayjs}>
+      <Container maxWidth="xl">
+        <Box sx={{ my: 4 }}>
+          <Box
+            sx={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              mb: 4,
+              flexWrap: "wrap",
+              gap: 2,
+            }}
+          >
+            <Typography variant="h4" component="h1" gutterBottom>
+              {currentUser?.role === "supervisor" ? "Rider Management" : "User Management"}
+            </Typography>
+            {canManageUsers && (
+              <Stack direction="row" spacing={1.5} alignItems="center" flexWrap="wrap">
+                <CompanyDropdown
+                  label="Filter Company"
+                  showAllOption={currentUser?.role === "super_admin"}
+                  allLabel="All Companies"
+                />
+                <Button variant="contained" startIcon={<AddIcon />} onClick={() => setCreateDialogOpen(true)}>
+                  Create New User
+                </Button>
+              </Stack>
+            )}
+          </Box>
+
+          {loading ? (
+            <Box sx={{ display: "flex", justifyContent: "center", p: 4 }}>
+              <CircularProgress />
+            </Box>
+          ) : (
+            <>
+              {showSupervisorDashboard && (
+                <Stack spacing={2} mb={4}>
+                  <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 2 }}>
+                    <Typography variant="h5" component="h2">
+                      Rider Performance Dashboard
+                    </Typography>
+                    <Stack direction="row" spacing={2}>
+                      <DatePicker
+                        label="From"
+                        value={dateFrom}
+                        onChange={(val) => {
+                          setDateFrom(val)
+                          handleDateChange(val, dateTo)
+                        }}
+                        slotProps={{ textField: { size: "small" } }}
+                      />
+                      <DatePicker
+                        label="To"
+                        value={dateTo}
+                        onChange={(val) => {
+                          setDateTo(val)
+                          handleDateChange(dateFrom, val)
+                        }}
+                        slotProps={{ textField: { size: "small" } }}
+                      />
+                    </Stack>
+                  </Box>
+                  <Grid container spacing={2}>
+                    <Grid size={{ xs: 12, md: 4 }}>
+                      <Paper sx={{ p: 3, height: "100%" }}>
+                        <Typography variant="subtitle2" color="text.secondary">
+                          Top Performer
+                        </Typography>
+                        {topPerformer ? (
+                          <>
+                            <Typography variant="h6" fontWeight={600}>
+                              {topPerformer.name}
+                            </Typography>
+                            <Typography variant="body2" color="text.secondary">
+                              {formatDuration(Math.round(topPerformer.averageDeliverySeconds))} average over{" "}
+                              {topPerformer.completedAssignments} completed rides
+                            </Typography>
+                          </>
+                        ) : (
+                          <Typography variant="body2" color="text.secondary">
+                            No completed deliveries in the selected range.
+                          </Typography>
+                        )}
+                      </Paper>
+                    </Grid>
+                    <Grid size={{ xs: 12, md: 4 }}>
+                      <Paper sx={{ p: 3, height: "100%" }}>
+                        <Typography variant="subtitle2" color="text.secondary">
+                          Most Cancelled
+                        </Typography>
+                        {topCancelled ? (
+                          <>
+                            <Typography variant="h6" fontWeight={600}>
+                              {topCancelled.name}
+                            </Typography>
+                            <Typography variant="body2" color="text.secondary">
+                              {topCancelled.cancelledCount} cancelled rides
+                            </Typography>
+                          </>
+                        ) : (
+                          <Typography variant="body2" color="text.secondary">
+                            No cancellations recorded recently.
+                          </Typography>
+                        )}
+                      </Paper>
+                    </Grid>
+                    <Grid size={{ xs: 12, md: 4 }}>
+                      <Paper sx={{ p: 3, height: "100%" }}>
+                        <Typography variant="subtitle2" color="text.secondary">
+                          Most Reattempts
+                        </Typography>
+                        {topReattempt ? (
+                          <>
+                            <Typography variant="h6" fontWeight={600}>
+                              {topReattempt.name}
+                            </Typography>
+                            <Typography variant="body2" color="text.secondary">
+                              {topReattempt.reattemptCount} reattempted deliveries
+                            </Typography>
+                          </>
+                        ) : (
+                          <Typography variant="body2" color="text.secondary">
+                            No reattempts detected in the selected range.
+                          </Typography>
+                        )}
+                      </Paper>
+                    </Grid>
+                  </Grid>
+                  <Paper>
+                    <Box sx={{ p: 3 }}>
+                      <Typography variant="subtitle1" gutterBottom>
+                        Activity over the last {timelineData.length} days
+                      </Typography>
+                      {hasActivityData ? (
+                        <ResponsiveContainer width="100%" height={260}>
+                          <AreaChart
+                            data={timelineData}
+                            margin={{ top: 10, right: 24, left: 0, bottom: 0 }}
+                          >
+                            <CartesianGrid strokeDasharray="3 3" />
+                            <XAxis dataKey="label" />
+                            <YAxis allowDecimals={false} />
+                            <Tooltip />
+                            <Legend />
+                            <Area type="monotone" dataKey="completed" stroke="#4caf50" fill="#4caf50" name="Completed" />
+                            <Area type="monotone" dataKey="cancelled" stroke="#ff9800" fill="#ff9800" name="Cancelled" />
+                            <Area type="monotone" dataKey="reattempt" stroke="#1976d2" fill="#1976d2" name="Reattempt" />
+                          </AreaChart>
+                        </ResponsiveContainer>
+                      ) : (
+                        <Typography variant="body2" color="text.secondary">
+                          No assignments tracked in the selected time window.
+                        </Typography>
+                      )}
+                    </Box>
+                  </Paper>
+                </Stack>
+              )}
+
+              {currentUser?.role === "supervisor" && (
+                <Box sx={{ borderBottom: 1, borderColor: "divider", mb: 3 }}>
+                  <Tabs value={activeTab} onChange={(_, v) => setActiveTab(v)}>
+                    <Tab label="Rider Management" />
+                    <Tab label="Rider Approvals" />
+                  </Tabs>
+                </Box>
+              )}
+
+              {activeTab === 0 && (
+                <UserTable
+                  users={users}
+                  onEditUser={handleEditUser}
+                  onResetPassword={handleResetPassword}
+                  onToggleActive={handleToggleActive}
+                  companies={companiesData}
+                  showCompanyColumn={currentUser?.role === "super_admin"}
+                  currentUserRole={currentUser?.role ?? null}
+                  defaultCompanyId={currentUser?.company_id ?? null}
+                  canManageUsers={canManageUsers}
+                  canToggleActive={canToggleActive}
+                  canViewPerformance={Boolean(
+                    currentUser && ["supervisor", "admin", "super_admin"].includes(currentUser.role),
+                  )}
+                  currentUserId={currentUser?.id}
+                />
+              )}
+
+              {activeTab === 1 && currentUser?.role === "supervisor" && (
+                <SupervisorReviewList profiles={riderProfiles} />
+              )}
+            </>
           )}
         </Box>
 
-        {loading ? (
-          <Box sx={{ display: "flex", justifyContent: "center", p: 4 }}>
-            <CircularProgress />
-          </Box>
-        ) : (
-          <>
-            {showSupervisorDashboard && (
-              <Stack spacing={2} mb={4}>
-                <Typography variant="h5" component="h2">
-                  Rider Performance Dashboard
-                </Typography>
-                <Grid container spacing={2}>
-                  <Grid size={{ xs: 12, md: 4 }}>
-                    <Paper sx={{ p: 3, height: "100%" }}>
-                      <Typography variant="subtitle2" color="text.secondary">
-                        Top Performer
-                      </Typography>
-                      {topPerformer ? (
-                        <>
-                          <Typography variant="h6" fontWeight={600}>
-                            {topPerformer.name}
-                          </Typography>
-                          <Typography variant="body2" color="text.secondary">
-                            {formatDuration(Math.round(topPerformer.averageDeliverySeconds))} average over{" "}
-                            {topPerformer.completedAssignments} completed rides
-                          </Typography>
-                        </>
-                      ) : (
-                        <Typography variant="body2" color="text.secondary">
-                          No completed deliveries in the last 30 days.
-                        </Typography>
-                      )}
-                    </Paper>
-                  </Grid>
-                  <Grid size={{ xs: 12, md: 4 }}>
-                    <Paper sx={{ p: 3, height: "100%" }}>
-                      <Typography variant="subtitle2" color="text.secondary">
-                        Most Cancelled
-                      </Typography>
-                      {topCancelled ? (
-                        <>
-                          <Typography variant="h6" fontWeight={600}>
-                            {topCancelled.name}
-                          </Typography>
-                          <Typography variant="body2" color="text.secondary">
-                            {topCancelled.cancelledCount} cancelled rides
-                          </Typography>
-                        </>
-                      ) : (
-                        <Typography variant="body2" color="text.secondary">
-                          No cancellations recorded recently.
-                        </Typography>
-                      )}
-                    </Paper>
-                  </Grid>
-                  <Grid size={{ xs: 12, md: 4 }}>
-                    <Paper sx={{ p: 3, height: "100%" }}>
-                      <Typography variant="subtitle2" color="text.secondary">
-                        Most Reattempts
-                      </Typography>
-                      {topReattempt ? (
-                        <>
-                          <Typography variant="h6" fontWeight={600}>
-                            {topReattempt.name}
-                          </Typography>
-                          <Typography variant="body2" color="text.secondary">
-                            {topReattempt.reattemptCount} reattempted deliveries
-                          </Typography>
-                        </>
-                      ) : (
-                        <Typography variant="body2" color="text.secondary">
-                          No reattempts detected in the last 30 days.
-                        </Typography>
-                      )}
-                    </Paper>
-                  </Grid>
-                </Grid>
-                <Paper>
-                  <Box sx={{ p: 3 }}>
-                    <Typography variant="subtitle1" gutterBottom>
-                      Activity over the last {timelineData.length} days
-                    </Typography>
-                    {hasActivityData ? (
-                      <ResponsiveContainer width="100%" height={260}>
-                        <AreaChart
-                          data={timelineData}
-                          margin={{ top: 10, right: 24, left: 0, bottom: 0 }}
-                        >
-                          <CartesianGrid strokeDasharray="3 3" />
-                          <XAxis dataKey="label" />
-                          <YAxis allowDecimals={false} />
-                          <Tooltip />
-                          <Legend />
-                          <Area type="monotone" dataKey="completed" stroke="#4caf50" fill="#4caf50" name="Completed" />
-                          <Area type="monotone" dataKey="cancelled" stroke="#ff9800" fill="#ff9800" name="Cancelled" />
-                          <Area type="monotone" dataKey="reattempt" stroke="#1976d2" fill="#1976d2" name="Reattempt" />
-                        </AreaChart>
-                      </ResponsiveContainer>
-                    ) : (
-                      <Typography variant="body2" color="text.secondary">
-                        No assignments tracked in the selected time window.
-                      </Typography>
-                    )}
-                  </Box>
-                </Paper>
-              </Stack>
-            )}
-
-            {currentUser?.role === "supervisor" && (
-              <Box sx={{ borderBottom: 1, borderColor: "divider", mb: 3 }}>
-                <Tabs value={activeTab} onChange={(_, v) => setActiveTab(v)}>
-                  <Tab label="Rider Management" />
-                  <Tab label="Rider Approvals" />
-                </Tabs>
-              </Box>
-            )}
-
-            {activeTab === 0 && (
-              <UserTable
-                users={users}
-                onEditUser={handleEditUser}
-                onResetPassword={handleResetPassword}
-                onToggleActive={handleToggleActive}
-                companies={companiesData}
-                showCompanyColumn={currentUser?.role === "super_admin"}
-                currentUserRole={currentUser?.role ?? null}
-                defaultCompanyId={currentUser?.company_id ?? null}
-                canManageUsers={canManageUsers}
-                canToggleActive={canToggleActive}
-                canViewPerformance={Boolean(
-                  currentUser && ["supervisor", "admin", "super_admin"].includes(currentUser.role),
-                )}
-                currentUserId={currentUser?.id}
-              />
-            )}
-
-            {activeTab === 1 && currentUser?.role === "supervisor" && (
-              <SupervisorReviewList profiles={riderProfiles} />
-            )}
-          </>
+        {canManageUsers && (
+          <UserFormDialog
+            open={createDialogOpen}
+            onClose={() => setCreateDialogOpen(false)}
+            onSubmit={handleCreateUser}
+            companies={companiesData}
+            currentUserRole={currentUser?.role ?? null}
+            defaultCompanyId={currentUser?.company_id ?? null}
+          />
         )}
-      </Box>
-
-      {canManageUsers && (
-        <UserFormDialog
-          open={createDialogOpen}
-          onClose={() => setCreateDialogOpen(false)}
-          onSubmit={handleCreateUser}
-          companies={companiesData}
-          currentUserRole={currentUser?.role ?? null}
-          defaultCompanyId={currentUser?.company_id ?? null}
-        />
-      )}
-    </Container>
+      </Container>
+    </LocalizationProvider>
   )
 }
 
