@@ -388,13 +388,18 @@ export async function recordCashCollection(options: {
 
     let targetCollectionId = collectionId
     let currentTotalCod = 0
+    // Variables to hold riderId and collectionDate for post-update logic
+    let riderId = ''
+    let collectionDate = ''
 
     if (collectionId.startsWith('virtual|')) {
         const parts = collectionId.split('|')
         if (parts.length !== 3) throw new Error('Invalid virtual ID')
 
-        const riderId = parts[1]
-        const collectionDate = parts[2]
+        if (parts.length !== 3) throw new Error('Invalid virtual ID')
+
+        riderId = parts[1]
+        collectionDate = parts[2]
 
         // Fetch rider details (company)
         const { data: riderData } = await supabaseAdmin
@@ -472,6 +477,17 @@ export async function recordCashCollection(options: {
 
         targetCollectionId = collection.id
         currentTotalCod = collection.total_cod_amount
+        // Populate riderId and collectionDate for existing collection
+        const { data: collectionDetails } = await supabaseAdmin
+            .from('rider_cash_collections')
+            .select('rider_id, collection_date')
+            .eq('id', collectionId)
+            .single()
+
+        if (collectionDetails) {
+            riderId = collectionDetails.rider_id
+            collectionDate = collectionDetails.collection_date
+        }
     }
 
     if (amountCollected > currentTotalCod) {
@@ -499,6 +515,31 @@ export async function recordCashCollection(options: {
     if (updateError) {
         console.error('Failed to record cash collection:', updateError)
         throw new Error('Unable to record cash collection.')
+    }
+
+    // Auto-update orders to 'payment_received' if fully collected
+    if (status === 'collected') {
+        const { data: assignments } = await supabaseAdmin
+            .from('rider_assignments')
+            .select('order_id')
+            .eq('rider_id', riderId) // We need to ensure we have riderId. For virtual it's extracted, for existing we fetched it.
+            .eq('scheduled_date', collectionDate)
+            .eq('status', 'completed')
+
+        const orderIds = (assignments || []).map((a: any) => a.order_id).filter(Boolean)
+
+        if (orderIds.length > 0) {
+            const { error: orderUpdateError } = await supabaseAdmin
+                .from('orders')
+                .update({ status: 'payment_received' })
+                .in('id', orderIds)
+                .eq('status', 'delivered') // Only update if currently delivered
+
+            if (orderUpdateError) {
+                console.error('Failed to auto-update orders to payment_received:', orderUpdateError)
+                // We don't throw here to avoid rolling back the collection record, but it should be noted.
+            }
+        }
     }
 
     revalidatePath('/supervisor/collections')
