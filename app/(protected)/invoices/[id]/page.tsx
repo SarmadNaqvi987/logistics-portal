@@ -21,12 +21,13 @@ const Page = async ({ params, }: { params: Promise<{ id?: string | undefined }> 
   }
 
   let invoiceQuery = supabase.from("invoices").select("*").eq("id", invoiceId).maybeSingle()
-  if (user.role !== "super_admin" && user.company_id) {
-    invoiceQuery = invoiceQuery.eq("company_id", user.company_id)
-  }
+  // if (user.role !== "super_admin" && user.company_id) {
+  //   invoiceQuery = invoiceQuery.eq("company_id", user.company_id)
+  // }
 
   const { data: invoiceData, error: invoiceError } = await invoiceQuery
 
+  console.log(invoiceData)
   if (invoiceError) throw invoiceError
   if (!invoiceData) notFound()
 
@@ -41,13 +42,14 @@ const Page = async ({ params, }: { params: Promise<{ id?: string | undefined }> 
     .eq("invoice_id", invoiceId)
     .order("created_at", { ascending: false })
 
-  if (user.role !== "super_admin" && user.company_id) {
-    ordersQuery = ordersQuery.eq("company_id", user.company_id)
-  }
+  // if (user.role !== "super_admin" && user.company_id) {
+  //   ordersQuery = ordersQuery.eq("company_id", user.company_id)
+  // }
 
   const { data: ordersData, error: ordersError } = await ordersQuery
   if (ordersError) throw ordersError
-
+  console.log(ordersData)
+  // return <div></div>
   return <InvoicePage invoiceData={invoiceData as unknown as Invoice} orderData={(ordersData as Order[]) ?? []} />
 }
 

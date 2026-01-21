@@ -124,7 +124,6 @@ export async function fetchPendingCollections(options?: {
              *,
              rider:users!rider_cash_collections_rider_id_fkey(name, email)
         `)
-        .eq('status', 'pending')
         .order('collection_date', { ascending: false })
 
     if (dateFrom) collectionsQuery = collectionsQuery.gte('collection_date', dateFrom)
@@ -148,41 +147,44 @@ export async function fetchPendingCollections(options?: {
         const key = getKey(item.rider_id, item.collection_date)
         processedKeys.add(key)
 
-        const stats = statsMap.get(key)
-        if (stats) {
-            const pending = stats.total_orders - stats.delivered_orders - stats.cancelled_orders - stats.reattempted_orders
-            result.push({
-                ...item,
-                rider_name: item.rider?.name || 'Unknown',
-                rider_email: item.rider?.email || '',
-                total_orders: stats.total_orders,
-                delivered_orders: stats.delivered_orders,
-                cancelled_orders: stats.cancelled_orders,
-                reattempted_orders: stats.reattempted_orders,
-                pending_orders: pending,
-                total_cod_amount: stats.total_cod_amount,
-            })
-        } else {
-            // Collection exists without assignments (unlikely but possible)
-            result.push({
-                id: item.id,
-                rider_id: item.rider_id,
-                collection_date: item.collection_date,
-                total_orders: item.total_orders || 0,
-                delivered_orders: item.delivered_orders || 0,
-                total_cod_amount: item.total_cod_amount || 0,
-                amount_collected: item.amount_collected || 0,
-                status: item.status,
-                collected_by: item.collected_by,
-                collected_at: item.collected_at,
-                collection_notes: item.collection_notes,
-                company_id: item.company_id,
-                rider_name: item.rider?.name || 'Unknown',
-                rider_email: item.rider?.email || '',
-                cancelled_orders: item.cancelled_orders || 0,
-                reattempted_orders: item.reattempted_orders || 0,
-                pending_orders: 0
-            })
+        // Only include in the results if it is still pending
+        if (item.status === 'pending') {
+            const stats = statsMap.get(key)
+            if (stats) {
+                const pending = stats.total_orders - stats.delivered_orders - stats.cancelled_orders - stats.reattempted_orders
+                result.push({
+                    ...item,
+                    rider_name: item.rider?.name || 'Unknown',
+                    rider_email: item.rider?.email || '',
+                    total_orders: stats.total_orders,
+                    delivered_orders: stats.delivered_orders,
+                    cancelled_orders: stats.cancelled_orders,
+                    reattempted_orders: stats.reattempted_orders,
+                    pending_orders: pending,
+                    total_cod_amount: stats.total_cod_amount,
+                })
+            } else {
+                // Collection exists without assignments (unlikely but possible)
+                result.push({
+                    id: item.id,
+                    rider_id: item.rider_id,
+                    collection_date: item.collection_date,
+                    total_orders: item.total_orders || 0,
+                    delivered_orders: item.delivered_orders || 0,
+                    total_cod_amount: item.total_cod_amount || 0,
+                    amount_collected: item.amount_collected || 0,
+                    status: item.status,
+                    collected_by: item.collected_by,
+                    collected_at: item.collected_at,
+                    collection_notes: item.collection_notes,
+                    company_id: item.company_id,
+                    rider_name: item.rider?.name || 'Unknown',
+                    rider_email: item.rider?.email || '',
+                    cancelled_orders: item.cancelled_orders || 0,
+                    reattempted_orders: item.reattempted_orders || 0,
+                    pending_orders: 0
+                })
+            }
         }
     })
 
