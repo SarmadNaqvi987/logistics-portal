@@ -13,7 +13,7 @@ type CashCollection = {
     delivered_orders: number
     total_cod_amount: number
     amount_collected: number
-    status: 'pending' | 'collected' | 'partial'
+    status: 'pending' | 'collected'
     collected_by: string | null
     collected_at: string | null
     collection_notes: string | null
@@ -242,7 +242,7 @@ export async function fetchCollectionHistory(options?: {
       rider:users!rider_cash_collections_rider_id_fkey(name, email),
       collector:users!rider_cash_collections_collected_by_fkey(name, email)
     `)
-        .in('status', ['collected', 'partial'])
+        .in('status', ['collected'])
         .order('collected_at', { ascending: false })
 
     if (dateFrom) {
@@ -496,11 +496,25 @@ export async function recordCashCollection(options: {
         throw new Error('Amount collected cannot exceed total COD amount.')
     }
 
-    // Determine status based on amount
-    let status: 'collected' | 'partial' = 'collected'
-    if (amountCollected < currentTotalCod) {
-        status = 'partial'
+    // NEW CHECK: Ensure all assignments for this rider and date are finalized
+    const { data: allAssignments, error: allAssignmentsError } = await supabaseAdmin
+        .from('rider_assignments')
+        .select('status')
+        .eq('rider_id', riderId)
+        .eq('scheduled_date', collectionDate)
+
+    if (allAssignmentsError) {
+        console.error('Failed to check assignments for finalization:', allAssignmentsError)
+        throw new Error('Unable to verify if all rides are closed.')
     }
+
+    const unfinished = (allAssignments || []).some(a => !['completed', 'locked'].includes(a.status))
+    if (unfinished) {
+        throw new Error('All rides must be closed (Delivered, Cancelled, or Re-attempted) before cash can be collected.')
+    }
+
+    // Determine status (Removing 'partial')
+    const status: 'collected' = 'collected'
 
     const { error: updateError } = await supabaseAdmin
         .from('rider_cash_collections')

@@ -19,8 +19,8 @@ const Page = async ({ params }: { params: Promise<{ id?: string }> }) => {
     redirect("/login")
   }
 
-  const companyFilter =
-    user.role !== "super_admin" && user.company_id ? { company_id: user.company_id } : undefined
+  const companyFilter = undefined
+  // user.role !== "super_admin" && user.company_id ? { company_id: user.company_id } : undefined
 
   const [
     { data: orderData, error: orderError },
