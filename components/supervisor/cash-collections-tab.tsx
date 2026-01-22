@@ -76,6 +76,7 @@ type CashCollection = {
     rider_email: string
     cancelled_orders?: number
     reattempted_orders?: number
+    collector_name?: string
 }
 
 type CollectionItem = {
@@ -654,7 +655,7 @@ export function CashCollectionsTab() {
                                             <Typography variant="caption" color="text.secondary">
                                                 Collected By
                                             </Typography>
-                                            <Typography variant="body2">{selectedCollection?.collected_by || "—"}</Typography>
+                                            <Typography variant="body2">{selectedCollection?.collector_name || "—"}</Typography>
                                         </Box>
                                         <Box>
                                             <Typography variant="caption" color="text.secondary">

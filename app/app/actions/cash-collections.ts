@@ -165,25 +165,28 @@ export async function fetchPendingCollections(options?: {
                 })
             } else {
                 // Collection exists without assignments (unlikely but possible)
-                result.push({
-                    id: item.id,
-                    rider_id: item.rider_id,
-                    collection_date: item.collection_date,
-                    total_orders: item.total_orders || 0,
-                    delivered_orders: item.delivered_orders || 0,
-                    total_cod_amount: item.total_cod_amount || 0,
-                    amount_collected: item.amount_collected || 0,
-                    status: item.status,
-                    collected_by: item.collected_by,
-                    collected_at: item.collected_at,
-                    collection_notes: item.collection_notes,
-                    company_id: item.company_id,
-                    rider_name: item.rider?.name || 'Unknown',
-                    rider_email: item.rider?.email || '',
-                    cancelled_orders: item.cancelled_orders || 0,
-                    reattempted_orders: item.reattempted_orders || 0,
-                    pending_orders: 0
-                })
+                // If no assignments and no money collected, it's a ghost record - likely stale. Filter it out.
+                if ((item.amount_collected || 0) > 0) {
+                    result.push({
+                        id: item.id,
+                        rider_id: item.rider_id,
+                        collection_date: item.collection_date,
+                        total_orders: 0,
+                        delivered_orders: 0,
+                        total_cod_amount: 0,
+                        amount_collected: item.amount_collected || 0,
+                        status: item.status,
+                        collected_by: item.collected_by,
+                        collected_at: item.collected_at,
+                        collection_notes: item.collection_notes,
+                        company_id: item.company_id,
+                        rider_name: item.rider?.name || 'Unknown',
+                        rider_email: item.rider?.email || '',
+                        cancelled_orders: 0,
+                        reattempted_orders: 0,
+                        pending_orders: 0
+                    })
+                }
             }
         }
     })
@@ -547,9 +550,9 @@ export async function recordCashCollection(options: {
         if (orderIds.length > 0) {
             const { error: orderUpdateError } = await supabaseAdmin
                 .from('orders')
-                .update({ status: 'payment_received' })
+                .update({ payment_status: 'Cash' })
                 .in('id', orderIds)
-                .eq('status', 'delivered') // Only update if currently delivered
+                .eq('status', 'Delivered') // Only update if currently delivered
 
             if (orderUpdateError) {
                 console.error('Failed to auto-update orders to payment_received:', orderUpdateError)
