@@ -467,7 +467,7 @@ export async function recordCashCollection(options: {
         // Normal flow for existing collection
         const { data: collection, error: fetchError } = await supabaseAdmin
             .from('rider_cash_collections')
-            .select('id, total_cod_amount, status')
+            .select('id, total_cod_amount, status, rider_id, collection_date')
             .eq('id', collectionId)
             .single()
 
@@ -481,20 +481,30 @@ export async function recordCashCollection(options: {
         }
 
         targetCollectionId = collection.id
-        currentTotalCod = collection.total_cod_amount
-        // Populate riderId and collectionDate for existing collection
-        const { data: collectionDetails } = await supabaseAdmin
-            .from('rider_cash_collections')
-            .select('rider_id, collection_date')
-            .eq('id', collectionId)
-            .single()
+        riderId = collection.rider_id
+        collectionDate = collection.collection_date
 
-        if (collectionDetails) {
-            riderId = collectionDetails.rider_id
-            collectionDate = collectionDetails.collection_date
+        // Recalculate Total COD from completed assignments to ensure freshness
+        const { data: assignments } = await supabaseAdmin
+            .from('rider_assignments')
+            .select(`status, order:orders(cod_amount)`)
+            .eq('rider_id', riderId)
+            .eq('scheduled_date', collectionDate)
+            .eq('status', 'completed')
+
+        const calculatedTotal = (assignments || []).reduce((sum, a: any) => sum + (a.order?.cod_amount || 0), 0)
+        currentTotalCod = calculatedTotal
+
+        // Update the stored total if it differs (to keep DB in sync)
+        if (collection.total_cod_amount !== calculatedTotal) {
+            await supabaseAdmin
+                .from('rider_cash_collections')
+                .update({ total_cod_amount: calculatedTotal })
+                .eq('id', targetCollectionId)
         }
     }
-
+    console.log('Current total COD:', currentTotalCod)
+    console.log('Amount collected:', amountCollected)
     if (amountCollected > currentTotalCod) {
         throw new Error('Amount collected cannot exceed total COD amount.')
     }
