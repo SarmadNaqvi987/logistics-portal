@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react"
 import { Box, Typography, CircularProgress } from "@mui/material"
-import { Html5Qrcode } from "html5-qrcode"
+import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode"
 
 type RiderQrScannerProps = {
   active: boolean
@@ -51,11 +51,14 @@ export function RiderQrScanner({ active, onScan, onError }: RiderQrScannerProps)
         if (!container) return
 
         if (!scannerRef.current) {
-          scannerRef.current = new Html5Qrcode(containerId)
+          scannerRef.current = new Html5Qrcode(containerId, {
+            formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
+            verbose: false,
+          })
         }
 
         const config = {
-          fps: 10,
+          fps: 20,
           qrbox: { width: 250, height: 250 },
           aspectRatio: 1.0,
         }
@@ -65,8 +68,8 @@ export function RiderQrScanner({ active, onScan, onError }: RiderQrScannerProps)
           config,
           (decodedText) => {
             const now = Date.now()
-            if (now - lastScanTimeRef.current < 2000) {
-              // Ignore scans within 2 seconds of each other
+            if (now - lastScanTimeRef.current < 1000) {
+              // Ignore scans within 1 second of each other
               return
             }
             lastScanTimeRef.current = now
