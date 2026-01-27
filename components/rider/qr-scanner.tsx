@@ -1,8 +1,9 @@
 "use client"
 
-import { useEffect, useRef, useState } from "react"
-import { Box, Typography, CircularProgress } from "@mui/material"
-import { Html5Qrcode, Html5QrcodeSupportedFormats } from "html5-qrcode"
+import { useRef } from "react"
+import { Box, Typography } from "@mui/material"
+import { Scanner } from "@yudiel/react-qr-scanner"
+import type { IDetectedBarcode } from "@yudiel/react-qr-scanner"
 
 type RiderQrScannerProps = {
   active: boolean
@@ -11,166 +12,80 @@ type RiderQrScannerProps = {
 }
 
 export function RiderQrScanner({ active, onScan, onError }: RiderQrScannerProps) {
-  const [statusMessage, setStatusMessage] = useState<string>("")
-  const [initializing, setInitializing] = useState(false)
-  const [hasError, setHasError] = useState(false)
-  const scannerRef = useRef<Html5Qrcode | null>(null)
-  const isStoppingRef = useRef(false)
-  const lastScanTimeRef = useRef(0)
-  const containerId = "qr-reader"
+  if (!active) {
+    return (
+      <Box
+        sx={{
+          height: 280,
+          bgcolor: "black",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "center",
+          color: "grey.500",
+          borderRadius: 2,
+          border: "1px dashed",
+          borderColor: "divider",
+        }}
+      >
+        <Typography variant="body2">Camera inactive</Typography>
+      </Box>
+    )
+  }
 
-  useEffect(() => {
-    if (!active) {
-      if (scannerRef.current && scannerRef.current.isScanning && !isStoppingRef.current) {
-        isStoppingRef.current = true
-        scannerRef.current.stop()
-          .then(() => {
-            scannerRef.current = null
-            isStoppingRef.current = false
-          })
-          .catch((err) => {
-            console.error("Error stopping scanner:", err)
-            isStoppingRef.current = false
-          })
-      }
-      setStatusMessage("")
-      setInitializing(false)
-      setHasError(false)
-      return
-    }
-
-    const startScanner = async () => {
-      if (isStoppingRef.current) return // Wait for stop to finish
-
-      setInitializing(true)
-      setHasError(false)
-      setStatusMessage("Starting camera…")
-
-      try {
-        const container = document.getElementById(containerId)
-        if (!container) return
-
-        if (!scannerRef.current) {
-          scannerRef.current = new Html5Qrcode(containerId, {
-            formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
-            verbose: false,
-          })
-        }
-
-        const config = {
-          fps: 20,
-          qrbox: { width: 250, height: 250 },
-          aspectRatio: 1.0,
-        }
-
-        await scannerRef.current.start(
-          { facingMode: "environment" },
-          config,
-          (decodedText) => {
-            const now = Date.now()
-            if (now - lastScanTimeRef.current < 1000) {
-              // Ignore scans within 1 second of each other
-              return
-            }
-            lastScanTimeRef.current = now
-            onScan(decodedText)
-          },
-          () => {
-            // Success call for each frame
-          }
-        )
-
-        setInitializing(false)
-        setStatusMessage("Point camera at QR code")
-      } catch (err: any) {
-        if (err?.message?.includes("already under transition")) {
-          // Silent ignore for transition errors during startup/shutdown
-          return
-        }
-        console.error("QR Scanner catch error:", err)
-        setInitializing(false)
-        setHasError(true)
-        const message = err?.message || "Camera access denied or unavailable."
-        setStatusMessage(message)
-        onError?.(message)
-      }
-    }
-
-    const timeout = setTimeout(startScanner, 100)
-
-    return () => {
-      clearTimeout(timeout)
-      if (scannerRef.current && scannerRef.current.isScanning && !isStoppingRef.current) {
-        isStoppingRef.current = true
-        scannerRef.current.stop()
-          .then(() => {
-            isStoppingRef.current = false
-          })
-          .catch((err) => {
-            console.error("Error stopping scanner on unmount:", err)
-            isStoppingRef.current = false
-          })
-      }
-    }
-  }, [active, onScan, onError])
+  const lastScanRef = useRef<{ code: string; time: number }>({ code: "", time: 0 })
 
   return (
     <Box
       sx={{
-        border: "1px dashed",
-        borderColor: hasError ? "error.main" : "divider",
         borderRadius: 2,
         overflow: "hidden",
         position: "relative",
         minHeight: 280,
         backgroundColor: "black",
-        display: "flex",
-        flexDirection: "column",
-        alignItems: "center",
-        justifyContent: "center",
+        // Ensure the video container fits nicely
+        "& section": {
+          height: "100% !important",
+        },
+        "& video": {
+          objectFit: "cover",
+        },
       }}
     >
-      <Box
-        id={containerId}
-        sx={{
-          width: "100%",
-          height: active ? "auto" : 0,
-          "& video": {
-            objectFit: "cover !important",
-            width: "100% !important",
-            height: "100% !important",
-            borderRadius: "8px",
-          },
-          "& #qr-shaded-region": {
-            borderWidth: "40px !important",
+      <Scanner
+        onScan={(detectedCodes: IDetectedBarcode[]) => {
+          if (detectedCodes.length > 0) {
+            const code = detectedCodes[0].rawValue
+            const now = Date.now()
+            // Prevent duplicate scans of the same code within 2 seconds
+            if (code === lastScanRef.current.code && now - lastScanRef.current.time < 2000) {
+              return
+            }
+            lastScanRef.current = { code, time: now }
+            onScan(code)
           }
         }}
+        onError={(error: unknown) => {
+          const msg = error instanceof Error ? error.message : "Camera error"
+          // Suppress common permission/setup errors from flooding logs
+          if (!msg.includes("permission")) {
+            console.error("QR Scan Error:", error)
+          }
+          onError?.(msg)
+        }}
+        // 'qr_code' is the standard format string for QR codes.
+        formats={['qr_code']}
+        components={{
+          onOff: false,
+          torch: true,
+          zoom: false,
+          finder: true,
+        }}
+        constraints={{
+          facingMode: "environment",
+        }}
+        scanDelay={100} // Fast scanning
+        allowMultiple={true}
       />
-
-      {initializing && (
-        <Box sx={{ position: "absolute", textAlign: "center", color: "white" }}>
-          <CircularProgress color="inherit" size={32} sx={{ mb: 1 }} />
-          <Typography variant="body2">Starting camera...</Typography>
-        </Box>
-      )}
-
-      {statusMessage && !initializing && (
-        <Box
-          sx={{
-            position: "absolute",
-            bottom: 0,
-            left: 0,
-            right: 0,
-            bgcolor: hasError ? "rgba(211, 47, 47, 0.9)" : "rgba(0, 0, 0, 0.7)",
-            color: "common.white",
-            py: 1.5,
-            px: 2,
-            textAlign: "center"
-          }}
-        >
-          <Typography variant="body2">{statusMessage}</Typography>
-        </Box>
-      )}
     </Box>
   )
 }
