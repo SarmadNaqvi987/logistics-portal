@@ -145,6 +145,10 @@ export async function fetchPendingCollections(options?: {
     // Use existing collections first (preserving IDs and notes)
     collections.forEach((item: any) => {
         const key = getKey(item.rider_id, item.collection_date)
+
+        // Prevent duplicate rows for the same rider/date
+        if (processedKeys.has(key)) return
+
         processedKeys.add(key)
 
         // Only include in the results if it is still pending
@@ -401,66 +405,78 @@ export async function recordCashCollection(options: {
         const parts = collectionId.split('|')
         if (parts.length !== 3) throw new Error('Invalid virtual ID')
 
-        if (parts.length !== 3) throw new Error('Invalid virtual ID')
-
         riderId = parts[1]
         collectionDate = parts[2]
 
-        // Fetch rider details (company)
-        const { data: riderData } = await supabaseAdmin
-            .from('users')
-            .select('company_id')
-            .eq('id', riderId)
-            .single()
-
-        // Calculate Total COD from completed assignments
-        const { data: assignments } = await supabaseAdmin
-            .from('rider_assignments')
-            .select(`status, order:orders(cod_amount)`)
-            .eq('rider_id', riderId)
-            .eq('scheduled_date', collectionDate)
-            .eq('status', 'completed')
-
-        const calculatedTotal = (assignments || []).reduce((sum, a: any) => sum + (a.order?.cod_amount || 0), 0)
-        currentTotalCod = calculatedTotal
-
-        // Try to insert new collection
-        const { data: newCollection, error: createError } = await supabaseAdmin
+        // 1. Check if a collection ALREADY exists (Pre-check) to prevent duplicates
+        const { data: existingCheck } = await supabaseAdmin
             .from('rider_cash_collections')
-            .insert({
-                rider_id: riderId,
-                collection_date: collectionDate,
-                total_cod_amount: calculatedTotal,
-                amount_collected: 0,
-                status: 'pending',
-                company_id: riderData?.company_id,
-                total_orders: 0, // Triggers might update this, or we set defaults
-                delivered_orders: 0,
-                cancelled_orders: 0,
-                reattempted_orders: 0
-            })
-            .select()
-            .single()
+            .select('id, total_cod_amount, status')
+            .eq('rider_id', riderId)
+            .eq('collection_date', collectionDate)
+            .maybeSingle()
 
-        if (createError) {
-            // Handle race condition: check if it exists
-            const { data: existing } = await supabaseAdmin
-                .from('rider_cash_collections')
-                .select('id, total_cod_amount, status')
-                .eq('rider_id', riderId)
-                .eq('collection_date', collectionDate)
+        if (existingCheck) {
+            if (existingCheck.status !== 'pending') throw new Error('Collection already processed.')
+            targetCollectionId = existingCheck.id
+            currentTotalCod = existingCheck.total_cod_amount
+        } else {
+            // Fetch rider details (company)
+            const { data: riderData } = await supabaseAdmin
+                .from('users')
+                .select('company_id')
+                .eq('id', riderId)
                 .single()
 
-            if (existing) {
-                if (existing.status !== 'pending') throw new Error('Collection already processed.')
-                targetCollectionId = existing.id
-                currentTotalCod = existing.total_cod_amount
+            // Calculate Total COD from completed assignments
+            const { data: assignments } = await supabaseAdmin
+                .from('rider_assignments')
+                .select(`status, order:orders(cod_amount)`)
+                .eq('rider_id', riderId)
+                .eq('scheduled_date', collectionDate)
+                .eq('status', 'completed')
+
+            const calculatedTotal = (assignments || []).reduce((sum, a: any) => sum + (a.order?.cod_amount || 0), 0)
+            currentTotalCod = calculatedTotal
+
+            // Try to insert new collection
+            const { data: newCollection, error: createError } = await supabaseAdmin
+                .from('rider_cash_collections')
+                .insert({
+                    rider_id: riderId,
+                    collection_date: collectionDate,
+                    total_cod_amount: calculatedTotal,
+                    amount_collected: 0,
+                    status: 'pending',
+                    company_id: riderData?.company_id,
+                    total_orders: 0, // Triggers might update this, or we set defaults
+                    delivered_orders: 0,
+                    cancelled_orders: 0,
+                    reattempted_orders: 0
+                })
+                .select()
+                .single()
+
+            if (createError) {
+                // Handle race condition: check if it exists
+                const { data: existing } = await supabaseAdmin
+                    .from('rider_cash_collections')
+                    .select('id, total_cod_amount, status')
+                    .eq('rider_id', riderId)
+                    .eq('collection_date', collectionDate)
+                    .single()
+
+                if (existing) {
+                    if (existing.status !== 'pending') throw new Error('Collection already processed.')
+                    targetCollectionId = existing.id
+                    currentTotalCod = existing.total_cod_amount
+                } else {
+                    console.error('Create collection failed:', createError)
+                    throw new Error('Unable to create collection record.')
+                }
             } else {
-                console.error('Create collection failed:', createError)
-                throw new Error('Unable to create collection record.')
+                targetCollectionId = newCollection.id
             }
-        } else {
-            targetCollectionId = newCollection.id
         }
 
     } else {
@@ -529,6 +545,20 @@ export async function recordCashCollection(options: {
     // Determine status (Removing 'partial')
     const status: 'collected' = 'collected'
 
+    // Update ALL pending collections for this rider/date to prevent duplicates
+    const { data: pendingCollections } = await supabaseAdmin
+        .from('rider_cash_collections')
+        .select('id')
+        .eq('rider_id', riderId)
+        .eq('collection_date', collectionDate)
+        .eq('status', 'pending')
+
+    const idsToUpdate = new Set<string>()
+    idsToUpdate.add(targetCollectionId)
+    if (pendingCollections) {
+        pendingCollections.forEach(c => idsToUpdate.add(c.id))
+    }
+
     const { error: updateError } = await supabaseAdmin
         .from('rider_cash_collections')
         .update({
@@ -539,7 +569,7 @@ export async function recordCashCollection(options: {
             collection_notes: notes || null,
             updated_at: new Date().toISOString(),
         })
-        .eq('id', targetCollectionId)
+        .in('id', Array.from(idsToUpdate))
 
     if (updateError) {
         console.error('Failed to record cash collection:', updateError)
