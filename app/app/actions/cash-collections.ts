@@ -396,8 +396,6 @@ export async function recordCashCollection(options: {
     }
 
     let targetCollectionId = collectionId
-    let currentTotalCod = 0
-    // Variables to hold riderId and collectionDate for post-update logic
     let riderId = ''
     let collectionDate = ''
 
@@ -411,7 +409,7 @@ export async function recordCashCollection(options: {
         // 1. Check if a collection ALREADY exists (Pre-check) to prevent duplicates
         const { data: existingCheck } = await supabaseAdmin
             .from('rider_cash_collections')
-            .select('id, total_cod_amount, status')
+            .select('id, status')
             .eq('rider_id', riderId)
             .eq('collection_date', collectionDate)
             .maybeSingle()
@@ -419,7 +417,6 @@ export async function recordCashCollection(options: {
         if (existingCheck) {
             if (existingCheck.status !== 'pending') throw new Error('Collection already processed.')
             targetCollectionId = existingCheck.id
-            currentTotalCod = existingCheck.total_cod_amount
         } else {
             // Fetch rider details (company)
             const { data: riderData } = await supabaseAdmin
@@ -428,28 +425,17 @@ export async function recordCashCollection(options: {
                 .eq('id', riderId)
                 .single()
 
-            // Calculate Total COD from completed assignments
-            const { data: assignments } = await supabaseAdmin
-                .from('rider_assignments')
-                .select(`status, order:orders(cod_amount)`)
-                .eq('rider_id', riderId)
-                .eq('scheduled_date', collectionDate)
-                .eq('status', 'completed')
-
-            const calculatedTotal = (assignments || []).reduce((sum, a: any) => sum + (a.order?.cod_amount || 0), 0)
-            currentTotalCod = calculatedTotal
-
             // Try to insert new collection
             const { data: newCollection, error: createError } = await supabaseAdmin
                 .from('rider_cash_collections')
                 .insert({
                     rider_id: riderId,
                     collection_date: collectionDate,
-                    total_cod_amount: calculatedTotal,
+                    total_cod_amount: 0, // Placeholder, updated below
                     amount_collected: 0,
                     status: 'pending',
                     company_id: riderData?.company_id,
-                    total_orders: 0, // Triggers might update this, or we set defaults
+                    total_orders: 0,
                     delivered_orders: 0,
                     cancelled_orders: 0,
                     reattempted_orders: 0
@@ -461,7 +447,7 @@ export async function recordCashCollection(options: {
                 // Handle race condition: check if it exists
                 const { data: existing } = await supabaseAdmin
                     .from('rider_cash_collections')
-                    .select('id, total_cod_amount, status')
+                    .select('id, status')
                     .eq('rider_id', riderId)
                     .eq('collection_date', collectionDate)
                     .single()
@@ -469,7 +455,6 @@ export async function recordCashCollection(options: {
                 if (existing) {
                     if (existing.status !== 'pending') throw new Error('Collection already processed.')
                     targetCollectionId = existing.id
-                    currentTotalCod = existing.total_cod_amount
                 } else {
                     console.error('Create collection failed:', createError)
                     throw new Error('Unable to create collection record.')
@@ -483,7 +468,7 @@ export async function recordCashCollection(options: {
         // Normal flow for existing collection
         const { data: collection, error: fetchError } = await supabaseAdmin
             .from('rider_cash_collections')
-            .select('id, total_cod_amount, status, rider_id, collection_date')
+            .select('id, status, rider_id, collection_date')
             .eq('id', collectionId)
             .single()
 
@@ -499,53 +484,60 @@ export async function recordCashCollection(options: {
         targetCollectionId = collection.id
         riderId = collection.rider_id
         collectionDate = collection.collection_date
-
-        // Recalculate Total COD from completed assignments to ensure freshness
-        const { data: assignments } = await supabaseAdmin
-            .from('rider_assignments')
-            .select(`status, order:orders(cod_amount)`)
-            .eq('rider_id', riderId)
-            .eq('scheduled_date', collectionDate)
-            .eq('status', 'completed')
-
-        const calculatedTotal = (assignments || []).reduce((sum, a: any) => sum + (a.order?.cod_amount || 0), 0)
-        currentTotalCod = calculatedTotal
-
-        // Update the stored total if it differs (to keep DB in sync)
-        if (collection.total_cod_amount !== calculatedTotal) {
-            await supabaseAdmin
-                .from('rider_cash_collections')
-                .update({ total_cod_amount: calculatedTotal })
-                .eq('id', targetCollectionId)
-        }
-    }
-    console.log('Current total COD:', currentTotalCod)
-    console.log('Amount collected:', amountCollected)
-    if (amountCollected > currentTotalCod) {
-        throw new Error('Amount collected cannot exceed total COD amount.')
     }
 
-    // NEW CHECK: Ensure all assignments for this rider and date are finalized
-    const { data: allAssignments, error: allAssignmentsError } = await supabaseAdmin
+    // 2. Authoritative Statistics Recalculation
+    const { data: allAssignmentsForRecalc, error: recalcError } = await supabaseAdmin
         .from('rider_assignments')
-        .select('status')
+        .select(`status, status_locked_reason, order:orders(cod_amount)`)
         .eq('rider_id', riderId)
         .eq('scheduled_date', collectionDate)
 
-    if (allAssignmentsError) {
-        console.error('Failed to check assignments for finalization:', allAssignmentsError)
-        throw new Error('Unable to verify if all rides are closed.')
+    if (recalcError) {
+        console.error('Failed to recalculate statistics:', recalcError)
+        throw new Error('Unable to verify rider statistics.')
     }
 
-    const unfinished = (allAssignments || []).some(a => !['completed', 'locked'].includes(a.status))
-    if (unfinished) {
+    let recalcTotalOrders = 0
+    let recalcDeliveredOrders = 0
+    let recalcCancelledOrders = 0
+    let recalcReattemptedOrders = 0
+    let recalcTotalCod = 0
+    let hasUnfinishedRides = false
+
+        ; (allAssignmentsForRecalc || []).forEach((a: any) => {
+            recalcTotalOrders++
+
+            if (a.status === 'completed') {
+                recalcDeliveredOrders++
+                recalcTotalCod += a.order?.cod_amount || 0
+            } else if (a.status === 'locked') {
+                const reason = (a.status_locked_reason || '').toLowerCase()
+                if (reason.includes('cancel') || reason.includes('refused') || reason.includes('wrong') ||
+                    reason.includes('fake') || reason.includes('return') || reason.includes('damage') ||
+                    reason.includes('duplicate')) {
+                    recalcCancelledOrders++
+                } else {
+                    recalcReattemptedOrders++
+                }
+            } else {
+                hasUnfinishedRides = true
+            }
+        })
+
+    // 3. Validation
+    if (hasUnfinishedRides) {
         throw new Error('All rides must be closed (Delivered, Cancelled, or Re-attempted) before cash can be collected.')
+    }
+
+    if (amountCollected > recalcTotalCod) {
+        throw new Error(`Amount collected (PKR ${amountCollected}) cannot exceed recalculated total COD amount (PKR ${recalcTotalCod}).`)
     }
 
     // Determine status (Removing 'partial')
     const status: 'collected' = 'collected'
 
-    // Update ALL pending collections for this rider/date to prevent duplicates
+    // Update ALL pending collections for this rider/date to prevent duplicates and fix stale data
     const { data: pendingCollections } = await supabaseAdmin
         .from('rider_cash_collections')
         .select('id')
@@ -568,6 +560,12 @@ export async function recordCashCollection(options: {
             collected_at: new Date().toISOString(),
             collection_notes: notes || null,
             updated_at: new Date().toISOString(),
+            // Sync all records with consistent fresh statistics
+            total_orders: recalcTotalOrders,
+            delivered_orders: recalcDeliveredOrders,
+            cancelled_orders: recalcCancelledOrders,
+            reattempted_orders: recalcReattemptedOrders,
+            total_cod_amount: recalcTotalCod,
         })
         .in('id', Array.from(idsToUpdate))
 
