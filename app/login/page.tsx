@@ -73,7 +73,7 @@ export default function LoginPage() {
             }}
           >
             <Typography component="h1" variant="h5" sx={{ mb: 3 }}>
-              AJN LOGISTICS
+              Dot Transport
             </Typography>
 
             {error && (

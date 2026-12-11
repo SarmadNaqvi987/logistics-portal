@@ -63,7 +63,7 @@ export default function Header({ handleDrawerToggle }: HeaderProps) {
           <MenuIcon />
         </IconButton>
         <Typography variant="h6" noWrap component="div" sx={{ flexGrow: 1 }}>
-          Welcom To AJN LOGISTICS
+          Welcom To Dot Transport
         </Typography>
         {user && (
           <Box sx={{ display: "flex", alignItems: "center" }}>

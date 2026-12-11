@@ -5,7 +5,7 @@ export default function HowItWorksSection() {
   const steps = [
     {
       label: "Sign Up",
-      description: "Create an account with AJN Logistics and complete your business profile.",
+      description: "Create an account with Dot Transport and complete your business profile.",
     },
     {
       label: "Integration",
@@ -79,7 +79,7 @@ export default function HowItWorksSection() {
             Simple Process, Exceptional Results
           </Typography>
           <Typography variant="body1" color="text.secondary" sx={{ maxWidth: 700, mx: "auto" }}>
-            Our streamlined process makes it easy for you to start shipping with AJN Logistics.
+            Our streamlined process makes it easy for you to start shipping with Dot Transport.
           </Typography>
         </Box>
 

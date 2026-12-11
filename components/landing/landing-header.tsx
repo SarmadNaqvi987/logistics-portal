@@ -58,7 +58,7 @@ export default function LandingHeader() {
               textDecoration: "none",
             }}
           >
-            AJN LOGISTICS
+            Dot Transport
           </Typography>
 
           {/* Mobile menu */}
@@ -125,7 +125,7 @@ export default function LandingHeader() {
               textDecoration: "none",
             }}
           >
-            AJN LOGISTICS
+            Dot Transport
           </Typography>
 
           {/* Desktop menu */}

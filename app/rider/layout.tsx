@@ -5,7 +5,7 @@ import { Box, Container } from "@mui/material"
 import { ensureRiderUserRecord } from "@/lib/riders-server"
 
 export const metadata = {
-  title: "Rider Portal • AJN Logistics",
+  title: "Rider Portal • Dot Transport",
 }
 
 export default async function RiderLayout({ children }: { children: ReactNode }) {

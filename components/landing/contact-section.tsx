@@ -92,7 +92,7 @@ export default function ContactSection() {
             Get In Touch
           </Typography>
           <Typography variant="body1" color="text.secondary" sx={{ maxWidth: 700, mx: "auto" }}>
-            Have questions or ready to start shipping with AJN Logistics? Contact us today.
+            Have questions or ready to start shipping with Dot Transport? Contact us today.
           </Typography>
         </Box>
 

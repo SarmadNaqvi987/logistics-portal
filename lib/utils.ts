@@ -301,7 +301,7 @@ async function addShippingLabelToPDF(doc: jsPDF, order: Order, startY = 0, scale
   doc.setTextColor(255, 255, 255)
   doc.setFontSize(14 * scale)
   doc.setFont("helvetica", "bold")
-  doc.text("AJN LOGISTICS", 20, startY + 10 * scale)
+  doc.text("Dot Transport", 20, startY + 10 * scale)
   doc.text("SHIPMENT TRACKING", 105, startY + 10 * scale, { align: "center" })
 
   // Borders
@@ -355,7 +355,7 @@ async function addShippingLabelToPDF(doc: jsPDF, order: Order, startY = 0, scale
   doc.text("Address:", 110, startY + 50 * scale)
   doc.text("Contact:", 110, startY + 70 * scale)
   doc.setFont("helvetica", "normal")
-  doc.text("AJN Logistics", 140, startY + 40 * scale)
+  doc.text("Dot Transport", 140, startY + 40 * scale)
   doc.text("123 Logistics Way", 140, startY + 50 * scale)
   doc.text("Business Park, City", 140, startY + 55 * scale)
   doc.text("+1 (555) 123-4567", 140, startY + 70 * scale)

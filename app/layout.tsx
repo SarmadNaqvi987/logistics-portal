@@ -18,7 +18,7 @@ export const viewport = {
 }
 
 export const metadata: Metadata = {
-  title: "AJN Logistics",
+  title: "Dot Transport",
   description: "A logistics management portal",
   generator: "v0.dev",
 }
