@@ -11,6 +11,7 @@ import {
 } from "@mui/icons-material"
 import { formatCurrency } from "@/lib/utils"
 import type { Invoice, Order } from "@/types"
+import { isPaymentReceived } from "@/lib/order-display"
 
 interface InvoiceSummaryProps {
   invoice: Invoice
@@ -24,7 +25,7 @@ export default function InvoiceSummaryCards({ invoice, orders, isLoading = false
   const totalDispatched = orders.filter((order) => order.status === "Delivered").length
   const totalPayments = invoice.total_amount || orders.reduce((sum, order) => sum + (order.cod_amount || 0), 0)
   const receivedPayments = orders
-    .filter((order) => (order.payment_status === 'Cash' || order.payment_status ==='Online'))
+    .filter((order) => isPaymentReceived(order.payment_status))
     .reduce((sum, order) => sum + (order.cod_amount || 0), 0)
 
   const [animatedValues, setAnimatedValues] = useState({

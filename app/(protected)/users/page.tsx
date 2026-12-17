@@ -367,7 +367,8 @@ function isCancelledStatus(normalized: string): boolean {
 }
 
 function isReattemptStatus(normalized: string): boolean {
-  return normalized.includes("reattempt")
+  // "Undelivered" replaced "Re Attempt" and keeps the reattempt behaviour
+  return normalized.includes("reattempt") || normalized === "undelivered"
 }
 
 export default Page

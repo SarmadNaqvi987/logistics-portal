@@ -33,6 +33,7 @@ import {
 } from "@mui/icons-material"
 import { supabase } from "@/lib/supabase"
 import { formatDate } from "@/lib/utils"
+import { normalizePaymentStatus } from "@/lib/order-display"
 import { useAuth } from "@/components/auth-provider"
 import { useCompanySelection } from "@/components/company-selection/company-selection-context"
 
@@ -163,7 +164,7 @@ export default function PendingChangesDashboard() {
             total_weight: newOrderData.total_weight,
             cod_amount: newOrderData.cod_amount,
             status: newOrderData.status,
-            payment_status: newOrderData.payment_status,
+            payment_status: normalizePaymentStatus(newOrderData.payment_status),
             tracking_id: newOrderData.tracking_id,
             updated_at: new Date().toISOString(),
           })
@@ -307,11 +308,14 @@ export default function PendingChangesDashboard() {
     ]
 
     for (const field of fieldsToCheck) {
-      if (original[field.key] !== updated[field.key]) {
+      // Payment status is compared and shown as Received / Not Received (covers legacy values)
+      const display = (data: typeof original) =>
+        field.key === "payment_status" ? normalizePaymentStatus(data[field.key]) : data[field.key]
+      if (display(original) !== display(updated)) {
         changedFields.push({
           field: field.label,
-          original: original[field.key],
-          updated: updated[field.key],
+          original: display(original),
+          updated: display(updated),
         })
       }
     }

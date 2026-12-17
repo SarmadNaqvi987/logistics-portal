@@ -32,6 +32,13 @@ import {
 import { Close as CloseIcon, Edit as EditIcon, Delete as DeleteIcon, Add as AddIcon } from "@mui/icons-material"
 import { supabase } from "@/lib/supabase"
 import type { Order, OrderItem } from "@/types"
+import {
+    normalizeOrderStatus,
+    normalizePaymentStatus,
+    ORDER_STATUS,
+    ORDER_STATUS_OPTIONS,
+    PAYMENT_STATUS_OPTIONS,
+} from "@/lib/order-display"
 import { useAuth } from "@/components/auth-provider"
 
 interface OrderEditDialogProps {
@@ -59,8 +66,8 @@ export default function OrderEditDialog({ open, onClose, order, onOrderUpdated }
         consignee_city: order.consignee_city || "",
         total_weight: order.total_weight || 0,
         cod_amount: order.cod_amount || 0,
-        status: order.status || "In Process",
-        payment_status: order.payment_status || "No",
+        status: (normalizeOrderStatus(order.status) ?? ORDER_STATUS.BOOKED) as string,
+        payment_status: normalizePaymentStatus(order.payment_status) as string,
         tracking_id: order.tracking_id || "",
     })
 
@@ -220,7 +227,7 @@ export default function OrderEditDialog({ open, onClose, order, onOrderUpdated }
                 if (insertError) throw insertError
 
                 // Add to status history if status changed
-                if (formData.status !== order.status) {
+                if (formData.status !== normalizeOrderStatus(order.status)) {
                     const { error: historyError } = await supabase.from("status_history").insert({
                         id: crypto.randomUUID(),
                         order_id: order.id,
@@ -491,7 +498,7 @@ export default function OrderEditDialog({ open, onClose, order, onOrderUpdated }
                         <FormControl fullWidth margin="normal">
                             <InputLabel>Status</InputLabel>
                             <Select  disabled={userRole ==="viewer"} name="status" value={formData.status} label="Status" onChange={handleSelectChange}>
-                                {["Delivered", 'Cancelled', 'In Transit', 'Re Attempt'].map((status) => (
+                                {ORDER_STATUS_OPTIONS.map((status) => (
                                     <MenuItem key={status} value={status}>
                                         {status}
                                     </MenuItem>
@@ -509,9 +516,11 @@ export default function OrderEditDialog({ open, onClose, order, onOrderUpdated }
                                 label="Payment Status"
                                 onChange={handleSelectChange}
                             >
-                                <MenuItem value="Cash">Cash</MenuItem>
-                                <MenuItem value="Online">Online</MenuItem>
-                                <MenuItem value="N/A">N/A</MenuItem>
+                                {PAYMENT_STATUS_OPTIONS.map((option) => (
+                                    <MenuItem key={option} value={option}>
+                                        {option}
+                                    </MenuItem>
+                                ))}
                             </Select>
                         </FormControl>
                     </Grid>

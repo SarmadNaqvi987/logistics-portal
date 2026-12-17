@@ -1,7 +1,7 @@
 -- Sync Rider Assignments Status based on Order Status
 -- Purpose: 
 -- 1. Mark assignment 'completed' if Order is 'Delivered'
--- 2. Mark assignment 'locked' if Order is 'Cancelled', 'Re Attempt', or 'In Transit'
+-- 2. Mark assignment 'locked' if Order is 'Cancelled', 'Undelivered' / legacy 'Re Attempt', or 'In Transit'
 
 BEGIN;
 
@@ -25,13 +25,13 @@ SET
   status_locked_at = NOW(),
   status_locked_reason = CASE 
     WHEN orders.status = 'Cancelled' THEN 'Order Cancelled'
-    WHEN orders.status = 'Re Attempt' THEN 'Order Marked for Reattempt'
+    WHEN orders.status IN ('Re Attempt', 'Undelivered') THEN 'Order Marked for Reattempt'
     WHEN orders.status = 'In Transit' THEN 'Order In Transit'
     ELSE 'Synced with Order Status'
   END
 FROM orders
 WHERE rider_assignments.order_id = orders.id
-  AND orders.status IN ('Cancelled', 'Re Attempt', 'In Transit')
+  AND orders.status IN ('Cancelled', 'Re Attempt', 'Undelivered', 'In Transit')
   AND rider_assignments.status != 'locked';
 
 COMMIT;

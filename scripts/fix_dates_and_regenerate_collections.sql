@@ -27,7 +27,7 @@ SET
 FROM orders
 WHERE rider_assignments.order_id = orders.id
   AND rider_assignments.status = 'locked'
-  AND orders.status IN ('Cancelled', 'Re Attempt', 'In Transit');
+  AND orders.status IN ('Cancelled', 'Re Attempt', 'Undelivered', 'In Transit');
 
 
 -- ---------------------------------------------------------
@@ -88,7 +88,7 @@ BEGIN
         v_scan_type := 'complete';
     ELSIF r.order_status = 'Cancelled' THEN
         v_scan_type := 'cancelled';
-    ELSIF r.order_status = 'Re Attempt' THEN
+    ELSIF r.order_status IN ('Re Attempt', 'Undelivered') THEN
          v_scan_type := 'reattempt';
     ELSE
          v_scan_type := 'unknown';

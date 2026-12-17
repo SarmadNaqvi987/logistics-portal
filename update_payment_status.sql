@@ -1,9 +1,10 @@
--- Update payment_status to 'Cash' for Delivered orders that have been collected
+-- Update payment_status to 'Received' for Delivered orders that have been collected
+-- (previously 'Cash'; the app now writes only 'Received' / 'Not Received')
 -- This query joins orders with rider_assignments and rider_cash_collections
 -- to identify orders that are part of a 'collected' cash collection.
 
 UPDATE orders
-SET payment_status = 'Cash',
+SET payment_status = 'Received',
     updated_at = NOW()
 FROM rider_assignments ra
 JOIN rider_cash_collections rcc 
@@ -13,4 +14,4 @@ WHERE orders.id = ra.order_id
   AND orders.status = 'Delivered'
   AND ra.status = 'completed'
   AND rcc.status = 'collected'
-  AND (orders.payment_status IS NULL OR orders.payment_status != 'Cash');
+  AND orders.payment_status IS DISTINCT FROM 'Received';

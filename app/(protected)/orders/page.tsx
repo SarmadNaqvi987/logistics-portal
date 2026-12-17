@@ -27,7 +27,10 @@ export default function OrdersPage() {
   const fetchOrders = async () => {
     setLoading(true)
     try {
-      let query = supabase.from("orders").select("*").order("created_at", { ascending: false })
+      let query = supabase
+        .from("orders")
+        .select("*, items:order_items(*)")
+        .order("created_at", { ascending: false })
 
       if (user?.role !== "super_admin") {
         if (!user?.company_id) {

@@ -35,6 +35,8 @@ type MenuItemConfig = {
   href: string
   allowedRoles?: string[]
   excludedRoles?: string[]
+  /** Temporarily hidden from the sidebar; the route itself stays reachable. */
+  hidden?: boolean
 }
 
 const SIDEBAR_MENU_ITEMS: MenuItemConfig[] = [
@@ -49,6 +51,7 @@ const SIDEBAR_MENU_ITEMS: MenuItemConfig[] = [
     icon: <InvoiceIcon />,
     href: "/invoices",
     allowedRoles: ["super_admin", "admin", "user"],
+    hidden: true,
   },
   {
     text: "Data Summary",
@@ -57,7 +60,7 @@ const SIDEBAR_MENU_ITEMS: MenuItemConfig[] = [
     allowedRoles: ["super_admin", "admin", "user"],
   },
   {
-    text: "Find Consignee",
+    text: "Tracking ID",
     icon: <InvoiceIcon />,
     href: "/find-condignee",
     allowedRoles: ["super_admin", "admin", "user"],
@@ -109,16 +112,22 @@ const SIDEBAR_MENU_ITEMS: MenuItemConfig[] = [
     icon: <WorkHistory />,
     href: "/admin/pending-changes",
     allowedRoles: ["admin", "super_admin"],
+    hidden: true,
   },
   {
     text: "Contact Submissions",
     icon: <ContactIcon />,
     href: "/contact-submissions",
     allowedRoles: ["admin", "super_admin"],
+    hidden: true,
   },
 ]
 
 const isMenuItemVisible = (role: string | undefined, item: MenuItemConfig) => {
+  if (item.hidden) {
+    return false
+  }
+
   if (item.allowedRoles && (!role || !item.allowedRoles.includes(role))) {
     return false
   }
