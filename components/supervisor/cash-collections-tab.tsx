@@ -55,6 +55,7 @@ import {
     // fetchRidersForFilter,
 } from "@/app/app/actions/cash-collections"
 import { updateAssignmentStatus, removeAssignment } from "@/app/app/actions/rider-assignments"
+import { getOrderStatusColor, isUndeliveredStatus, ORDER_STATUS } from "@/lib/order-display"
 import { DeleteIcon } from "lucide-react"
 
 dayjs.extend(isSameOrAfter)
@@ -278,7 +279,8 @@ export function CashCollectionsTab() {
             if (!apiReason.toLowerCase().match(/cancel|refused|fake|duplicate|wrong/)) {
                 apiReason = `Cancelled: ${apiReason}`
             }
-        } else if (status === "Re Attempt" || status === "Re-Attempt") {
+        } else if (isUndeliveredStatus(status)) {
+            // Undelivered (formerly Re Attempt): lock the assignment as a reattempt
             apiStatus = "locked"
         } else {
             apiStatus = "completed"
@@ -609,11 +611,7 @@ export function CashCollectionsTab() {
                                                     <Chip
                                                         label={item.status === 'Queued' ? 'In Transit' : item.status}
                                                         size="small"
-                                                        color={
-                                                            item.status === 'Delivered' ? 'success' :
-                                                                item.status === 'Cancelled' ? 'error' :
-                                                                    item.status === 'Re Attempt' ? 'warning' : 'default'
-                                                        }
+                                                        color={getOrderStatusColor(item.status)}
                                                         variant="outlined"
                                                     />
                                                 </TableCell>
@@ -643,7 +641,7 @@ export function CashCollectionsTab() {
                             >
                                 <MenuItem onClick={() => handleStatusUpdate("Delivered")}>Mark Delivered</MenuItem>
                                 <MenuItem onClick={() => handleStatusUpdate("Cancelled")}>Mark Cancelled</MenuItem>
-                                <MenuItem onClick={() => handleStatusUpdate("Re Attempt")}>Mark Re-Attempt</MenuItem>
+                                <MenuItem onClick={() => handleStatusUpdate(ORDER_STATUS.UNDELIVERED)}>Mark Undelivered</MenuItem>
                             </Menu>
 
                             {isViewMode && (

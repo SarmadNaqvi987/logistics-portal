@@ -51,7 +51,7 @@ export default function SummaryCards({ summary }: SummaryCardsProps) {
       color: "#e90100",
     },
     {
-      title: "In Process",
+      title: "Booked",
       value: summary.inProgressOrders.toString(),
       icon: <ProcessingIcon sx={{ fontSize: 40, color: "#2c2c2c" }} />,
       color: "#2c2c2c",

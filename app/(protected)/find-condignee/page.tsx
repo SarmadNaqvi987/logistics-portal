@@ -1,80 +1,67 @@
 "use client"
 
-import { useState, useEffect, useTransition } from "react"
-import { useParams, useSearchParams, useRouter } from "next/navigation"
-import {
-  Container,
-  Typography,
-  Box,
-  Paper,
-  Button,
-  CircularProgress,
-  Divider,
-  Breadcrumbs,
-  Link as MuiLink,
-  TextField,
-} from "@mui/material"
-import { ArrowBack as ArrowBackIcon, GetApp as GetAppIcon } from "@mui/icons-material"
-import { DatePicker, LocalizationProvider } from "@mui/x-date-pickers"
-import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
-import dayjs from "dayjs"
-import Link from "next/link"
+import { useState, useEffect } from "react"
+import { useSearchParams, useRouter } from "next/navigation"
+import { Container, Typography, Box, Button, CircularProgress, TextField } from "@mui/material"
 import OrderTable from "@/components/orders/order-table"
-import { Invoice, Order } from "@/types"
+import type { Order } from "@/types"
 import { supabase } from "@/lib/supabase"
 import { useAuth } from "@/components/auth-provider"
 import CompanyDropdown from "@/components/company-selection/company-dropdown"
 import { useCompanySelection } from "@/components/company-selection/company-selection-context"
 import { toast } from "react-hot-toast"
 
-export default function InvoiceDetailPage() {
-  const { id } = useParams()
+// Route path is kept as /find-condignee so existing links keep working.
+export default function TrackingSearchPage() {
   const { user } = useAuth()
   const { selectedCompanyId } = useCompanySelection()
-  const [invoice, setInvoice] = useState<Invoice | null>(null)
   const [orders, setOrders] = useState<Order[]>([])
-  const [error, setError] = useState<string | null>(null)
-  const [generatingExcel, setGeneratingExcel] = useState(false)
-  const [generatingLabels, setGeneratingLabels] = useState(false)
-
-  const [phone, setPhone] = useState("")
+  const [trackingId, setTrackingId] = useState("")
   const [loading, setLoading] = useState(false)
+  const [searched, setSearched] = useState(false)
 
   const searchParams = useSearchParams()
   const router = useRouter()
 
   useEffect(() => {
     if (!user) return
-    const urlPhone = searchParams.get("phone") || ""
-    setPhone(urlPhone)
+    const urlTrackingId = searchParams.get("trackingId") || ""
+    setTrackingId(urlTrackingId)
 
-    if (urlPhone) {
-      fetchOrders(urlPhone)
+    if (urlTrackingId) {
+      fetchOrders(urlTrackingId)
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user])
 
-  const fetchOrders = async (overridePhone?: string) => {
-    const actualPhone = overridePhone ?? phone
-    if (!actualPhone) return
-
-    const params = new URLSearchParams()
-    params.set("phone", actualPhone)
-    router.replace(`?${params.toString()}`)
-
-    setLoading(true)
-    let query = supabase
-      .from("orders")
-      .select("*")
-      .ilike("consignee_phone", `%${actualPhone}%`)
+  const fetchOrders = async (overrideTrackingId?: string) => {
+    const value = (overrideTrackingId ?? trackingId).trim()
+    if (!value) {
+      toast.error("Enter a Tracking ID to search.")
+      return
+    }
 
     const companyIdForFilter = selectedCompanyId ?? user?.company_id ?? null
 
     if (!companyIdForFilter && user?.role !== "super_admin") {
       toast.error("Select a company to search orders.")
-      setLoading(false)
       return
     }
+
+    const params = new URLSearchParams()
+    params.set("trackingId", value)
+    router.replace(`?${params.toString()}`)
+
+    setLoading(true)
+    let query = supabase
+      .from("orders")
+      .select(
+        `
+          *,
+          items:order_items(*)
+        `,
+      )
+      .eq("tracking_id", value)
 
     if (companyIdForFilter) {
       query = query.eq("company_id", companyIdForFilter)
@@ -82,20 +69,17 @@ export default function InvoiceDetailPage() {
 
     const { data, error } = await query
     setLoading(false)
+    setSearched(true)
 
     if (error) {
-      setError(error.message)
       toast.error("Failed to fetch orders")
       setOrders([])
     } else {
-      setOrders(data || [])
+      setOrders((data || []) as Order[])
     }
   }
 
-
   return (
-    <LocalizationProvider dateAdapter={AdapterDayjs
-    }>
     <Container maxWidth="lg" sx={{ mt: 4, mb: 4 }}>
       <Box
         display="flex"
@@ -106,16 +90,22 @@ export default function InvoiceDetailPage() {
         mb={4}
       >
         <Typography variant="h4" component="h1" gutterBottom>
-          Find Orders by Consignee Phone
+          Find Order by Tracking ID
         </Typography>
-        <Box display="flex" gap={2} alignItems="center" flexWrap="wrap">
+        <Box
+          component="form"
+          display="flex"
+          gap={2}
+          alignItems="center"
+          flexWrap="wrap"
+          onSubmit={(e) => {
+            e.preventDefault()
+            fetchOrders()
+          }}
+        >
           <CompanyDropdown />
-          <TextField
-            label="Consignee Phone"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-          />
-          <Button variant="contained" onClick={() => fetchOrders()}>
+          <TextField label="Tracking ID" value={trackingId} onChange={(e) => setTrackingId(e.target.value)} />
+          <Button type="submit" variant="contained" disabled={loading}>
             Search
           </Button>
         </Box>
@@ -123,11 +113,11 @@ export default function InvoiceDetailPage() {
 
       {loading ? (
         <CircularProgress />
+      ) : searched && orders.length === 0 ? (
+        <Typography color="text.secondary">No order found for this Tracking ID.</Typography>
       ) : (
-
-          <OrderTable orders={orders} showInvoiceColumn={true} />
+        <OrderTable key={orders.map((o) => o.id).join(",")} orders={orders} showInvoiceColumn={true} />
       )}
     </Container>
-    </LocalizationProvider>
   )
 }

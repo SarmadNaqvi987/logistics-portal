@@ -1,5 +1,18 @@
 -- Sync Orders to Assignments Trigger
 -- Purpose: automatically update rider_assignments status when orders status changes.
+--
+-- Backward compatible with legacy and current order statuses:
+--   'Re Attempt' (legacy) = 'Undelivered' (current)  -> lock as reattempt
+--   'Cancelled', 'In Transit'                         -> lock (unchanged)
+--   'Delivered'                                       -> complete (unchanged)
+-- Renaming a stored legacy value to its current name (e.g. 'Re Attempt' ->
+-- 'Undelivered') is NOT treated as a status change, so converting existing
+-- rows never locks assignments. Picked, Arrived, Arrived at Destination,
+-- On Route, Return In-transit, Return To Shipper and Booked do not change
+-- assignments here (same as their legacy equivalents before).
+--
+-- DEPLOY ORDER: apply this BEFORE nightly_rider_lock.sql and BEFORE the
+-- app release that writes the new statuses.
 
 BEGIN;
 
@@ -16,8 +29,15 @@ BEGIN
     WHERE order_id = NEW.id
       AND status != 'completed';
       
-  -- 2. If Order becomes Cancelled/Re Attempt/In Transit -> Mark Assignment Locked
-  ELSIF NEW.status IN ('Cancelled', 'Re Attempt', 'In Transit') AND (OLD.status IS NULL OR OLD.status != NEW.status) THEN
+  -- 2. If Order becomes Cancelled/Undelivered (Re Attempt)/In Transit -> Mark Assignment Locked
+  --    The legacy-to-current rename is compared by meaning, not by text.
+  ELSIF NEW.status IN ('Cancelled', 'Re Attempt', 'Undelivered', 'In Transit')
+    AND (OLD.status IS NULL OR
+         (CASE WHEN lower(trim(OLD.status)) IN ('re attempt', 're-attempt', 'reattempt', 'undelivered')
+               THEN 'undelivered' ELSE lower(trim(OLD.status)) END)
+         IS DISTINCT FROM
+         (CASE WHEN lower(trim(NEW.status)) IN ('re attempt', 're-attempt', 'reattempt', 'undelivered')
+               THEN 'undelivered' ELSE lower(trim(NEW.status)) END)) THEN
     UPDATE rider_assignments
     SET 
       status = 'locked',
@@ -25,7 +45,7 @@ BEGIN
       status_locked_at = NOW(),
       status_locked_reason = COALESCE(NEW.reason, CASE 
         WHEN NEW.status = 'Cancelled' THEN 'Order Cancelled'
-        WHEN NEW.status = 'Re Attempt' THEN 'Order Marked for Reattempt'
+        WHEN NEW.status IN ('Re Attempt', 'Undelivered') THEN 'Order Marked for Reattempt'
         WHEN NEW.status = 'In Transit' THEN 'Order In Transit'
         ELSE 'Synced with Order Status'
       END)

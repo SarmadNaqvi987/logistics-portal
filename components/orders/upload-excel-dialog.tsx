@@ -17,7 +17,13 @@ import {
   FormControlLabel,
 } from "@mui/material"
 import { Close as CloseIcon, CloudUpload as CloudUploadIcon } from "@mui/icons-material"
-import { parseExcelFile, generateBatchShippingLabelsPDF } from "@/lib/utils"
+import {
+  parseExcelFile,
+  generateBatchShippingLabelsPDF,
+  ExcelValidationError,
+  REQUIRED_EXCEL_HEADERS,
+  OPTIONAL_EXCEL_HEADERS,
+} from "@/lib/utils"
 import type { Invoice, Order, OrderItem } from "@/types"
 
 interface UploadExcelDialogProps {
@@ -95,7 +101,11 @@ export default function UploadExcelDialog({
       onClose()
     } catch (err) {
       console.error("Error parsing Excel file:", err)
-      setError("Failed to parse Excel file. Please check the format and try again.")
+      setError(
+        err instanceof ExcelValidationError
+          ? err.message
+          : "Failed to parse Excel file. Please check the format and try again.",
+      )
     } finally {
       setLoading(false)
     }
@@ -165,7 +175,9 @@ export default function UploadExcelDialog({
           )}
 
           <Typography variant="body2" color="text.secondary" sx={{ mt: 3 }}>
-            The Excel file should contain columns for: Name, Address, Phone, City, Cod Amount, Products
+            Required columns: {REQUIRED_EXCEL_HEADERS.join(", ")}.
+            <br />
+            Optional columns: {OPTIONAL_EXCEL_HEADERS.join(", ")}.
           </Typography>
 
           <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>

@@ -21,8 +21,29 @@ export type Company = {
   order_prefix?: string | null
 }
 
-export type OrderStatus = "Delivered" | "Cancelled" | "In Transit" | "Re Attempt" | "In Process" | "Returned" | "Out for Delivery"
-export type PaymentStatus = "Cash" | "Online" | "N/A" | "No"
+/** The only order status values the app writes, in display order. */
+export type OrderStatus =
+  | "Booked"
+  | "Picked"
+  | "Arrived"
+  | "In Transit"
+  | "Arrived at Destination"
+  | "On Route"
+  | "Delivered"
+  | "Undelivered"
+  | "Return In-transit"
+  | "Return To Shipper"
+  | "Cancelled"
+/** Values written before the status change; may still exist in stored rows. */
+export type LegacyOrderStatus = "In Process" | "Out for Delivery" | "Re Attempt" | "Returned"
+/** Anything that can be read back from orders.status. */
+export type StoredOrderStatus = OrderStatus | LegacyOrderStatus
+/** The only payment status values the app writes. */
+export type PaymentStatus = "Received" | "Not Received"
+/** Values written before the Received / Not Received change; may still exist in stored rows. */
+export type LegacyPaymentStatus = "Yes" | "Cash" | "Online" | "N/A" | "No"
+/** Anything that can be read back from orders.payment_status. */
+export type StoredPaymentStatus = PaymentStatus | LegacyPaymentStatus
 export type ShipperAdvice = "Reattempt" | "Fake Reason" | "Return Accepted" | "Reattempt with change address"
 export type InvoiceStatus = "Pending" | "Partial" | "Paid" | "Overdue"
 export type ApprovalStatus = "Pending" | "Approved" | "Rejected"
@@ -51,8 +72,8 @@ export type Order = {
   consignee_city: string
   cod_amount: number
   total_weight: number
-  status: OrderStatus
-  payment_status: PaymentStatus
+  status: StoredOrderStatus
+  payment_status: StoredPaymentStatus
   invoice_number?: string
   payment_id?: string | null
   created_at: string
@@ -108,7 +129,7 @@ export type RiderScanEvent = {
   order_id: string
   scanned_at: string
   scan_type: "initial" | "progress" | "complete" | "reattempt"
-  status_after_scan: OrderStatus
+  status_after_scan: StoredOrderStatus
   metadata?: Record<string, any> | null
   created_at: string
 }
@@ -164,7 +185,7 @@ export type Invoice = {
 export type StatusHistory = {
   id: string
   order_id: string
-  status: OrderStatus
+  status: StoredOrderStatus
   updated_by: string
   created_at: string
   company_id?: string | null

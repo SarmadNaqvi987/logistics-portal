@@ -27,7 +27,18 @@ import {
 } from "@mui/material"
 import { Visibility as VisibilityIcon, Download as DownloadIcon, QrCode as QrCodeIcon } from "@mui/icons-material"
 import type { Order, OrderStatus, PaymentStatus } from "@/types"
-import { formatCurrency, formatDate } from "@/lib/utils"
+import { formatDate } from "@/lib/utils"
+import {
+  getOrderProductDetail,
+  getOrderQuantity,
+  getOrderStatusColor,
+  getOrderStatusLabel,
+  normalizeOrderStatus,
+  ORDER_STATUS_OPTIONS,
+  getPaymentStatusColor,
+  normalizePaymentStatus,
+  PAYMENT_STATUS_OPTIONS,
+} from "@/lib/order-display"
 import { updateOrderStatus, updatePaymentStatus } from "@/app/app/actions/orders"
 import toast, { Toaster } from "react-hot-toast"
 interface OrderTableProps {
@@ -137,147 +148,143 @@ export default function OrderTable({
     setPage(0)
   }
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "Delivered":
-        return "success"
-      case "In Transit":
-        return "info"
-      case "Return":
-        return "error"
-      case "Re Attempt":
-        return "warning"
-      default:
-        return "default"
-    }
-  }
   return (
     <Paper sx={{ width: "100%", overflow: "hidden" }}>
       <Toaster />
       <TableContainer sx={{ maxHeight: 440 }}>
         <Table stickyHeader aria-label="orders table">
           <TableHead>
-            <TableRow>
-              {showTrackingColumn && <TableCell>Tracking ID</TableCell>}
-              {showInvoiceColumn && <TableCell>Invoice</TableCell>}
+            <TableRow sx={{ "& th": { whiteSpace: "nowrap" } }}>
+              <TableCell>Serial Number</TableCell>
               <TableCell>Booking Date</TableCell>
-              <TableCell>Consignee</TableCell>
-              <TableCell>Consignee Phone</TableCell>
-              <TableCell>City</TableCell>
-              <TableCell>COD Amount</TableCell>
-               <TableCell>Comments</TableCell>
-              <TableCell>Status</TableCell>
-              <TableCell>Payment</TableCell>
+              {showTrackingColumn && <TableCell>Tracking Number</TableCell>}
+              {showInvoiceColumn && <TableCell>Invoice</TableCell>}
+              <TableCell>Consignee Name</TableCell>
+              <TableCell>Consignee Address</TableCell>
+              <TableCell>Destination</TableCell>
+              <TableCell align="right">Weight</TableCell>
+              <TableCell align="right">Quantity</TableCell>
+              <TableCell>Product Detail</TableCell>
+              <TableCell>Order Status</TableCell>
+              <TableCell>Payment Status</TableCell>
+              <TableCell>Comments</TableCell>
               <TableCell align="center">Actions</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
-            {tableOrders.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage).map((order) => (
-              <TableRow hover key={order.id}>
-                {showTrackingColumn && <TableCell>{order.tracking_id}</TableCell>}
-                {showInvoiceColumn && <TableCell>{order.invoice_number}</TableCell>}
-                <TableCell>{formatDate(order.booking_date)}</TableCell>
-                <TableCell>{order.consignee_name}</TableCell>
-                <TableCell>{order.consignee_phone}</TableCell>
-                <TableCell>{order.consignee_city}</TableCell>
-                <TableCell>{formatCurrency(order.cod_amount)}</TableCell>
-                <TableCell>{order.reason || "N/A"}</TableCell>
-                <TableCell>
-                  {editingStatusId === order.id ? (
-                    <Select
-                      value={order.status}
-                      size="small"
-                      autoFocus
-                      onBlur={() => handleStatusId(null)}
-                      onChange={(e) => {
-                        const selectedStatus = e.target.value as OrderStatus
+            {tableOrders.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage).map((order, index) => {
+              const quantity = getOrderQuantity(order)
+              const productDetail = getOrderProductDetail(order)
+              return (
+                <TableRow hover key={order.id}>
+                  <TableCell>{page * rowsPerPage + index + 1}</TableCell>
+                  <TableCell sx={{ whiteSpace: "nowrap" }}>{formatDate(order.booking_date)}</TableCell>
+                  {showTrackingColumn && <TableCell sx={{ whiteSpace: "nowrap" }}>{order.tracking_id}</TableCell>}
+                  {showInvoiceColumn && <TableCell>{order.invoice_number}</TableCell>}
+                  <TableCell>{order.consignee_name}</TableCell>
+                  <TableCell sx={{ minWidth: 200 }}>{order.consignee_address}</TableCell>
+                  <TableCell>{order.consignee_city}</TableCell>
+                  <TableCell align="right">{order.total_weight}</TableCell>
+                  <TableCell align="right">{quantity ?? "—"}</TableCell>
+                  <TableCell sx={{ minWidth: 160 }}>{productDetail || "—"}</TableCell>
+                  <TableCell>
+                    {editingStatusId === order.id ? (
+                      <Select
+                        value={normalizeOrderStatus(order.status) ?? ""}
+                        size="small"
+                        autoFocus
+                        onBlur={() => handleStatusId(null)}
+                        onChange={(e) => {
+                          const selectedStatus = e.target.value as OrderStatus
 
-                        if (selectedStatus === "Cancelled") {
-                          openCancelDialog(order)
-                          handleStatusId(null)
-                          return
-                        }
+                          if (selectedStatus === "Cancelled") {
+                            openCancelDialog(order)
+                            handleStatusId(null)
+                            return
+                          }
 
-                        handleStatusChange(
-                          order.id,
-                          selectedStatus,
-                          `/invoices/${order.invoice_id}`,
-                          undefined,
-                          () => handleStatusId(null)
-                        )
-                      }}
-                      sx={{ minWidth: 120 }}
-                    >
-                      {["Delivered", "Cancelled", "In Transit", "Re Attempt"].map((status) => (
-                        <MenuItem key={status} value={status}>
-                          {status}
-                        </MenuItem>
-                      ))}
-                    </Select>
-                  ) : (
-                    <Chip
-                      label={order.status}
-                      onClick={() => handleStatusId(order.id)}
-                      color={getStatusColor(order.status) as "success" | "info" | "error" | "default"}
-                      size="small"
-                      sx={{ cursor: "pointer" }}
-                    />
-                  )}
-                </TableCell>
-                <TableCell>
-                  {editingPaymentId === order.id ? (
-                    <Select
-                      value={order.payment_status}
-                      size="small"
-                      autoFocus
-                      onBlur={() => handlePaymentId(null)}
-                      onChange={(e) => {
-                        handlePaymentChange(order.id, e.target.value as PaymentStatus, `/invoices/${order.invoice_id}`)
-                        handlePaymentId(null)
-                      }}
-                      sx={{ minWidth: 120 }}
-                    >
-                      {["Cash", "Online", "N/A"].map((status) => (
-                        <MenuItem key={status} value={status}>
-                          {status}
-                        </MenuItem>
-                      ))}
-                    </Select>
-                  ) : (
-                    <Chip
-                      label={order.payment_status}
-                      color={order.payment_status === "Cash" || order.payment_status === "Online" ? "success" : "default"}
-                      onClick={() => handlePaymentId(order.id)}
-                      sx={{ cursor: "pointer" }}
-                      size="small"
-                    />
-                  )}
-                </TableCell>
-                <TableCell align="center">
-                  <Tooltip title="View Details">
-                    <IconButton component={Link} href={`/orders/${order.id}`} size="small" sx={{ mr: 1 }}>
-                      <VisibilityIcon />
-                    </IconButton>
-                  </Tooltip>
-
-                  {onDownloadPDF && (
-                    <Tooltip title="Download PDF">
-                      <IconButton onClick={() => onDownloadPDF(order)} size="small" sx={{ mr: 1 }}>
-                        <DownloadIcon />
+                          handleStatusChange(
+                            order.id,
+                            selectedStatus,
+                            `/invoices/${order.invoice_id}`,
+                            undefined,
+                            () => handleStatusId(null)
+                          )
+                        }}
+                        sx={{ minWidth: 120 }}
+                      >
+                        {ORDER_STATUS_OPTIONS.map((status) => (
+                          <MenuItem key={status} value={status}>
+                            {status}
+                          </MenuItem>
+                        ))}
+                      </Select>
+                    ) : (
+                      <Chip
+                        label={getOrderStatusLabel(order.status)}
+                        onClick={() => handleStatusId(order.id)}
+                        color={getOrderStatusColor(order.status)}
+                        size="small"
+                        sx={{ cursor: "pointer" }}
+                      />
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    {editingPaymentId === order.id ? (
+                      <Select
+                        value={normalizePaymentStatus(order.payment_status)}
+                        size="small"
+                        autoFocus
+                        onBlur={() => handlePaymentId(null)}
+                        onChange={(e) => {
+                          handlePaymentChange(order.id, e.target.value as PaymentStatus, `/invoices/${order.invoice_id}`)
+                          handlePaymentId(null)
+                        }}
+                        sx={{ minWidth: 120 }}
+                      >
+                        {PAYMENT_STATUS_OPTIONS.map((status) => (
+                          <MenuItem key={status} value={status}>
+                            {status}
+                          </MenuItem>
+                        ))}
+                      </Select>
+                    ) : (
+                      <Chip
+                        label={normalizePaymentStatus(order.payment_status)}
+                        color={getPaymentStatusColor(order.payment_status)}
+                        onClick={() => handlePaymentId(order.id)}
+                        sx={{ cursor: "pointer" }}
+                        size="small"
+                      />
+                    )}
+                  </TableCell>
+                  <TableCell>{order.reason || "N/A"}</TableCell>
+                  <TableCell align="center">
+                    <Tooltip title="View Details">
+                      <IconButton component={Link} href={`/orders/${order.id}`} size="small" sx={{ mr: 1 }}>
+                        <VisibilityIcon />
                       </IconButton>
                     </Tooltip>
-                  )}
 
-                  {onPrintShippingLabel && (
-                    <Tooltip title="Print Shipping Label">
-                      <IconButton onClick={() => onPrintShippingLabel(order)} size="small">
-                        <QrCodeIcon />
-                      </IconButton>
-                    </Tooltip>
-                  )}
-                </TableCell>
-              </TableRow>
-            ))}
+                    {onDownloadPDF && (
+                      <Tooltip title="Download PDF">
+                        <IconButton onClick={() => onDownloadPDF(order)} size="small" sx={{ mr: 1 }}>
+                          <DownloadIcon />
+                        </IconButton>
+                      </Tooltip>
+                    )}
+
+                    {onPrintShippingLabel && (
+                      <Tooltip title="Print Shipping Label">
+                        <IconButton onClick={() => onPrintShippingLabel(order)} size="small">
+                          <QrCodeIcon />
+                        </IconButton>
+                      </Tooltip>
+                    )}
+                  </TableCell>
+                </TableRow>
+              )
+            })}
           </TableBody>
         </Table>
       </TableContainer>

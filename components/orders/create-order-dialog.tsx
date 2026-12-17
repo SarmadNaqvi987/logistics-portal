@@ -18,6 +18,7 @@ import {
 } from "@mui/material"
 import { Close as CloseIcon, Add as AddIcon, Delete as DeleteIcon } from "@mui/icons-material"
 import type { Order, OrderItem } from "@/types"
+import { ORDER_STATUS, PAYMENT_NOT_RECEIVED } from "@/lib/order-display"
 
 interface CreateOrderDialogProps {
   open: boolean
@@ -36,8 +37,8 @@ export default function CreateOrderDialog({ open, onClose, onSubmit }: CreateOrd
     consignee_city: "",
     cod_amount: 0,
     total_weight: 0,
-    status: "In Process",
-    payment_status: "No",
+    status: ORDER_STATUS.BOOKED,
+    payment_status: PAYMENT_NOT_RECEIVED,
   })
 
   const [items, setItems] = useState<Partial<OrderItem>[]>([
@@ -118,8 +119,8 @@ export default function CreateOrderDialog({ open, onClose, onSubmit }: CreateOrd
         consignee_city: order.consignee_city || "",
         cod_amount: order.cod_amount || 0,
         total_weight: order.total_weight || 0,
-        status: "In Process",
-        payment_status: "No",
+        status: ORDER_STATUS.BOOKED,
+        payment_status: PAYMENT_NOT_RECEIVED,
         created_at: now,
       }
 
@@ -143,8 +144,8 @@ export default function CreateOrderDialog({ open, onClose, onSubmit }: CreateOrd
         consignee_city: "",
         cod_amount: 0,
         total_weight: 0,
-        status: "In Process",
-        payment_status: "No",
+        status: ORDER_STATUS.BOOKED,
+        payment_status: PAYMENT_NOT_RECEIVED,
       })
 
       setItems([

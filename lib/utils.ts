@@ -6,6 +6,7 @@ import jsPDF from "jspdf"
 import "jspdf-autotable"
 import QRCode from "qrcode"
 import { supabase } from "./supabase"
+import { normalizePaymentStatus, ORDER_STATUS, PAYMENT_NOT_RECEIVED } from "./order-display"
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
@@ -61,12 +62,63 @@ export async function generateOrderNumber(companyId: string, orderPrefix?: strin
 
   return data
 }
+function normalizeHeader(header: unknown): string {
+  return String(header ?? "").trim().replace(/\s+/g, " ").toLowerCase()
+}
+
 function normalizeRowKeys(row: Record<string, any>): Record<string, any> {
   const normalized: Record<string, any> = {}
   for (const key in row) {
-    normalized[key.toLowerCase()] = row[key]
+    normalized[normalizeHeader(key)] = row[key]
   }
   return normalized
+}
+
+/** Excel headers every upload must contain (matched case-insensitively). */
+export const REQUIRED_EXCEL_HEADERS = [
+  "Consignee Name",
+  "Consignee Address",
+  "Destination",
+  "Weight",
+  "Quantity",
+  "Product Detail",
+] as const
+
+/** Headers read when present; uploads without them are still accepted. */
+export const OPTIONAL_EXCEL_HEADERS = ["Phone", "COD Amount"] as const
+
+/** Thrown when an uploaded sheet cannot be imported; message is safe to show to users. */
+export class ExcelValidationError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = "ExcelValidationError"
+  }
+}
+
+function validateExcelHeaders(worksheet: XLSX.WorkSheet | undefined): void {
+  if (!worksheet) {
+    throw new ExcelValidationError("The Excel file has no sheets.")
+  }
+  const headerRow = (XLSX.utils.sheet_to_json<unknown[]>(worksheet, { header: 1, blankrows: false })[0] ?? []) as unknown[]
+  const present = new Set(headerRow.map(normalizeHeader))
+  const missing = REQUIRED_EXCEL_HEADERS.filter((h) => !present.has(normalizeHeader(h)))
+  if (missing.length > 0) {
+    throw new ExcelValidationError(
+      `Missing required column${missing.length > 1 ? "s" : ""}: ${missing.join(", ")}. ` +
+        `Required: ${REQUIRED_EXCEL_HEADERS.join(", ")}. Optional: ${OPTIONAL_EXCEL_HEADERS.join(", ")}.`,
+    )
+  }
+}
+
+function cellText(value: unknown): string {
+  return value === undefined || value === null ? "" : String(value).trim()
+}
+
+/** Keeps the previous COD parsing: last space-separated token, e.g. "Rs 1500" -> 1500. */
+function parseCodAmount(value: unknown): number {
+  const text = cellText(value)
+  if (!text) return 0
+  return Number.parseFloat(text.split(" ").pop() || "0") || 0
 }
 export async function parseExcelFile(
   file: File,
@@ -84,8 +136,14 @@ export async function parseExcelFile(
 
         // Assuming the first sheet contains the data
         const worksheet = workbook.Sheets[workbook.SheetNames[0]]
+
+        // Validate headers before generating an invoice number (which consumes the counter)
+        validateExcelHeaders(worksheet)
+
         const jsonData: any = XLSX.utils.sheet_to_json(worksheet)
-        console.log("Parsed JSON Data:", jsonData)
+        if (!jsonData.length) {
+          throw new ExcelValidationError("The Excel file has headers but no data rows.")
+        }
 
         // Generate invoice number
         const invoiceNumber = await generateInvoiceNumber(companyId, options?.invoicePrefix)
@@ -122,14 +180,14 @@ export async function parseExcelFile(
             invoice_id: invoiceId,
             tracking_id: trackingId,
             booking_date: convertExcelDate(row["booked date"]) || new Date().toISOString(),
-            consignee_name: row["name"] || "",
-            consignee_address: row["address"] || "",
-            consignee_phone: row["phone"] || "",
-            consignee_city: row["city"] || "",
-            cod_amount: Number.parseFloat(String(row["cod amount"]).split(' ').pop() || "0") || 0,
+            consignee_name: cellText(row["consignee name"]),
+            consignee_address: cellText(row["consignee address"]),
+            consignee_phone: cellText(row["phone"]), // optional header
+            consignee_city: cellText(row["destination"]), // "Destination" is stored in consignee_city
+            cod_amount: parseCodAmount(row["cod amount"]), // optional header
             total_weight: Number.parseFloat(row["weight"]) || 0,
-            status: 'In Transit',
-            payment_status: "N/A",
+            status: ORDER_STATUS.BOOKED, // new uploads start as Booked
+            payment_status: PAYMENT_NOT_RECEIVED,
             invoice_number: invoiceNumber,
             created_at: new Date().toISOString(),
           }
@@ -143,8 +201,8 @@ export async function parseExcelFile(
           const item: OrderItem = {
             id: crypto.randomUUID(),
             order_id: orderId,
-            product_description: row["products"] || "",
-            product_detail: row["products"] || "",
+            product_description: cellText(row["product detail"]),
+            product_detail: cellText(row["product detail"]),
             quantity: Number.parseInt(row["quantity"]) || 1,
             weight: Number.parseFloat(row["weight"]) || 0,
             created_at: new Date().toISOString(),
@@ -226,7 +284,7 @@ export async function generatePDF(order: Order): Promise<Blob> {
   doc.text(order.status, 50, 85)
 
   doc.text("Payment Status:", 14, 92)
-  doc.text(order.payment_status, 50, 92)
+  doc.text(normalizePaymentStatus(order.payment_status), 50, 92)
 
   // Consignee Information
   doc.setFontSize(14)
@@ -712,7 +770,7 @@ export async function generateExcel(orders: Order[]): Promise<Blob> {
       "COD Amount": order.cod_amount,
       "Total Weight": order.total_weight,
       Status: order.status,
-      "Payment Status": order.payment_status,
+      "Payment Status": normalizePaymentStatus(order.payment_status),
       "Invoice Number": order.invoice_number || "",
       "Payment ID": order.payment_id || "",
     })),

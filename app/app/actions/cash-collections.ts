@@ -4,6 +4,7 @@ import { revalidatePath } from 'next/cache'
 
 import { getServerUser } from '@/lib/server-auth'
 import { supabaseAdmin } from '@/lib/supabaseAdmin'
+import { ORDER_STATUS, PAYMENT_RECEIVED } from '@/lib/order-display'
 
 type CashCollection = {
     id: string
@@ -349,7 +350,7 @@ export async function fetchCollectionDetails(collectionId: string) {
             if (reason.includes("cancel") || reason.includes("refused") || reason.includes("wrong") || reason.includes("fake") || reason.includes("return") || reason.includes("damage") || reason.includes("duplicate")) {
                 status = 'Cancelled'
             } else {
-                status = 'Re Attempt'
+                status = ORDER_STATUS.UNDELIVERED // formerly 'Re Attempt'
             }
         } else if (assignment.status === 'queued') {
             status = 'Queued'
@@ -574,7 +575,7 @@ export async function recordCashCollection(options: {
         throw new Error('Unable to record cash collection.')
     }
 
-    // Auto-update orders to 'payment_received' if fully collected
+    // Auto-mark delivered orders as payment Received once the cash is fully collected
     if (status === 'collected') {
         const { data: assignments } = await supabaseAdmin
             .from('rider_assignments')
@@ -588,7 +589,7 @@ export async function recordCashCollection(options: {
         if (orderIds.length > 0) {
             const { error: orderUpdateError } = await supabaseAdmin
                 .from('orders')
-                .update({ payment_status: 'Cash' })
+                .update({ payment_status: PAYMENT_RECEIVED })
                 .in('id', orderIds)
                 .eq('status', 'Delivered') // Only update if currently delivered
 

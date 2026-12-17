@@ -45,6 +45,18 @@ import {
   Edit as EditIcon,
 } from "@mui/icons-material"
 import type { Order, OrderStatus, PaymentStatus, ShipperAdvice, StatusHistory, ShipperAdviceHistory, OrderItem } from "@/types"
+import {
+  getOrderStatusColor,
+  getOrderStatusLabel,
+  isDeliveredStatus,
+  normalizeOrderStatus,
+  ORDER_STATUS,
+  ORDER_STATUS_OPTIONS,
+  getPaymentStatusColor,
+  isPaymentReceived,
+  normalizePaymentStatus,
+  PAYMENT_STATUS_OPTIONS,
+} from "@/lib/order-display"
 // import { formatCurrency, formatDate, generatePDF } from "@/lib/utils"
 import { formatCurrency, formatDate, generatePDF, generateShippingLabelPDF } from "@/lib/utils"
 import OrderEditDialog from "./order-edit-dialog"
@@ -75,8 +87,8 @@ export default function OrderSummary({
   onUpdateShipperAdvice,
 }: OrderSummaryProps) {
   const { user } = useAuth()
-  const [status, setStatus] = useState<OrderStatus>(order.status as OrderStatus)
-  const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>(order.payment_status as PaymentStatus)
+  const [status, setStatus] = useState<OrderStatus>(normalizeOrderStatus(order.status) ?? ORDER_STATUS.BOOKED)
+  const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>(normalizePaymentStatus(order.payment_status))
   const [shipperAdvice, setShipperAdvice] = useState<ShipperAdvice | "">("")
   const [invoiceNumber, setInvoiceNumber] = useState(order.invoice_number || "")
   const [paymentId, setPaymentId] = useState(order.payment_id || "")
@@ -116,7 +128,7 @@ export default function OrderSummary({
   }, [user])
 
   const handleStatusChange = async () => {
-    if (status === order.status) return;
+    if (status === order.status) return; // a legacy stored value (e.g. "Re Attempt") counts as a change and is saved as the new value
 
     if (status === "Cancelled") {
       setCancelDialogOpen(true);
@@ -146,7 +158,7 @@ export default function OrderSummary({
   }
   const handlePaymentStatusChange = async () => {
     if (
-      paymentStatus === order.payment_status &&
+      paymentStatus === order.payment_status && // legacy values (e.g. "N/A") count as a change and are saved as the new value
       invoiceNumber === order.invoice_number &&
       paymentId === order.payment_id
     )
@@ -211,32 +223,17 @@ export default function OrderSummary({
     }
   }
 
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case "In Process":
-        return "primary"
-      case "Delivered":
-        return "success"
-      case "Return":
-        return "error"
-      default:
-        return "default"
-    }
-  }
-
   const getStatusIcon = (status: string) => {
-    switch (status) {
-      case "In Transit":
-        return <Chip icon={<UpdateIcon />} label="In Transit" color="primary" size="small" />
-      case "Re Attempt":
-        return <Chip icon={<UpdateIcon />} label="Re Attempt" color="warning" size="small" />
-      case "Delivered":
-        return <Chip icon={<ShippingIcon />} label="Delivered" color="success" size="small" />
-      case "Return":
-        return <Chip icon={<HistoryIcon />} label="Return" color="error" size="small" />
-      default:
-        return <Chip label={status} size="small" />
-    }
+    const current = normalizeOrderStatus(status)
+    const icon =
+      current === ORDER_STATUS.DELIVERED ? (
+        <ShippingIcon />
+      ) : current === ORDER_STATUS.RETURN_IN_TRANSIT || current === ORDER_STATUS.RETURN_TO_SHIPPER ? (
+        <HistoryIcon />
+      ) : current ? (
+        <UpdateIcon />
+      ) : undefined
+    return <Chip icon={icon} label={getOrderStatusLabel(status)} color={getOrderStatusColor(status)} size="small" />
   }
 
   return (
@@ -348,8 +345,8 @@ export default function OrderSummary({
                   </Typography>
                   <Typography variant="body1">
                     <Chip
-                      label={order.payment_status}
-                      color={(order.payment_status === 'Cash' || order.payment_status === 'Online') ? "success" : "warning"}
+                      label={normalizePaymentStatus(order.payment_status)}
+                      color={getPaymentStatusColor(order.payment_status)}
                       size="small"
                     />
                   </Typography>
@@ -554,17 +551,14 @@ export default function OrderSummary({
                     <Select
                       value={status}
                       label="Status"
-                      disabled={order.status === "Delivered"}
+                      disabled={isDeliveredStatus(order.status)}
                       onChange={(e: SelectChangeEvent<string>) => setStatus(e.target.value as OrderStatus)}
                     >
-                      {["Delivered", 'Cancelled', 'In Transit', 'Re Attempt'].map((status) => (
+                      {ORDER_STATUS_OPTIONS.map((status) => (
                         <MenuItem key={status} value={status}>
                           {status}
                         </MenuItem>
                       ))}
-                      {/* <MenuItem value="In Process">In Process</MenuItem>
-                      <MenuItem value="Delivered">Delivered</MenuItem>
-                      <MenuItem value="Return">Return</MenuItem> */}
                     </Select>
                   </FormControl>
                 </Grid>
@@ -572,7 +566,7 @@ export default function OrderSummary({
                   <Button
                     variant="contained"
                     onClick={handleStatusChange}
-                    disabled={order.status === "Delivered"}
+                    disabled={isDeliveredStatus(order.status)}
                     fullWidth
                     sx={{ height: "56px" }}
                   >
@@ -605,12 +599,14 @@ export default function OrderSummary({
                     <Select
                       value={paymentStatus}
                       label="Payment Status"
-                      disabled={(order.payment_status === 'Cash' || order.payment_status === 'Online')}
+                      disabled={isPaymentReceived(order.payment_status)}
                       onChange={(e: SelectChangeEvent<string>) => setPaymentStatus(e.target.value as PaymentStatus)}
                     >
-                      <MenuItem value="Cash">Cash</MenuItem>
-                      <MenuItem value="Online">Online</MenuItem>
-                      <MenuItem value="N/A">N/A</MenuItem>
+                      {PAYMENT_STATUS_OPTIONS.map((option) => (
+                        <MenuItem key={option} value={option}>
+                          {option}
+                        </MenuItem>
+                      ))}
                     </Select>
                   </FormControl>
                 </Grid>
@@ -621,7 +617,7 @@ export default function OrderSummary({
                     value={invoiceNumber}
 
                     onChange={(e) => setInvoiceNumber(e.target.value)}
-                    disabled={(order.payment_status === 'Cash' || order.payment_status === 'Online')}
+                    disabled={isPaymentReceived(order.payment_status)}
                   />
                 </Grid>
                 {/* <Grid size={{ xs: 12, sm: 6 }}>
@@ -639,7 +635,7 @@ export default function OrderSummary({
                     variant="contained"
                     onClick={handlePaymentStatusChange}
                     disabled={
-                      ((order.payment_status === 'Cash' || order.payment_status === 'Online')) ||
+                      isPaymentReceived(order.payment_status) ||
                       loading.payment
                     }
                     fullWidth
@@ -674,7 +670,7 @@ export default function OrderSummary({
                     <Select
                       value={shipperAdvice}
                       label="Shipper Advice"
-                      disabled={(order.payment_status === 'Cash' || order.payment_status === 'Online')}
+                      disabled={isPaymentReceived(order.payment_status)}
                       onChange={(e: SelectChangeEvent<string>) => setShipperAdvice(e.target.value as ShipperAdvice)}
                     >
                       <MenuItem value="Reattempt">Reattempt</MenuItem>
@@ -688,7 +684,7 @@ export default function OrderSummary({
                   <Button
                     variant="contained"
                     onClick={handleShipperAdviceChange}
-                    disabled={!shipperAdvice || loading.advice || (order.payment_status === 'Cash' || order.payment_status === 'Online')}
+                    disabled={!shipperAdvice || loading.advice || isPaymentReceived(order.payment_status)}
                     fullWidth
                     sx={{ height: "56px" }}
                   >

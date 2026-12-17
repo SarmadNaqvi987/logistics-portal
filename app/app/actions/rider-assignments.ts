@@ -8,6 +8,7 @@ import {
   fetchSingleRiderAssignment,
 } from '@/lib/riders-server'
 import type { RiderAssignmentWithOrder } from '@/types'
+import { ORDER_STATUS } from '@/lib/order-display'
 
 type LoadAssignmentsResult = {
   assignments: RiderAssignmentWithOrder[]
@@ -399,7 +400,7 @@ export async function flagAssignmentForReattempt(options: {
       order_id: assignment.order_id,
       scanned_at: scannedAt,
       scan_type: 'reattempt',
-      status_after_scan: 'Re Attempt',
+      status_after_scan: ORDER_STATUS.UNDELIVERED, // formerly 'Re Attempt'
       metadata: {
         reason: reason ?? null,
       },
@@ -430,7 +431,7 @@ export async function flagAssignmentForReattempt(options: {
       const { error: orderUpdateError } = await supabase
         .from('orders')
         .update({
-          status: 'Re Attempt',
+          status: ORDER_STATUS.UNDELIVERED, // formerly 'Re Attempt'
           updated_at: scannedAt,
           reason: reason ?? null,
         })
@@ -446,7 +447,7 @@ export async function flagAssignmentForReattempt(options: {
       await supabase.from('status_history').insert({
         id: crypto.randomUUID(),
         order_id: assignment.order_id,
-        status: 'Re Attempt',
+        status: ORDER_STATUS.UNDELIVERED,
         updated_by: user.id,
         created_at: scannedAt,
       })
@@ -635,14 +636,14 @@ export async function updateAssignmentStatus(options: {
         orderStatus = 'Cancelled'
         orderReason = reason
       } else if (r.includes('return')) {
-        orderStatus = 'Returned'
+        orderStatus = ORDER_STATUS.RETURN_TO_SHIPPER // formerly 'Returned'
         orderReason = reason
       } else {
-        orderStatus = 'Re Attempt'
+        orderStatus = ORDER_STATUS.UNDELIVERED // formerly 'Re Attempt'
         orderReason = reason
       }
     } else if (status === 'queued' || status === 'in_progress') {
-      orderStatus = 'Out for Delivery'
+      orderStatus = ORDER_STATUS.ON_ROUTE // formerly 'Out for Delivery'
     }
 
     if (orderStatus) {

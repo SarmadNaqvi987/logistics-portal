@@ -1,6 +1,21 @@
 -- Function: lock rider assignments that missed the midnight cutoff (PKT)
 -- Intended to be executed by Supabase cron or an external scheduler around 23:55 PKT daily.
 -- This implementation locks riders at 11:55 PM to ensure all riders close before midnight.
+--
+-- Order status: writes 'Undelivered' (formerly 'Re Attempt'); treats both as
+-- already-undelivered. Lock reason text is unchanged.
+-- DEPLOY ORDER: apply AFTER sync_orders_to_assignments_trigger.sql (which
+-- must recognise 'Undelivered') and together with the app release.
+--
+-- KNOWN PRE-EXISTING BUG (deliberately NOT fixed; also present in main @ 4308dee):
+--   The final "update public.orders ... where o.id in (select order_id from overdue)"
+--   is a separate statement, so the CTE "overdue" is out of scope there. Calling
+--   lock_overdue_rider_assignments() fails with
+--     ERROR: relation "overdue" does not exist
+--   and the whole call rolls back (no assignments locked, no scan events, no
+--   order updates). Creating the function succeeds; the error appears only
+--   when it runs. Fixing it would make nightly auto-locking work for the first
+--   time, which is a behaviour change, so that needs its own reviewed decision.
 
 begin;
 
@@ -50,17 +65,17 @@ begin
     u.order_id,
     now(),
     'reattempt',
-    'Re Attempt',
+    'Undelivered',
     jsonb_build_object('source', 'nightly-lock'),
     now()
   from updates u;
 
-  -- Optionally update order statuses to "Re Attempt"
+  -- Optionally update order statuses to "Undelivered" (formerly "Re Attempt")
   update public.orders o
-  set status = 'Re Attempt',
+  set status = 'Undelivered',
       updated_at = now()
   where o.id in (select order_id from overdue)
-    and o.status <> 'Re Attempt';
+    and o.status not in ('Re Attempt', 'Undelivered');
 end;
 $$;
 

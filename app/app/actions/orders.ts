@@ -3,6 +3,17 @@
 import { revalidatePath } from 'next/cache'
 
 import { OrderStatus, PaymentStatus } from '@/types'
+import {
+  isCancelledStatus,
+  isDeliveredStatus,
+  isOnRouteStatus,
+  isReturnToShipperStatus,
+  isUndeliveredStatus,
+  isValidOrderStatus,
+  isValidPaymentStatus,
+  ORDER_STATUS_OPTIONS,
+  PAYMENT_STATUS_OPTIONS,
+} from '@/lib/order-display'
 import { getServerUser } from '@/lib/server-auth'
 
 export async function updateOrderStatus(
@@ -19,6 +30,11 @@ export async function updateOrderStatus(
     throw new Error('You must be signed in to update orders')
   }
 
+  // Only the current statuses may be written (legacy values are read-only)
+  if (!isValidOrderStatus(status)) {
+    throw new Error(`Invalid order status "${status}". Allowed: ${ORDER_STATUS_OPTIONS.join(', ')}`)
+  }
+
   const updates: {
     status: OrderStatus
     reason?: string | null
@@ -26,7 +42,7 @@ export async function updateOrderStatus(
     status,
   }
 
-  if (status === 'Cancelled') {
+  if (isCancelledStatus(status)) {
     updates.reason = reason ?? null
   } else {
     updates.reason = null
@@ -54,18 +70,22 @@ export async function updateOrderStatus(
     let assignStatus = null
     let assignReason = null
 
-    if (status === 'Delivered') {
+    // Comparisons accept legacy and current values. Picked, Arrived,
+    // Arrived at Destination and Return In-transit are tracking-only.
+    if (isDeliveredStatus(status)) {
       assignStatus = 'completed'
-    } else if (status === 'Cancelled') {
+    } else if (isCancelledStatus(status)) {
       assignStatus = 'locked'
       assignReason = reason || 'Cancelled via Order'
-    } else if (status === 'Re Attempt') {
+    } else if (isUndeliveredStatus(status)) {
       assignStatus = 'locked'
-      assignReason = reason || 'Re Attempt via Order'
-    } else if (status === 'Returned') {
+      // Keeps "Re Attempt" in the text: lock reasons are classified by
+      // keyword (reattempt vs cancel/return) in cash collections and SQL.
+      assignReason = reason || 'Undelivered (Re Attempt) via Order'
+    } else if (isReturnToShipperStatus(status)) {
       assignStatus = 'locked'
-      assignReason = reason || 'Returned via Order'
-    } else if (status === 'Out for Delivery') {
+      assignReason = reason || 'Return To Shipper via Order'
+    } else if (isOnRouteStatus(status)) {
       assignStatus = 'queued'
     }
 
@@ -113,6 +133,11 @@ export async function updatePaymentStatus(
 
   if (!user) {
     throw new Error('You must be signed in to update payments')
+  }
+
+  // Only Received / Not Received may be written
+  if (!isValidPaymentStatus(status)) {
+    throw new Error(`Invalid payment status "${status}". Allowed: ${PAYMENT_STATUS_OPTIONS.join(', ')}`)
   }
 
   let updateQuery = supabase
