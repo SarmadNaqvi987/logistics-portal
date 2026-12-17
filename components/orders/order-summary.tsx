@@ -47,6 +47,7 @@ import {
 import type { Order, OrderStatus, PaymentStatus, ShipperAdvice, StatusHistory, ShipperAdviceHistory, OrderItem } from "@/types"
 import {
   getOrderStatusColor,
+  getOrderQuantity,
   getOrderStatusLabel,
   isDeliveredStatus,
   normalizeOrderStatus,
@@ -90,7 +91,8 @@ export default function OrderSummary({
   const [status, setStatus] = useState<OrderStatus>(normalizeOrderStatus(order.status) ?? ORDER_STATUS.BOOKED)
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>(normalizePaymentStatus(order.payment_status))
   const [shipperAdvice, setShipperAdvice] = useState<ShipperAdvice | "">("")
-  const [invoiceNumber, setInvoiceNumber] = useState(order.invoice_number || "")
+  // Not editable on this page; the existing value is still sent with payment updates.
+  const [invoiceNumber] = useState(order.invoice_number || "")
   const [paymentId, setPaymentId] = useState(order.payment_id || "")
   const [loading, setLoading] = useState({
     status: false,
@@ -359,16 +361,14 @@ export default function OrderSummary({
                     {order.total_weight} kg
                   </Typography>
                 </Grid>
-                {order.invoice_number && (
-                  <Grid size={{ xs: 12, md: 6 }}>
-                    <Typography variant="body2" color="text.secondary">
-                      Invoice Number
-                    </Typography>
-                    <Typography variant="body1" fontWeight="medium">
-                      {order.invoice_number}
-                    </Typography>
-                  </Grid>
-                )}
+                <Grid size={{ xs: 12, md: 6 }}>
+                  <Typography variant="body2" color="text.secondary">
+                    Quantity
+                  </Typography>
+                  <Typography variant="body1" fontWeight="medium">
+                    {getOrderQuantity({ items: orderItems }) ?? "—"}
+                  </Typography>
+                </Grid>
                 {order.payment_id && (
                   <Grid size={{ xs: 12, md: 6 }}>
                     <Typography variant="body2" color="text.secondary">
@@ -609,16 +609,6 @@ export default function OrderSummary({
                       ))}
                     </Select>
                   </FormControl>
-                </Grid>
-                <Grid size={{ xs: 12 }}>
-                  <TextField
-                    label="Invoice Number"
-                    fullWidth
-                    value={invoiceNumber}
-
-                    onChange={(e) => setInvoiceNumber(e.target.value)}
-                    disabled={isPaymentReceived(order.payment_status)}
-                  />
                 </Grid>
                 {/* <Grid size={{ xs: 12, sm: 6 }}>
                   <TextField
