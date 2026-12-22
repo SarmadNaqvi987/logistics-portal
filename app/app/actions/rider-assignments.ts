@@ -433,7 +433,7 @@ export async function flagAssignmentForReattempt(options: {
         .update({
           status: ORDER_STATUS.UNDELIVERED, // formerly 'Re Attempt'
           updated_at: scannedAt,
-          reason: reason ?? null,
+          ...(reason?.trim() ? { reason: reason.trim() } : {}),
         })
         .eq('id', assignment.order_id)
 
@@ -649,7 +649,7 @@ export async function updateAssignmentStatus(options: {
     if (orderStatus) {
       await supabase.from('orders').update({
         status: orderStatus,
-        reason: orderReason,
+        ...(orderReason ? { reason: orderReason } : {}),
         updated_at: new Date().toISOString(),
         // Update payment status?
         // If Delivered, payment_status -> 'Paid' if COD?
@@ -715,7 +715,6 @@ export async function removeAssignment(assignmentId: string) {
     await supabase.from("orders").update({
       status: "In Transit",
       updated_at: new Date().toISOString(),
-      reason: null
     }).eq("id", assignment.order_id)
 
     await supabase.from("status_history").insert({

@@ -4,7 +4,6 @@ import { useEffect, useState } from "react"
 import { useParams, useRouter } from "next/navigation"
 import { Container, Box, CircularProgress, Alert } from "@mui/material"
 import { toast } from "react-hot-toast"
-import { supabase } from "@/lib/supabase"
 import type {
   Order,
   OrderItem,
@@ -16,7 +15,7 @@ import type {
 } from "@/types"
 import OrderSummary from "@/components/orders/order-summary"
 import { useAuth } from "@/components/auth-provider"
-import { updateOrderStatus, updatePaymentStatus } from "@/app/app/actions/orders"
+import { addShipperAdvice, updateOrderComments, updateOrderStatus, updatePaymentStatus } from "@/app/app/actions/orders"
 
 export default function OrderDetailPage({orderData,OrderItemData,adviceData,statusData}: {orderData: Order,OrderItemData: OrderItem[],adviceData: ShipperAdviceHistory[],statusData: StatusHistory[]}) {
   const { id } = useParams()
@@ -80,12 +79,7 @@ export default function OrderDetailPage({orderData,OrderItemData,adviceData,stat
           ? {
               ...prev,
               status,
-              reason:
-                user?.role === "viewer"
-                  ? prev.reason
-                  : status === "Cancelled"
-                    ? (reason ?? "")
-                    : "",
+              reason: status === "Cancelled" ? (reason ?? prev.reason ?? "") : prev.reason,
             }
           : prev
       )
@@ -137,23 +131,22 @@ export default function OrderDetailPage({orderData,OrderItemData,adviceData,stat
     }
   }
 
+  const handleUpdateComments = async (orderId: string, comments: string) => {
+    try {
+      await updateOrderComments(orderId, comments)
+      setOrder((prev) => (prev ? { ...prev, reason: comments.trim() || null } : prev))
+      toast.success("Comments updated")
+      router.refresh()
+    } catch (error: any) {
+      console.error("Error updating comments:", error)
+      toast.error(error.message || "Failed to update comments")
+      throw error
+    }
+  }
+
   const handleUpdateShipperAdvice = async (orderId: string, advice: ShipperAdvice) => {
     try {
-      const companyId = order?.company_id ?? user?.company_id ?? null
-
-      // Add to shipper advice history
-      const { error } = await supabase.from("shipper_advice_history").insert({
-        id: crypto.randomUUID(),
-        order_id: orderId,
-        advice,
-        updated_by: user?.id || "",
-        created_at: new Date().toISOString(),
-        company_id: companyId,
-      })
-
-      if (error) throw error
-
-      // Refresh order details
+      await addShipperAdvice(orderId, advice)
       toast.success("Shipper advice updated")
       router.refresh()
     } catch (error: any) {
@@ -194,6 +187,7 @@ export default function OrderDetailPage({orderData,OrderItemData,adviceData,stat
           onUpdateStatus={handleUpdateStatus}
           onUpdatePaymentStatus={handleUpdatePaymentStatus}
           onUpdateShipperAdvice={handleUpdateShipperAdvice}
+          onUpdateComments={handleUpdateComments}
         />
       </Box>
     </Container>

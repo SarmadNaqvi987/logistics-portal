@@ -3,9 +3,9 @@ import type { User } from "@/types"
 type AppRole = User["role"]
 
 /**
- * Status updates were previously allowed for any signed-in role.
- * Supervisor, Printer, and Rider keep that access. Viewer is included
- * for status only; payment and order edits stay restricted.
+ * Status updates stay available to operational roles.
+ * Viewer can view and search orders, and cannot change status,
+ * payment status, or order details.
  */
 export const ORDER_STATUS_UPDATE_ROLES: readonly AppRole[] = [
   "super_admin",
@@ -14,7 +14,6 @@ export const ORDER_STATUS_UPDATE_ROLES: readonly AppRole[] = [
   "printer",
   "rider",
   "user",
-  "viewer",
 ]
 
 export function canUpdateOrderStatus(role: string | null | undefined): boolean {
@@ -29,4 +28,9 @@ export function canUpdatePaymentStatus(role: string | null | undefined): boolean
 /** Order detail edits stay restricted for Viewer. */
 export function canEditOrderDetails(role: string | null | undefined): boolean {
   return !!role && role !== "viewer"
+}
+
+/** Only Admin and Super Admin can edit order comments. */
+export function canEditOrderComments(role: string | null | undefined): boolean {
+  return role === "admin" || role === "super_admin"
 }

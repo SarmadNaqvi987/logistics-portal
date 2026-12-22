@@ -1,8 +1,8 @@
 "use client"
 
 import { createContext, useContext, useEffect, useState, useCallback } from "react"
-import { supabase } from "@/lib/supabase"
 import type { Company, User } from "@/types"
+import { fetchAvailableCompanies } from "@/app/app/actions/company-selection"
 import { readSelectedCompanyIdFromDocument, writeSelectedCompanyIdToDocument } from "@/lib/company-selection"
 
 type CompanySelectionContextValue = {
@@ -10,6 +10,7 @@ type CompanySelectionContextValue = {
   setSelectedCompanyId: (companyId: string | null) => void
   availableCompanies: Company[]
   loading: boolean
+  error: string | null
 }
 
 const CompanySelectionContext = createContext<CompanySelectionContextValue | undefined>(undefined)
@@ -24,6 +25,7 @@ export function CompanySelectionProvider({
   const [availableCompanies, setAvailableCompanies] = useState<Company[]>([])
   const [selectedCompanyId, setSelectedCompanyId] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     let isCancelled = false
@@ -32,73 +34,52 @@ export function CompanySelectionProvider({
       if (!user) {
         setAvailableCompanies([])
         setSelectedCompanyId(null)
+        setError(null)
         setLoading(false)
         return
       }
 
       setLoading(true)
+      setError(null)
 
       try {
-        let companies: Company[] = []
-
-        if (user.role === "super_admin") {
-          const { data, error } = await supabase
-            .from("companies")
-            .select("*")
-            .eq("active", true)
-            .order("name")
-          if (error) throw error
-          companies = (data ?? []) as Company[]
-        } else {
-          // 1) linked companies
-          const { data: links, error } = await supabase
-            .from("user_companies")
-            .select("company:companies!user_companies_company_id_fkey(*)")
-            .eq("user_id", user.id)
-
-          if (error) throw error
-
-          // 2) primary company from users.company_id
-          const { data: userComany, error: err } = await supabase
-            .from("users")
-            .select("company:users_company_id_fkey(*)")
-            .eq("id", user.id)
-            .maybeSingle()
-
-          if (err) throw err
-
-          // 3) de-dupe + active filter
-          const byId = new Map<string, Company>()
-
-          for (const c of (links ?? []).map(l => l.company).filter(Boolean) as Company[]) {
-            if (c.active) byId.set(c.id, c)
-          }
-
-          const userCompany = userComany?.company as Company | null | undefined
-          if (userCompany?.active) byId.set(userCompany.id, userCompany)
-
-          companies = Array.from(byId.values()).sort((a, b) => a.name.localeCompare(b.name))
-        }
+        const loadedCompanies = await fetchAvailableCompanies()
+        const companies =
+          loadedCompanies.length > 0
+            ? loadedCompanies
+            : user.company
+              ? [user.company]
+              : []
 
         if (isCancelled) return
 
         setAvailableCompanies(companies)
 
         const savedSelection = readSelectedCompanyIdFromDocument()
-        const hasSaved = savedSelection && companies.some((company) => company.id === savedSelection)
+        const hasSaved = Boolean(savedSelection && companies.some((company) => company.id === savedSelection))
         const defaultSelection =
           hasSaved
             ? savedSelection
             : user.role === "super_admin"
               ? null
+              : companies[0]?.id ?? user.company_id ?? null
+
+        const authorizedDefault =
+          defaultSelection && companies.some((company) => company.id === defaultSelection)
+            ? defaultSelection
+            : user.role === "super_admin"
+              ? null
               : companies[0]?.id ?? null
 
-        setSelectedCompanyId(defaultSelection)
-        writeSelectedCompanyIdToDocument(defaultSelection)
-      } catch (error) {
-        console.error("Failed to load companies:", error)
-        setAvailableCompanies([])
-        setSelectedCompanyId(null)
+        setSelectedCompanyId(authorizedDefault)
+        writeSelectedCompanyIdToDocument(authorizedDefault)
+      } catch (loadError) {
+        console.error("Failed to load companies:", loadError)
+        if (!isCancelled) {
+          setAvailableCompanies([])
+          setSelectedCompanyId(null)
+          setError(loadError instanceof Error ? loadError.message : "Unable to load companies.")
+        }
       } finally {
         if (!isCancelled) {
           setLoading(false)
@@ -111,7 +92,7 @@ export function CompanySelectionProvider({
     return () => {
       isCancelled = true
     }
-  }, [user])
+  }, [user?.id, user?.role, user?.company_id])
 
   const updateSelectedCompanyId = useCallback((companyId: string | null) => {
     const normalized = companyId && companyId.toLowerCase() === "all" ? null : companyId
@@ -126,6 +107,7 @@ export function CompanySelectionProvider({
         setSelectedCompanyId: updateSelectedCompanyId,
         availableCompanies,
         loading,
+        error,
       }}
     >
       {children}

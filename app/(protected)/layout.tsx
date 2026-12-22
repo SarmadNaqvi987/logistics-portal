@@ -1,6 +1,7 @@
 
 import Layout from "@/components/layout/layout"
 import { AuthProvider } from "@/components/auth-provider"
+import AppToaster from "@/components/app-toaster"
 import { getServerUser } from "@/lib/server-auth"
 
 export default async function ProtectedLayout({
@@ -19,6 +20,9 @@ export default async function ProtectedLayout({
           <p className="text-lg">If you are not redirected, click <a href="/login" className="text-blue-500">here</a></p>
         </div>
       :
-    <Layout>{children}</Layout>}
+    <Layout>
+      {children}
+      <AppToaster />
+    </Layout>}
     </AuthProvider>
 }

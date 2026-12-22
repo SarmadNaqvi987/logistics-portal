@@ -79,9 +79,9 @@ export default function InvoicesPage({ invoicesdata }: { invoicesdata: Invoice[]
             const { error: statusError } = await supabase.from("status_history").insert(statusHistory)
 
             if (statusError) throw statusError
-            toast.success("Invoice data uploaded successfully")
+            toast.success("Orders uploaded successfully")
             setUploadDialogOpen(false)
-            router.refresh()
+            router.push("/dashboard")
             // Refresh invoices
             //   fetchInvoices()
         } catch (error) {

@@ -63,7 +63,7 @@ import { formatCurrency, formatDate, generatePDF, generateShippingLabelPDF } fro
 import OrderEditDialog from "./order-edit-dialog"
 import { useAuth } from "@/components/auth-provider"
 import { supabase } from "@/lib/supabase"
-import { canEditOrderDetails, canUpdateOrderStatus, canUpdatePaymentStatus } from "@/lib/order-permissions"
+import { canEditOrderComments, canEditOrderDetails, canUpdateOrderStatus, canUpdatePaymentStatus } from "@/lib/order-permissions"
 interface OrderSummaryProps {
   order: Order
   statusHistory: StatusHistory[]
@@ -77,6 +77,7 @@ interface OrderSummaryProps {
     paymentId?: string,
   ) => Promise<void>
   onUpdateShipperAdvice: (orderId: string, advice: ShipperAdvice) => Promise<void>
+  onUpdateComments?: (orderId: string, comments: string) => Promise<void>
 }
 
 export default function OrderSummary({
@@ -87,12 +88,14 @@ export default function OrderSummary({
   onUpdateStatus,
   onUpdatePaymentStatus,
   onUpdateShipperAdvice,
+  onUpdateComments,
 }: OrderSummaryProps) {
   const { user } = useAuth()
   const [status, setStatus] = useState<OrderStatus>(normalizeOrderStatus(order.status) ?? ORDER_STATUS.BOOKED)
   const canUpdateStatus = canUpdateOrderStatus(user?.role)
   const canUpdatePayment = canUpdatePaymentStatus(user?.role)
   const canEditOrder = canEditOrderDetails(user?.role)
+  const canEditComments = canEditOrderComments(user?.role)
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>(normalizePaymentStatus(order.payment_status))
   const [shipperAdvice, setShipperAdvice] = useState<ShipperAdvice | "">("")
   // Not editable on this page; the existing value is still sent with payment updates.
@@ -102,13 +105,15 @@ export default function OrderSummary({
     status: false,
     payment: false,
     advice: false,
+    comments: false,
     pdf: false,
     shippingLabel: false,
   })
+  const [comments, setComments] = useState(order.reason || "")
   const [editDialogOpen, setEditDialogOpen] = useState(false)
   const [isAdmin, setIsAdmin] = useState(false)
   const [cancelDialogOpen, setCancelDialogOpen] = useState(false)
-  const [cancelReason, setCancelReason] = useState("")
+  const [cancelReason, setCancelReason] = useState(order.reason || "")
 
   // Check if user is admin
   useEffect(() => {
@@ -136,12 +141,14 @@ export default function OrderSummary({
   useEffect(() => {
     setStatus(normalizeOrderStatus(order.status) ?? ORDER_STATUS.BOOKED)
     setPaymentStatus(normalizePaymentStatus(order.payment_status))
-  }, [order.status, order.payment_status])
+    setComments(order.reason || "")
+  }, [order.status, order.payment_status, order.reason])
 
   const handleStatusChange = async () => {
     if (status === order.status) return; // a legacy stored value (e.g. "Re Attempt") counts as a change and is saved as the new value
 
     if (status === "Cancelled") {
+      setCancelReason(order.reason || "");
       setCancelDialogOpen(true);
       return;
     }
@@ -541,6 +548,57 @@ export default function OrderSummary({
           </Card>
         </Grid>
 
+        <Grid size={{ xs: 12 }}>
+          <Card elevation={2} sx={{ borderRadius: 2 }}>
+            <CardHeader
+              avatar={
+                <Avatar sx={{ bgcolor: "#5e35b1" }}>
+                  <EditIcon />
+                </Avatar>
+              }
+              title="Comments"
+              titleTypographyProps={{ variant: "h6", fontWeight: "bold" }}
+            />
+            <Divider />
+            <CardContent>
+              {canEditComments && onUpdateComments ? (
+                <Grid container spacing={2} alignItems="flex-start">
+                  <Grid size={{ xs: 12, md: 9 }}>
+                    <TextField
+                      label="Comments"
+                      value={comments}
+                      onChange={(e) => setComments(e.target.value)}
+                      fullWidth
+                      multiline
+                      minRows={3}
+                    />
+                  </Grid>
+                  <Grid size={{ xs: 12, md: 3 }}>
+                    <Button
+                      variant="contained"
+                      fullWidth
+                      disabled={loading.comments || comments.trim() === (order.reason || "").trim()}
+                      onClick={async () => {
+                        setLoading({ ...loading, comments: true })
+                        try {
+                          await onUpdateComments(order.id, comments)
+                        } finally {
+                          setLoading({ ...loading, comments: false })
+                        }
+                      }}
+                      sx={{ height: "56px" }}
+                    >
+                      {loading.comments ? "Saving..." : "Save Comments"}
+                    </Button>
+                  </Grid>
+                </Grid>
+              ) : (
+                <Typography variant="body1">{order.reason || "N/A"}</Typography>
+              )}
+            </CardContent>
+          </Card>
+        </Grid>
+
         {/* Update Order Status */}
         {canUpdateStatus && <Grid size={{ xs: 12, md: 6, sm: 6 }}>
           <Card elevation={2} sx={{ borderRadius: 2 }}>
@@ -651,7 +709,7 @@ export default function OrderSummary({
         </Grid>}
 
         {/* Add Shipper Advice */}
-        {user?.role !== "viewer" && <Grid size={{ xs: 12, md: 6, sm: 6 }}>
+        {canEditOrder && <Grid size={{ xs: 12, md: 6, sm: 6 }}>
           <Card elevation={2} sx={{ borderRadius: 2 }}>
             <CardHeader
               avatar={
@@ -696,7 +754,7 @@ export default function OrderSummary({
             </CardContent>
           </Card>
         </Grid>}
-        {user?.role !== "viewer" && <Grid size={{ xs: 12, md: 6, sm: 6 }}>
+        {canEditOrder && <Grid size={{ xs: 12, md: 6, sm: 6 }}>
           <Card elevation={2} sx={{ borderRadius: 2 }}>
             <CardHeader
               avatar={

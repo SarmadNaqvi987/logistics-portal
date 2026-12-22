@@ -42,7 +42,7 @@ import {
   PAYMENT_STATUS_OPTIONS,
 } from "@/lib/order-display"
 import { updateOrderStatus, updatePaymentStatus } from "@/app/app/actions/orders"
-import toast, { Toaster } from "react-hot-toast"
+import toast from "react-hot-toast"
 import { useAuth } from "@/components/auth-provider"
 import { canUpdateOrderStatus, canUpdatePaymentStatus } from "@/lib/order-permissions"
 import { tableActionsCellSx, tableActionsHeaderSx, tableScrollContainerSx } from "@/lib/table-actions"
@@ -65,7 +65,6 @@ export default function OrderTable({
   const router = useRouter()
   const canUpdateStatus = canUpdateOrderStatus(user?.role)
   const canUpdatePayment = canUpdatePaymentStatus(user?.role)
-  const isViewer = user?.role === "viewer"
   const [tableOrders, setTableOrders] = useState(orders)
 
   useEffect(() => {
@@ -102,11 +101,7 @@ export default function OrderTable({
                 ? {
                     ...o,
                     status: newStatus,
-                    reason: isViewer
-                      ? o.reason
-                      : newStatus === "Cancelled"
-                        ? (reason ?? "")
-                        : "",
+                    reason: newStatus === "Cancelled" ? (reason ?? o.reason ?? "") : o.reason,
                   }
                 : o
             )
@@ -176,7 +171,6 @@ export default function OrderTable({
 
   return (
     <Paper sx={{ width: "100%", overflowX: "auto" }}>
-      <Toaster />
       <TableContainer sx={{ maxHeight: 440, ...tableScrollContainerSx }}>
         <Table stickyHeader aria-label="orders table" sx={{ minWidth: 1100 }}>
           <TableHead>

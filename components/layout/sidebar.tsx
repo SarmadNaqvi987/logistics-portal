@@ -44,7 +44,13 @@ const SIDEBAR_MENU_ITEMS: MenuItemConfig[] = [
     text: "Dashboard",
     icon: <DashboardIcon />,
     href: "/dashboard",
-    allowedRoles: ["super_admin", "admin", "user", 'Viewer'],
+    allowedRoles: ["super_admin", "admin", "user", "viewer"],
+  },
+  {
+    text: "Orders",
+    icon: <InvoiceIcon />,
+    href: "/orders",
+    allowedRoles: ["super_admin", "admin", "user", "viewer"],
   },
   {
     text: "Invoices",
@@ -63,7 +69,8 @@ const SIDEBAR_MENU_ITEMS: MenuItemConfig[] = [
     text: "Tracking ID",
     icon: <InvoiceIcon />,
     href: "/find-condignee",
-    allowedRoles: ["super_admin", "admin", "user"],
+    allowedRoles: ["super_admin", "admin", "user", "viewer"],
+    hidden: true,
   },
   {
     text: "Printer Manifest",
