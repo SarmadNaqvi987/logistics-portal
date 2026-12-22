@@ -24,6 +24,11 @@ export default function InvoiceDetailPage({invoiceData,orderData}: {invoiceData:
   const [invoice, setInvoice] = useState<Invoice | null>(invoiceData)
   const [orders, setOrders] = useState<Order[]>(orderData)
   const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    setInvoice(invoiceData)
+    setOrders(orderData)
+  }, [invoiceData, orderData])
   const [generatingExcel, setGeneratingExcel] = useState(false)
   const [generatingLabels, setGeneratingLabels] = useState(false)
 
@@ -134,7 +139,7 @@ export default function InvoiceDetailPage({invoiceData,orderData}: {invoiceData:
 
       <InvoiceSummaryCards invoice={invoice} orders={orders} />
 
-      <Paper sx={{ mt: 4, p: 3 }}>
+      <Paper sx={{ mt: 4, p: 3, overflowX: "auto", minWidth: 0 }}>
         <Typography variant="h6" component="h2" gutterBottom>
           Shipments
         </Typography>

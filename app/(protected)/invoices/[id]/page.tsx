@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation"
 
 import InvoicePage from "./client"
 import { Invoice, Order } from "@/types"
+import { canAccessCompanyId, getAuthorizedCompanyIds } from "@/lib/company-access"
 import { getServerUser } from "@/lib/server-auth"
 
 const Page = async ({ params, }: { params: Promise<{ id?: string | undefined }> }) => {
@@ -31,6 +32,11 @@ const Page = async ({ params, }: { params: Promise<{ id?: string | undefined }> 
   if (invoiceError) throw invoiceError
   if (!invoiceData) notFound()
 
+  const authorizedCompanyIds = await getAuthorizedCompanyIds(supabase, user)
+  if (!canAccessCompanyId(authorizedCompanyIds, invoiceData.company_id)) {
+    notFound()
+  }
+
   let ordersQuery = supabase
     .from("orders")
     .select(
@@ -48,9 +54,10 @@ const Page = async ({ params, }: { params: Promise<{ id?: string | undefined }> 
 
   const { data: ordersData, error: ordersError } = await ordersQuery
   if (ordersError) throw ordersError
-  console.log(ordersData)
-  // return <div></div>
-  return <InvoicePage invoiceData={invoiceData as unknown as Invoice} orderData={(ordersData as Order[]) ?? []} />
+  const accessibleOrders = ((ordersData as Order[]) ?? []).filter((order) =>
+    canAccessCompanyId(authorizedCompanyIds, order.company_id)
+  )
+  return <InvoicePage invoiceData={invoiceData as unknown as Invoice} orderData={accessibleOrders} />
 }
 
 export default Page

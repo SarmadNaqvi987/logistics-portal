@@ -33,10 +33,31 @@ export default function OrdersPage() {
         .order("created_at", { ascending: false })
 
       if (user?.role !== "super_admin") {
-        if (!user?.company_id) {
+        const companyIds = new Set<string>()
+        if (user?.company_id) {
+          companyIds.add(user.company_id)
+        }
+
+        const { data: links, error: linksError } = await supabase
+          .from("user_companies")
+          .select("company_id")
+          .eq("user_id", user?.id ?? "")
+
+        if (linksError) {
+          throw linksError
+        }
+
+        for (const link of links ?? []) {
+          if (link.company_id) {
+            companyIds.add(link.company_id)
+          }
+        }
+
+        if (companyIds.size === 0) {
           throw new Error("You are not assigned to a company.")
         }
-        query = query.eq("company_id", user.company_id)
+
+        query = query.in("company_id", Array.from(companyIds))
       }
 
       const { data, error } = await query

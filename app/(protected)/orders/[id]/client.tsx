@@ -16,6 +16,7 @@ import type {
 } from "@/types"
 import OrderSummary from "@/components/orders/order-summary"
 import { useAuth } from "@/components/auth-provider"
+import { updateOrderStatus, updatePaymentStatus } from "@/app/app/actions/orders"
 
 export default function OrderDetailPage({orderData,OrderItemData,adviceData,statusData}: {orderData: Order,OrderItemData: OrderItem[],adviceData: ShipperAdviceHistory[],statusData: StatusHistory[]}) {
   const { id } = useParams()
@@ -29,6 +30,13 @@ export default function OrderDetailPage({orderData,OrderItemData,adviceData,stat
   const [shipperAdviceHistory, setShipperAdviceHistory] = useState<ShipperAdviceHistory[]>(adviceData)
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    setOrder({ ...orderData, items: OrderItemData })
+    setOrderItems(OrderItemData)
+    setStatusHistory(statusData)
+    setShipperAdviceHistory(adviceData)
+  }, [orderData, OrderItemData, statusData, adviceData])
 
   // useEffect(() => {
   //   if (id) {
@@ -65,39 +73,41 @@ export default function OrderDetailPage({orderData,OrderItemData,adviceData,stat
 
   const handleUpdateStatus = async (orderId: string, status: OrderStatus, reason?: string) => {
     try {
-      // Update order status
-      let payload:any = {
-        status,
-      }
-      if(reason){
-        payload.reason = reason
-      }
-      let updateQuery = supabase.from("orders").update(payload).eq("id", orderId)
-      const companyId = order?.company_id ?? user?.company_id ?? null
-      if (companyId) {
-        updateQuery = updateQuery.eq("company_id", companyId)
-      }
-      const { error: updateError } = await updateQuery
-      if (updateError) throw updateError
+      const result = await updateOrderStatus(orderId, status, `/orders/${orderId}`, reason)
 
-      // Add to status history
-      const insertPayload: any = {
-        id: crypto.randomUUID(),
-        order_id: orderId,
-        status,
-        updated_by: user?.id || "",
-        created_at: new Date().toISOString(),
-        company_id: companyId,
+      setOrder((prev) =>
+        prev
+          ? {
+              ...prev,
+              status,
+              reason:
+                user?.role === "viewer"
+                  ? prev.reason
+                  : status === "Cancelled"
+                    ? (reason ?? "")
+                    : "",
+            }
+          : prev
+      )
+      if (result.historySaved) {
+        setStatusHistory((prev) => [
+          {
+            id: crypto.randomUUID(),
+            order_id: orderId,
+            status,
+            created_at: new Date().toISOString(),
+            updated_by: user?.id || "",
+            company_id: order?.company_id ?? user?.company_id ?? null,
+          },
+          ...prev,
+        ])
       }
-      if (reason) {
-        insertPayload.reason = reason
-      }
-      insertPayload.company_id = companyId
-      const { error: historyError } = await supabase.from("status_history").insert(insertPayload)
-      if (historyError) throw historyError
 
-      // Refresh order details
-      toast.success("Order status updated")
+      if (result.warning) {
+        toast.error(result.warning)
+      } else {
+        toast.success("Order status updated")
+      }
       router.refresh()
     } catch (error: any) {
       console.error("Error updating status:", error)
@@ -113,25 +123,11 @@ export default function OrderDetailPage({orderData,OrderItemData,adviceData,stat
     paymentId?: string,
   ) => {
     try {
-      // Update order payment status
-      let updateQuery = supabase
-        .from("orders")
-        .update({
-          payment_status: paymentStatus,
-          invoice_number: invoiceNumber || null,
-          payment_id: paymentId || null,
-        })
-        .eq("id", orderId)
-      const companyId = order?.company_id ?? user?.company_id ?? null
-      if (companyId) {
-        updateQuery = updateQuery.eq("company_id", companyId)
-      }
+      await updatePaymentStatus(orderId, paymentStatus, `/orders/${orderId}`, {
+        invoiceNumber: invoiceNumber || null,
+        paymentId: paymentId || null,
+      })
 
-      const { error } = await updateQuery
-
-      if (error) throw error
-
-      // Refresh order details
       toast.success("Payment status updated")
       router.refresh()
     } catch (error: any) {
