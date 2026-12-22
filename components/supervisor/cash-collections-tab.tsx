@@ -56,6 +56,13 @@ import {
 } from "@/app/app/actions/cash-collections"
 import { updateAssignmentStatus, removeAssignment } from "@/app/app/actions/rider-assignments"
 import { getOrderStatusColor, isUndeliveredStatus, ORDER_STATUS } from "@/lib/order-display"
+import {
+    tableActionsCellSx,
+    tableActionsHeaderSx,
+    tableActionsWideCellSx,
+    tableActionsWideHeaderSx,
+    tableScrollContainerSx,
+} from "@/lib/table-actions"
 import { DeleteIcon } from "lucide-react"
 
 dayjs.extend(isSameOrAfter)
@@ -395,8 +402,8 @@ export function CashCollectionsTab() {
                 </Box>
 
                 {activeTab === 0 && (
-                    <TableContainer component={Paper} variant="outlined">
-                        <Table>
+                    <TableContainer component={Paper} variant="outlined" sx={tableScrollContainerSx}>
+                        <Table sx={{ minWidth: 1100 }}>
                             <TableHead>
                                 <TableRow>
                                     <TableCell align="center">Date</TableCell>
@@ -408,7 +415,7 @@ export function CashCollectionsTab() {
                                     <TableCell align="center">Pending</TableCell>
                                     <TableCell align="right">Total Amount</TableCell>
                                     <TableCell align="center">Status</TableCell>
-                                    <TableCell align="center">Action</TableCell>
+                                    <TableCell align="center" sx={tableActionsWideHeaderSx}>Action</TableCell>
                                 </TableRow>
                             </TableHead>
                             <TableBody>
@@ -445,7 +452,7 @@ export function CashCollectionsTab() {
                                             <TableCell align="center">
                                                 <Chip label={collection.status} color="warning" size="small" />
                                             </TableCell>
-                                            <TableCell align="center">
+                                            <TableCell align="center" sx={tableActionsWideCellSx}>
                                                 <Button
                                                     variant="contained"
                                                     size="small"
@@ -464,8 +471,8 @@ export function CashCollectionsTab() {
                 )}
 
                 {activeTab === 1 && (
-                    <TableContainer component={Paper} variant="outlined">
-                        <Table>
+                    <TableContainer component={Paper} variant="outlined" sx={tableScrollContainerSx}>
+                        <Table sx={{ minWidth: 980 }}>
                             <TableHead>
                                 <TableRow>
                                     <TableCell>Collection Date</TableCell>
@@ -475,7 +482,7 @@ export function CashCollectionsTab() {
                                     <TableCell>Collected By</TableCell>
                                     <TableCell>Collected At</TableCell>
                                     <TableCell align="center">Status</TableCell>
-                                    <TableCell align="center">Action</TableCell>
+                                    <TableCell align="center" sx={tableActionsWideHeaderSx}>Action</TableCell>
                                 </TableRow>
                             </TableHead>
                             <TableBody>
@@ -509,7 +516,7 @@ export function CashCollectionsTab() {
                                                     size="small"
                                                 />
                                             </TableCell>
-                                            <TableCell align="center">
+                                            <TableCell align="center" sx={tableActionsWideCellSx}>
                                                 <Button
                                                     variant="outlined"
                                                     size="small"
@@ -591,7 +598,7 @@ export function CashCollectionsTab() {
                             </Card>
 
                             <Typography variant="subtitle2">Orders ({collectionItems.length})</Typography>
-                            <TableContainer component={Paper} variant="outlined" sx={{ maxHeight: 300 }}>
+                            <TableContainer component={Paper} variant="outlined" sx={{ maxHeight: 300, ...tableScrollContainerSx }}>
                                 <Table size="small">
                                     <TableHead>
                                         <TableRow>
@@ -599,7 +606,7 @@ export function CashCollectionsTab() {
                                             <TableCell>Consignee</TableCell>
                                             <TableCell>Status</TableCell>
                                             <TableCell align="right">COD Amount</TableCell>
-                                            <TableCell align="center">Action</TableCell>
+                                            <TableCell align="center" sx={tableActionsHeaderSx}>Action</TableCell>
                                         </TableRow>
                                     </TableHead>
                                     <TableBody>
@@ -616,7 +623,7 @@ export function CashCollectionsTab() {
                                                     />
                                                 </TableCell>
                                                 <TableCell align="right">PKR {item.cod_amount.toLocaleString("en-PK")}</TableCell>
-                                                <TableCell align="center">
+                                                <TableCell align="center" sx={tableActionsCellSx}>
                                                     <Stack direction="row" justifyContent="center">
                                                         <IconButton size="small" onClick={(e) => handleStatusMenuOpen(e, item)}>
                                                             <EditIcon fontSize="small" />

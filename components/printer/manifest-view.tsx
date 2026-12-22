@@ -23,6 +23,7 @@ import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs"
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider"
 import { DatePicker } from "@mui/x-date-pickers/DatePicker"
 import { toast } from "react-hot-toast"
+import { tableActionsCellSx, tableActionsHeaderSx, tableScrollContainerSx } from "@/lib/table-actions"
 
 import type { RiderManifestRecord } from "@/types"
 import { getRiderManifest, removeAssignmentFromManifest } from "@/app/app/actions/printer"
@@ -229,7 +230,7 @@ export function PrinterManifestView({ riders, defaultDate, printedBy, userRole }
             <SummaryStat label="Total COD Amount" value={`PKR ${totalCodAmount.toLocaleString("en-PK")}`} />
           </Stack>
 
-          <TableContainer component={Paper} variant="outlined">
+          <TableContainer component={Paper} variant="outlined" sx={tableScrollContainerSx}>
             <Table size="small">
                   <TableHead>
                     <TableRow>
@@ -239,7 +240,7 @@ export function PrinterManifestView({ riders, defaultDate, printedBy, userRole }
                       <TableCell>Tracking ID</TableCell>
                       <TableCell align="right">COD Amount</TableCell>
                       <TableCell>Phone</TableCell>
-                      {canRemoveToday && <TableCell align="right">Actions</TableCell>}
+                      {canRemoveToday && <TableCell align="right" sx={tableActionsHeaderSx}>Actions</TableCell>}
                     </TableRow>
                   </TableHead>
                   <TableBody>
@@ -261,7 +262,7 @@ export function PrinterManifestView({ riders, defaultDate, printedBy, userRole }
                       </TableCell>
                       <TableCell>{assignment.consignee_phone}</TableCell>
                       {canRemoveToday && (
-                        <TableCell align="right">
+                        <TableCell align="right" sx={tableActionsCellSx}>
                           <Button
                             size="small"
                             color="error"

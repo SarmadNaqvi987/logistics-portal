@@ -47,6 +47,11 @@ import { toast } from "react-hot-toast"
 import type { Company, User } from "@/types"
 import { assignCompanyAdminAction, createCompanyAction, updateCompanyStatusAction, updateCompanyAction } from "@/app/app/actions/companies"
 import UserFormDialog from "@/components/users/user-form-dialog"
+import {
+  tableActionsWideCellSx,
+  tableActionsWideHeaderSx,
+  tableScrollContainerSx,
+} from "@/lib/table-actions"
 import { createUserOnServer } from "@/app/app/actions/users"
 import { supabase } from "@/lib/supabase"
 
@@ -466,15 +471,15 @@ export default function CompaniesClient({ companies, users }: CompaniesClientPro
         </Stack>
       </Stack>
 
-      <TableContainer sx={{ borderRadius: 2 }}>
-        <Table stickyHeader>
+      <TableContainer sx={{ borderRadius: 2, ...tableScrollContainerSx }}>
+        <Table stickyHeader sx={{ minWidth: 960 }}>
           <TableHead>
             <TableRow>
               <TableCell>Name</TableCell>
               <TableCell>Status</TableCell>
               <TableCell>Users</TableCell>
               <TableCell align="right">Total Users</TableCell>
-              <TableCell align="right">Actions</TableCell>
+              <TableCell align="right" sx={tableActionsWideHeaderSx}>Actions</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -535,7 +540,7 @@ export default function CompaniesClient({ companies, users }: CompaniesClientPro
                   <TableCell align="right">
                     <Typography variant="h6">{companyUsers.length}</Typography>
                   </TableCell>
-                  <TableCell align="right">
+                  <TableCell align="right" sx={tableActionsWideCellSx}>
                     <Stack direction="row" spacing={1} justifyContent="flex-end">
                       <Button
                         size="small"

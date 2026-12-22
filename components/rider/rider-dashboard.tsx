@@ -28,6 +28,11 @@ import {
   TextField,
   Typography,
 } from "@mui/material"
+import {
+  tableActionsWideCellSx,
+  tableActionsWideHeaderSx,
+  tableScrollContainerSx,
+} from "@/lib/table-actions"
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs"
 import { LocalizationProvider } from "@mui/x-date-pickers/LocalizationProvider"
 import { DatePicker } from "@mui/x-date-pickers/DatePicker"
@@ -454,9 +459,9 @@ export function RiderDashboard({
               </Paper>
             )}
 
-            <Box sx={{ width: "100%", overflowX: "auto" }}>
-              <TableContainer component={Paper} variant="outlined" sx={{ minWidth: 650 }}>
-                <Table size="small">
+            <Box sx={{ width: "100%", minWidth: 0 }}>
+              <TableContainer component={Paper} variant="outlined" sx={tableScrollContainerSx}>
+                <Table size="small" sx={{ minWidth: 980 }}>
                   <TableHead>
                     <TableRow>
                       <TableCell>#</TableCell>
@@ -465,7 +470,7 @@ export function RiderDashboard({
                       <TableCell>Tracking</TableCell>
                       <TableCell>COD (PKR)</TableCell>
                       <TableCell>Phone</TableCell>
-                      <TableCell align="right">Actions</TableCell>
+                      <TableCell align="right" sx={tableActionsWideHeaderSx}>Actions</TableCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>
@@ -493,7 +498,7 @@ export function RiderDashboard({
                           <TableCell>{tracking}</TableCell>
                           <TableCell>{(assignment.order?.cod_amount ?? 0).toLocaleString("en-PK")}</TableCell>
                           <TableCell>{assignment.order?.consignee_phone ?? "—"}</TableCell>
-                          <TableCell align="right">
+                          <TableCell align="right" sx={tableActionsWideCellSx}>
                             <Stack direction="row" spacing={1} justifyContent="flex-end">
                               <Button
                                 size="small"

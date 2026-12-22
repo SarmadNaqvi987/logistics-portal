@@ -25,6 +25,7 @@ import { useAuth } from "@/components/auth-provider"
 import { createClient } from "@supabase/supabase-js"
 import { supabase } from "@/lib/supabase"
 import DeleteInvoiceDialog from "@/components/invoices/delete-invoice-dialog"
+import { tableActionsWideCellSx, tableActionsWideHeaderSx, tableScrollContainerSx } from "@/lib/table-actions"
 interface InvoiceTableProps {
   invoices: Invoice[]
   onInvoiceUpdated?: () => void
@@ -108,9 +109,9 @@ export default function InvoiceTable({ invoices, onInvoiceUpdated }: InvoiceTabl
   console.log("Rendering InvoiceTable with invoices:", invoices)
   return (
     <>
-      <Paper sx={{ width: "100%", overflow: "hidden" }}>
-        <TableContainer sx={{ maxHeight: 440 }}>
-          <Table stickyHeader aria-label="invoices table">
+      <Paper sx={{ width: "100%", overflowX: "auto" }}>
+        <TableContainer sx={{ maxHeight: 440, ...tableScrollContainerSx }}>
+          <Table stickyHeader aria-label="invoices table" sx={{ minWidth: 980 }}>
             <TableHead>
               <TableRow>
                 <TableCell>Invoice Number</TableCell>
@@ -122,7 +123,7 @@ export default function InvoiceTable({ invoices, onInvoiceUpdated }: InvoiceTabl
                 <TableCell>Paymnet Status</TableCell>
                 <TableCell>Cheque Details</TableCell>
 
-                <TableCell align="center">Actions</TableCell>
+                <TableCell align="center" sx={tableActionsWideHeaderSx}>Actions</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
@@ -152,7 +153,7 @@ export default function InvoiceTable({ invoices, onInvoiceUpdated }: InvoiceTabl
                       <span>-</span>
                     )}
                   </TableCell>
-                  <TableCell align="center">
+                  <TableCell align="center" sx={tableActionsWideCellSx}>
                     <Tooltip title="View Details">
                       <IconButton component={Link} href={`/invoices/${invoice.id}`} size="small">
                         <VisibilityIcon />

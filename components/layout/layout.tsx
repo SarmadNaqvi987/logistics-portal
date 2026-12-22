@@ -25,6 +25,7 @@ export default function Layout({ children }: { children: React.ReactNode }) {
         sx={{
           flexGrow: 1,
           p: 3,
+          minWidth: 0,
           width: { sm: `calc(100% - ${drawerWidth}px)` },
           // ml: { sm: `${drawerWidth}px` },
         }}

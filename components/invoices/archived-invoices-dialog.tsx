@@ -23,6 +23,7 @@ import {
 import { Restore as RestoreIcon } from "@mui/icons-material"
 import { supabase } from "@/lib/supabase"
 import { toast } from "react-hot-toast"
+import { tableActionsCellSx, tableActionsHeaderSx, tableScrollContainerSx } from "@/lib/table-actions"
 import { restoreInvoiceAction } from "@/app/app/actions/invoices"
 
 interface ArchivedInvoicesDialogProps {
@@ -86,7 +87,7 @@ export default function ArchivedInvoicesDialog({ open, onClose, onRestored }: Ar
         <DialogContentText>
           Archived invoices remain here for 30 days. Restoring moves them back to the main table.
         </DialogContentText>
-        <TableContainer component={Paper} sx={{ mt: 2, mb: 1, maxHeight: 360 }}>
+        <TableContainer component={Paper} sx={{ mt: 2, mb: 1, maxHeight: 360, ...tableScrollContainerSx }}>
           <Table stickyHeader size="small">
             <TableHead>
               <TableRow>
@@ -94,7 +95,7 @@ export default function ArchivedInvoicesDialog({ open, onClose, onRestored }: Ar
                 <TableCell>Status</TableCell>
                 <TableCell>Total</TableCell>
                 <TableCell>Archived At</TableCell>
-                <TableCell align="right">Actions</TableCell>
+                <TableCell align="right" sx={tableActionsHeaderSx}>Actions</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
@@ -111,7 +112,7 @@ export default function ArchivedInvoicesDialog({ open, onClose, onRestored }: Ar
                     <TableCell>{invoice.status}</TableCell>
                     <TableCell>{invoice.total_amount}</TableCell>
                     <TableCell>{new Date(invoice.archived_at).toLocaleString()}</TableCell>
-                    <TableCell align="right">
+                    <TableCell align="right" sx={tableActionsCellSx}>
                       <Tooltip title="Restore invoice">
                         <span>
                           <IconButton
