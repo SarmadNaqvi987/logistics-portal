@@ -1,9 +1,10 @@
 import { redirect } from "next/navigation"
 
 import DashboardPage from "./client"
+import { canAccessCompanyId, getAuthorizedCompanyIds } from "@/lib/company-access"
 import { getServerUser } from "@/lib/server-auth"
-import type { DashboardSummary } from "@/types"
-import { readSelectedCompanyIdFromCookies } from "@/lib/company-selection-server"
+import type { DashboardSummary, Order } from "@/types"
+import { getAvailableCompaniesForUser, readSelectedCompanyIdFromCookies } from "@/lib/company-selection-server"
 
 const Page = async ({ searchParams }: { searchParams: Promise<{ sort?: string }> }) => {
   const resolvedParams = await searchParams;
@@ -17,50 +18,44 @@ const Page = async ({ searchParams }: { searchParams: Promise<{ sort?: string }>
     redirect("/login")
   }
 
-  const selectedCompanyId = await readSelectedCompanyIdFromCookies().then((value) => value)
+  const selectedCompanyId = await readSelectedCompanyIdFromCookies()
+  const authorizedCompanyIds = await getAuthorizedCompanyIds(supabase, user)
+  const availableCompanies = await getAvailableCompaniesForUser(user)
   let companyIdForFilter = selectedCompanyId
 
-  if (!companyIdForFilter) {
-    if (user.role === "super_admin") {
-      companyIdForFilter = null
-    } else {
-      // Fallback to user.company_id first
-      if (user.company_id) {
-        companyIdForFilter = user.company_id
-      } else {
-        // If no primary company_id, fetch from memberships and take the first one
-        const { data: memberships } = await supabase
-          .from("user_companies")
-          .select("company:companies!user_companies_company_id_fkey(id, name)")
-          .eq("user_id", user.id)
+  if (
+    companyIdForFilter &&
+    (!canAccessCompanyId(authorizedCompanyIds, companyIdForFilter) ||
+      !availableCompanies.some((company) => company.id === companyIdForFilter))
+  ) {
+    companyIdForFilter = null
+  }
 
-        if (memberships) {
-          const companies = memberships
-            .map((m: any) => m.company)
-            .filter(Boolean)
-            .sort((a: any, b: any) => a.name.localeCompare(b.name))
+  if (!companyIdForFilter && user.role !== "super_admin") {
+    companyIdForFilter = availableCompanies[0]?.id ?? null
+  }
 
-          if (companies.length > 0) {
-            companyIdForFilter = companies[0].id
-          }
-        }
-      }
+  let ordersData: Order[] = []
+
+  if (authorizedCompanyIds === "all" || authorizedCompanyIds.length > 0) {
+    let ordersQuery = supabase
+      .from("orders")
+      .select("*, items:order_items(*)")
+      .order("created_at", { ascending: false })
+
+    if (companyIdForFilter) {
+      ordersQuery = ordersQuery.eq("company_id", companyIdForFilter)
+    } else if (authorizedCompanyIds !== "all") {
+      ordersQuery = ordersQuery.in("company_id", authorizedCompanyIds)
     }
-  }
 
-  let invoicesQuery = supabase
-    .from("invoices")
-    .select("*")
-    .order("created_at", { ascending: false })
+    const { data, error: ordersError } = await ordersQuery
 
-  if (companyIdForFilter) {
-    invoicesQuery = invoicesQuery.eq("company_id", companyIdForFilter)
-  }
+    if (ordersError) {
+      throw ordersError
+    }
 
-  const { data: invoicesData, error: invoicesError } = await invoicesQuery
-
-  if (invoicesError) {
-    throw invoicesError
+    ordersData = (data ?? []) as Order[]
   }
 
   const summaryParams: {
@@ -75,10 +70,6 @@ const Page = async ({ searchParams }: { searchParams: Promise<{ sort?: string }>
     summaryParams.timeframe = sort,
       summaryParams.company_id = companyIdForFilter
   }
-
-  // if (user.role !== "super_admin" && user.company_id) {
-  //   summaryParams.company_id = user.company_id
-  // }
 
   const fallbackSummary: DashboardSummary = {
     totalInvoices: 0,
@@ -97,7 +88,7 @@ const Page = async ({ searchParams }: { searchParams: Promise<{ sort?: string }>
   const summary = error ? fallbackSummary : (data as DashboardSummary | null) ?? fallbackSummary
 
   return (
-    <DashboardPage invoice={invoicesData} sort={sort} summary={summary} />
+    <DashboardPage orders={ordersData} sort={sort} summary={summary} />
   )
 }
 

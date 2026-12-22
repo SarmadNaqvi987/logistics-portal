@@ -1,32 +1,32 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { Container, Typography, Box, CircularProgress, Button, Grid, Stack, FormControl, InputLabel, Select, MenuItem, TextField } from "@mui/material"
+import { Container, Typography, Box, Button, Grid, Stack, FormControl, InputLabel, Select, MenuItem } from "@mui/material"
 import { CloudUpload as CloudUploadIcon } from "@mui/icons-material"
 import { supabase } from "@/lib/supabase"
-import type { Invoice, DashboardSummary } from "@/types"
+import type { Invoice, DashboardSummary, Order } from "@/types"
 import SummaryCards from "@/components/dashboard/summary-cards"
-import InvoiceTable from "@/components/invoices/invoice-table"
 import UploadExcelDialog from "@/components/invoices/upload-invoice-dialog"
-import OrderTable from "@/components/orders/order-table" // Import OrderTable
+import OrderTable from "@/components/orders/order-table"
+import OrderTrackingSearch, { filterOrdersByTrackingNumber } from "@/components/orders/order-tracking-search"
 import { useAuth } from "@/components/auth-provider"
 import CompanyDropdown from "@/components/company-selection/company-dropdown"
 import { useCompanySelection } from "@/components/company-selection/company-selection-context"
 import { toast } from "react-hot-toast"
 import { useRouter } from "next/navigation"
 
-export default function DashboardPage({ invoice, sort, summary }: { invoice: Invoice[], sort: string, summary: DashboardSummary }) {
+export default function DashboardPage({ orders, sort, summary }: { orders: Order[], sort: string, summary: DashboardSummary }) {
   const { user } = useAuth()
   const { selectedCompanyId, availableCompanies } = useCompanySelection()
   const router = useRouter()
-  const [invoices, setInvoices] = useState<Invoice[]>(invoice)
+  const [tableOrders, setTableOrders] = useState<Order[]>(orders)
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false)
+  const [trackingSearch, setTrackingSearch] = useState("")
   const [sortOrder, setSortOrder] = useState(sort || 'daily');
+  const visibleOrders = filterOrdersByTrackingNumber(tableOrders, trackingSearch)
   useEffect(() => {
-    setInvoices(invoice)
-  }, [invoice])
-  const [startDate, setStartDate] = useState<string>('');
-  const [endDate, setEndDate] = useState<string>('');
+    setTableOrders(orders)
+  }, [orders])
   const selectedCompany = availableCompanies.find((company) => company.id === selectedCompanyId)
   const currentCompany = selectedCompany ?? user?.company ?? null
   const selectedCompanyName = currentCompany?.name ?? null
@@ -40,32 +40,6 @@ export default function DashboardPage({ invoice, sort, summary }: { invoice: Inv
     }
     window.location.search = params.toString();
   };
-  const fetchInvoices = async () => {
-    const companyId = selectedCompanyId ?? user?.company_id ?? null
-
-    if (!companyId && user?.role !== "super_admin") {
-      toast.error("Select a company to view the summary.")
-      return
-    }
-
-    const params: Record<string, any> = {
-      start_date: startDate,
-      end_date: endDate,
-    }
-
-    if (companyId) {
-      params.company_id = companyId
-    }
-
-    const { data, error } = await supabase.rpc("get_summary_data_by_date_range", params)
-
-    if (error) {
-      console.error("Error fetching filtered invoices:", error)
-    } else {
-      // setInvoices(data ||invoice);
-      console.log(data, "dat")
-    }
-  }
 
   const handleUploadExcel = async (data: { invoice: Invoice; orders: any[]; items: any[] }) => {
     try {
@@ -89,22 +63,18 @@ export default function DashboardPage({ invoice, sort, summary }: { invoice: Inv
         company_id: companyId,
       }))
 
-      // Insert invoice
       const { error: invoiceError } = await supabase.from("invoices").insert(invoicePayload)
 
       if (invoiceError) throw invoiceError
 
-      // Insert orders
       const { error: ordersError } = await supabase.from("orders").insert(ordersPayload)
 
       if (ordersError) throw ordersError
 
-      // Insert order items
       const { error: itemsError } = await supabase.from("order_items").insert(itemsPayload)
 
       if (itemsError) throw itemsError
 
-      // Insert status history for each order
       const statusHistory = ordersPayload.map((order) => ({
         id: crypto.randomUUID(),
         order_id: order.id,
@@ -117,8 +87,7 @@ export default function DashboardPage({ invoice, sort, summary }: { invoice: Inv
       const { error: statusError } = await supabase.from("status_history").insert(statusHistory)
       if (statusError) throw statusError
 
-      // Refresh dashboard data
-      toast.success("Invoice data uploaded successfully")
+      toast.success("Orders uploaded successfully")
       setUploadDialogOpen(false)
       router.refresh()
     } catch (error: any) {
@@ -138,26 +107,29 @@ export default function DashboardPage({ invoice, sort, summary }: { invoice: Inv
               <Typography variant="h4" component="h1" gutterBottom>
                 Dashboard
               </Typography>
-              {user?.role !== 'viewer' && (
-                <Stack direction="row" spacing={2} alignItems="center" flexWrap="wrap">
-                  <CompanyDropdown showAllOption={user?.role === "super_admin"} />
-                  <FormControl sx={{ flex: 1 }} >
-                    <InputLabel>Date Filter</InputLabel>
-                    <Select value={sortOrder} onChange={handleSortChange} label="Sort by">
-                      <MenuItem value="daily">Daily</MenuItem>
-                      <MenuItem value="weekly">Weekly</MenuItem>
-                      <MenuItem value="monthly">Monthly</MenuItem>
-                    </Select>
-                  </FormControl>
-                  <Button
-                    variant="contained"
-                    startIcon={<CloudUploadIcon />}
-                    onClick={() => setUploadDialogOpen(true)}
-                    sx={{ mr: 2 }}
-                  >
-                    Upload Excel
-                  </Button>
-                </Stack>)}
+              <Stack direction="row" spacing={2} alignItems="center" flexWrap="wrap">
+                <CompanyDropdown showAllOption={user?.role === "super_admin"} />
+                {user?.role !== 'viewer' && (
+                  <>
+                    <FormControl sx={{ flex: 1 }} >
+                      <InputLabel>Date Filter</InputLabel>
+                      <Select value={sortOrder} onChange={handleSortChange} label="Sort by">
+                        <MenuItem value="daily">Daily</MenuItem>
+                        <MenuItem value="weekly">Weekly</MenuItem>
+                        <MenuItem value="monthly">Monthly</MenuItem>
+                      </Select>
+                    </FormControl>
+                    <Button
+                      variant="contained"
+                      startIcon={<CloudUploadIcon />}
+                      onClick={() => setUploadDialogOpen(true)}
+                      sx={{ mr: 2 }}
+                    >
+                      Upload Excel
+                    </Button>
+                  </>
+                )}
+              </Stack>
             </Box>
           </Grid>
           {user?.role !== 'viewer' && <Grid size={{ xs: 12 }}>
@@ -165,24 +137,33 @@ export default function DashboardPage({ invoice, sort, summary }: { invoice: Inv
           </Grid>}
           <Grid size={{ xs: 12 }}>
             <Typography variant="h5" sx={{ mt: 4, mb: 2 }}>
-              Recent Invoices
+              Orders
             </Typography>
+            <OrderTrackingSearch value={trackingSearch} onChange={setTrackingSearch} />
 
-            <InvoiceTable invoices={invoices} />
+            {tableOrders.length === 0 ? (
+              <Typography color="text.secondary">No orders found.</Typography>
+            ) : visibleOrders.length === 0 ? (
+              <Typography color="text.secondary">No orders found for this tracking number.</Typography>
+            ) : (
+              <OrderTable orders={visibleOrders} />
+            )}
           </Grid>
         </Grid>
       </Box>
 
-      <UploadExcelDialog
-        open={uploadDialogOpen}
-        onClose={() => setUploadDialogOpen(false)}
-        onUpload={handleUploadExcel}
-        userEmail={user?.email || ""}
-        companyId={selectedCompanyId ?? user?.company_id ?? null}
-        companyName={selectedCompanyName}
-        invoicePrefix={currentCompany?.invoice_prefix ?? null}
-        orderPrefix={currentCompany?.order_prefix ?? null}
-      />
+      {user?.role !== 'viewer' && (
+        <UploadExcelDialog
+          open={uploadDialogOpen}
+          onClose={() => setUploadDialogOpen(false)}
+          onUpload={handleUploadExcel}
+          userEmail={user?.email || ""}
+          companyId={selectedCompanyId ?? user?.company_id ?? null}
+          companyName={selectedCompanyName}
+          invoicePrefix={currentCompany?.invoice_prefix ?? null}
+          orderPrefix={currentCompany?.order_prefix ?? null}
+        />
+      )}
     </Container>
   )
 }

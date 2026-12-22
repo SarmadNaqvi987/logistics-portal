@@ -14,12 +14,8 @@ type CompanyDropdownProps = {
 
 export default function CompanyDropdown({ label = "Company", showAllOption = false, allLabel = "All" }: CompanyDropdownProps) {
   const router = useRouter()
-  const { availableCompanies, selectedCompanyId, setSelectedCompanyId, loading } = useCompanySelection()
+  const { availableCompanies, selectedCompanyId, setSelectedCompanyId, loading, error } = useCompanySelection()
   const [isChanging, startTransition] = useTransition()
-
-  if (availableCompanies.length === 0 && loading) {
-    return null
-  }
 
   const handleChange = (event: SelectChangeEvent<string>) => {
     const value = event.target.value
@@ -33,35 +29,51 @@ export default function CompanyDropdown({ label = "Company", showAllOption = fal
     })
   }
 
+  const emptyLabel = loading ? "Loading…" : error ? "Unable to load companies" : "No company assigned"
+  const selectValue =
+    selectedCompanyId && availableCompanies.some((company) => company.id === selectedCompanyId)
+      ? selectedCompanyId
+      : showAllOption
+        ? "all"
+        : ""
+
   return (
     <>
       <FormControl
         size="small"
         sx={{
-          minWidth: 180,
+          minWidth: 240,
           backgroundColor: "#fff",
           borderRadius: 1,
           mr: { xs: 0, sm: 2 },
           mb: { xs: 1, sm: 0 },
         }}
       >
-        <InputLabel id="company-dropdown-label">{label}</InputLabel>
+        <InputLabel id="company-dropdown-label" shrink>
+          {label}
+        </InputLabel>
         <Select
           labelId="company-dropdown-label"
-          value={selectedCompanyId ?? (showAllOption ? "all" : "")}
+          value={selectValue}
           label={label}
           onChange={handleChange}
-          disabled={loading || isChanging}
+          disabled={loading || isChanging || availableCompanies.length === 0}
           displayEmpty
+          notched
+          renderValue={(value) => {
+            if (!value) return emptyLabel
+            if (value === "all") return allLabel
+            return availableCompanies.find((company) => company.id === value)?.name ?? emptyLabel
+          }}
         >
-          {showAllOption && (
+          {showAllOption && availableCompanies.length > 0 && (
             <MenuItem value="all">
               {allLabel}
             </MenuItem>
           )}
           {availableCompanies.length === 0 ? (
             <MenuItem value="" disabled>
-              {loading ? "Loading…" : "No company"}
+              {emptyLabel}
             </MenuItem>
           ) : (
             availableCompanies.map((company) => (

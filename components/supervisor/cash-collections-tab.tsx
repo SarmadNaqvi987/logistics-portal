@@ -42,7 +42,7 @@ import {
 } from "@mui/icons-material"
 import { DatePicker, LocalizationProvider } from "@mui/x-date-pickers"
 import { AdapterDayjs } from "@mui/x-date-pickers/AdapterDayjs"
-import { toast, Toaster } from "react-hot-toast"
+import { toast } from "react-hot-toast"
 
 import {
     fetchPendingCollections,
@@ -353,7 +353,6 @@ export function CashCollectionsTab() {
 
     return (
         <LocalizationProvider dateAdapter={AdapterDayjs}>
-            <Toaster position="top-center" />
             <Stack spacing={3}>
                 <Typography variant="h4" fontWeight={600}>
                     Cash Collections

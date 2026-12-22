@@ -30,7 +30,6 @@ import {
     Paper,
 } from "@mui/material"
 import { Close as CloseIcon, Edit as EditIcon, Delete as DeleteIcon, Add as AddIcon } from "@mui/icons-material"
-import { supabase } from "@/lib/supabase"
 import type { Order, OrderItem } from "@/types"
 import {
     normalizeOrderStatus,
@@ -41,6 +40,8 @@ import {
 } from "@/lib/order-display"
 import { useAuth } from "@/components/auth-provider"
 import { tableActionsCellSx, tableActionsHeaderSx, tableScrollContainerSx } from "@/lib/table-actions"
+import { canEditOrderDetails } from "@/lib/order-permissions"
+import { submitOrderChangeRequest, updateOrderDetails } from "@/app/app/actions/orders"
 
 interface OrderEditDialogProps {
     open: boolean
@@ -169,174 +170,40 @@ export default function OrderEditDialog({ open, onClose, order, onOrderUpdated }
             return
         }
 
+        if (!canEditOrderDetails(user?.role)) {
+            setError("You do not have permission to edit order details.")
+            return
+        }
+
         setLoading(true)
         setError(null)
         setSuccess(false)
         setSuccessMessage("")
 
         try {
-            const companyId = order.company_id ?? user?.company_id ?? null
-            // If admin, update directly
-            if (canManageDirectly) {
-                // Update order
-                let orderUpdate = supabase
-                    .from("orders")
-                    .update({
-                        consignee_name: formData.consignee_name,
-                        consignee_address: formData.consignee_address,
-                        consignee_phone: formData.consignee_phone,
-                        consignee_city: formData.consignee_city,
-                        total_weight: formData.total_weight,
-                        cod_amount: formData.cod_amount,
-                        status: formData.status,
-                        payment_status: formData.payment_status,
-                        tracking_id: formData.tracking_id,
-                        updated_at: new Date().toISOString(),
-                    })
-                    .eq("id", order.id)
-
-                if (companyId) {
-                    orderUpdate = orderUpdate.eq("company_id", companyId)
-                }
-
-                const { error: orderError } = await orderUpdate
-
-                if (orderError) throw orderError
-
-                // Delete existing items
-                let deleteQuery = supabase.from("order_items").delete().eq("order_id", order.id)
-                if (companyId) {
-                    deleteQuery = deleteQuery.eq("company_id", companyId)
-                }
-                const { error: deleteError } = await deleteQuery
-
-                if (deleteError) throw deleteError
-
-                // Insert new items
-                const itemsToInsert = orderItems.map((item) => ({
-                    id: item.id.startsWith("temp-") ? crypto.randomUUID() : item.id,
-                    order_id: order.id,
+            const payload = {
+                consignee_name: formData.consignee_name,
+                consignee_address: formData.consignee_address,
+                consignee_phone: formData.consignee_phone,
+                consignee_city: formData.consignee_city,
+                total_weight: formData.total_weight,
+                cod_amount: formData.cod_amount,
+                status: formData.status,
+                payment_status: formData.payment_status,
+                tracking_id: formData.tracking_id,
+                items: orderItems.map((item) => ({
+                    id: item.id,
                     product_description: item.product_description,
                     quantity: item.quantity,
                     weight: item.weight,
-                    created_at: new Date().toISOString(),
-                    company_id: companyId,
-                }))
+                })),
+            }
 
-                const { error: insertError } = await supabase.from("order_items").insert(itemsToInsert)
-
-                if (insertError) throw insertError
-
-                // Add to status history if status changed
-                if (formData.status !== normalizeOrderStatus(order.status)) {
-                    const { error: historyError } = await supabase.from("status_history").insert({
-                        id: crypto.randomUUID(),
-                        order_id: order.id,
-                        status: formData.status,
-                        updated_by: user?.id || "",
-                        created_at: new Date().toISOString(),
-                        company_id: companyId,
-                    })
-
-                    if (historyError) throw historyError
-                }
-
+            if (canManageDirectly) {
+                await updateOrderDetails(order.id, payload)
                 setSuccessMessage("Order updated successfully!")
             } else {
-                // For non-admin users, create a pending change request
-                // Prepare original order data
-                const originalOrder = {
-                    ...order,
-                    items: order.items || [],
-                }
-
-                // Prepare new order data
-                const newOrder = {
-                    ...order,
-                    consignee_name: formData.consignee_name,
-                    consignee_address: formData.consignee_address,
-                    consignee_phone: formData.consignee_phone,
-                    consignee_city: formData.consignee_city,
-                    total_weight: formData.total_weight,
-                    cod_amount: formData.cod_amount,
-                    status: formData.status,
-                    payment_status: formData.payment_status,
-                    tracking_id: formData.tracking_id,
-                }
-
-                // Insert pending order change
-                const { data: pendingChange, error: pendingError } = await supabase
-                    .from("pending_order_changes")
-                    .insert({
-                        order_id: order.id,
-                        original_data: originalOrder,
-                        new_data: newOrder,
-                        requested_by: user?.id || "",
-                        status: "Pending",
-                        company_id: companyId,
-                    })
-                    .select()
-
-                if (pendingError) throw pendingError
-
-                const pendingChangeId = pendingChange[0].id
-
-                // Process order items changes
-                const originalItems = order.items || []
-                const newItems = orderItems
-
-                // Find items to add, update, or delete
-                const itemChanges = []
-
-                // Items to add or update
-                for (const newItem of newItems) {
-                    const originalItem = originalItems.find((item) => item.id === newItem.id)
-                    if (!originalItem) {
-                        // New item
-                        itemChanges.push({
-                            pending_order_change_id: pendingChangeId,
-                            action: "add",
-                            new_data: newItem,
-                            company_id: companyId,
-                        })
-                    } else if (
-                        originalItem.product_description !== newItem.product_description ||
-                        originalItem.quantity !== newItem.quantity ||
-                        originalItem.weight !== newItem.weight
-                    ) {
-                        // Updated item
-                        itemChanges.push({
-                            pending_order_change_id: pendingChangeId,
-                            order_item_id: originalItem.id,
-                            action: "update",
-                            original_data: originalItem,
-                            new_data: newItem,
-                            company_id: companyId,
-                        })
-                    }
-                }
-
-                // Items to delete
-                for (const originalItem of originalItems) {
-                    const stillExists = newItems.some((item) => item.id === originalItem.id)
-                    if (!stillExists) {
-                        itemChanges.push({
-                            pending_order_change_id: pendingChangeId,
-                            order_item_id: originalItem.id,
-                            action: "delete",
-                            original_data: originalItem,
-                            company_id: companyId,
-                        })
-                    }
-                }
-
-                // Insert item changes if any
-                if (itemChanges.length > 0) {
-                    const { error: itemChangesError } = await supabase.from("pending_order_item_changes").insert(itemChanges)
-
-                    if (itemChangesError) throw itemChangesError
-                }
-
+                await submitOrderChangeRequest(order.id, payload, order, order.items || [])
                 setSuccessMessage(
                     "Your changes have been submitted for approval. You will be notified once an administrator reviews them.",
                 )
@@ -378,6 +245,27 @@ export default function OrderEditDialog({ open, onClose, order, onOrderUpdated }
                 </DialogTitle>
                 <DialogContent>
                     <Alert severity="error">You must be logged in to edit orders.</Alert>
+                </DialogContent>
+                <DialogActions>
+                    <Button onClick={onClose} color="primary">
+                        Close
+                    </Button>
+                </DialogActions>
+            </Dialog>
+        )
+    }
+
+    if (!canEditOrderDetails(userRole)) {
+        return (
+            <Dialog open={open} onClose={onClose} maxWidth="md" fullWidth>
+                <DialogTitle>
+                    Access Denied
+                    <IconButton aria-label="close" onClick={onClose} sx={{ position: "absolute", right: 8, top: 8 }}>
+                        <CloseIcon />
+                    </IconButton>
+                </DialogTitle>
+                <DialogContent>
+                    <Alert severity="error">You do not have permission to edit order details.</Alert>
                 </DialogContent>
                 <DialogActions>
                     <Button onClick={onClose} color="primary">

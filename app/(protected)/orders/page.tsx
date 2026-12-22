@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react"
 import { Container, Typography, Box, CircularProgress, Button } from "@mui/material"
+import OrderTrackingSearch, { filterOrdersByTrackingNumber } from "@/components/orders/order-tracking-search"
 import { Add as AddIcon, CloudUpload as CloudUploadIcon } from "@mui/icons-material"
 import { toast } from "react-hot-toast"
 
@@ -11,6 +12,7 @@ import OrderTable from "@/components/orders/order-table"
 import CreateOrderDialog from "@/components/orders/create-order-dialog"
 import UploadExcelDialog from "@/components/orders/upload-excel-dialog"
 import { useAuth } from "@/components/auth-provider"
+import { canEditOrderDetails } from "@/lib/order-permissions"
 
 export default function OrdersPage() {
   const { user } = useAuth()
@@ -18,11 +20,15 @@ export default function OrdersPage() {
   const [loading, setLoading] = useState(true)
   const [createDialogOpen, setCreateDialogOpen] = useState(false)
   const [uploadDialogOpen, setUploadDialogOpen] = useState(false)
+  const [trackingSearch, setTrackingSearch] = useState("")
+  const visibleOrders = filterOrdersByTrackingNumber(orders, trackingSearch)
 
   useEffect(() => {
     if (!user) return
     fetchOrders()
   }, [user])
+
+  const canEditOrders = canEditOrderDetails(user?.role)
 
   const fetchOrders = async () => {
     setLoading(true)
@@ -78,6 +84,10 @@ export default function OrdersPage() {
 
   const handleCreateOrder = async (order: Order, items: any[]) => {
     try {
+      if (!canEditOrderDetails(user?.role)) {
+        throw new Error("You do not have permission to edit order details.")
+      }
+
       const companyId = user?.company_id || null
 
       if (!companyId) {
@@ -185,27 +195,35 @@ export default function OrdersPage() {
           <Typography variant="h4" component="h1" gutterBottom>
             Orders
           </Typography>
-          <Box>
-            <Button
-              variant="contained"
-              startIcon={<AddIcon />}
-              onClick={() => setCreateDialogOpen(true)}
-              sx={{ mr: 2 }}
-            >
-              Create New Order
-            </Button>
-            <Button variant="outlined" startIcon={<CloudUploadIcon />} onClick={() => setUploadDialogOpen(true)}>
-              Upload Excel
-            </Button>
-          </Box>
+          {canEditOrders && (
+            <Box>
+              <Button
+                variant="contained"
+                startIcon={<AddIcon />}
+                onClick={() => setCreateDialogOpen(true)}
+                sx={{ mr: 2 }}
+              >
+                Create New Order
+              </Button>
+              <Button variant="outlined" startIcon={<CloudUploadIcon />} onClick={() => setUploadDialogOpen(true)}>
+                Upload Excel
+              </Button>
+            </Box>
+          )}
         </Box>
+
+        <OrderTrackingSearch value={trackingSearch} onChange={setTrackingSearch} />
 
         {loading ? (
           <Box sx={{ display: "flex", justifyContent: "center", p: 4 }}>
             <CircularProgress />
           </Box>
+        ) : orders.length === 0 ? (
+          <Typography color="text.secondary">No orders found.</Typography>
+        ) : visibleOrders.length === 0 ? (
+          <Typography color="text.secondary">No orders found for this tracking number.</Typography>
         ) : (
-          <OrderTable orders={orders} />
+          <OrderTable orders={visibleOrders} />
         )}
       </Box>
 
