@@ -2,8 +2,9 @@
 
 import type React from "react"
 
-import { useState, useTransition } from "react"
+import { useEffect, useState, useTransition } from "react"
 import Link from "next/link"
+import { useRouter } from "next/navigation"
 import {
   Table,
   TableBody,
@@ -24,6 +25,7 @@ import {
   DialogActions,
   TextField,
   Button,
+  Box,
 } from "@mui/material"
 import { Visibility as VisibilityIcon, Download as DownloadIcon, QrCode as QrCodeIcon } from "@mui/icons-material"
 import type { Order, OrderStatus, PaymentStatus } from "@/types"
@@ -41,6 +43,9 @@ import {
 } from "@/lib/order-display"
 import { updateOrderStatus, updatePaymentStatus } from "@/app/app/actions/orders"
 import toast, { Toaster } from "react-hot-toast"
+import { useAuth } from "@/components/auth-provider"
+import { canUpdateOrderStatus, canUpdatePaymentStatus } from "@/lib/order-permissions"
+import { tableActionsCellSx, tableActionsHeaderSx, tableScrollContainerSx } from "@/lib/table-actions"
 interface OrderTableProps {
   orders: Order[]
   showInvoiceColumn?: boolean
@@ -56,7 +61,16 @@ export default function OrderTable({
   onDownloadPDF,
   onPrintShippingLabel,
 }: OrderTableProps) {
+  const { user } = useAuth()
+  const router = useRouter()
+  const canUpdateStatus = canUpdateOrderStatus(user?.role)
+  const canUpdatePayment = canUpdatePaymentStatus(user?.role)
+  const isViewer = user?.role === "viewer"
   const [tableOrders, setTableOrders] = useState(orders)
+
+  useEffect(() => {
+    setTableOrders(orders)
+  }, [orders])
   const [page, setPage] = useState(0)
   const [rowsPerPage, setRowsPerPage] = useState(10)
   const [isPending, startTransition] = useTransition()
@@ -76,23 +90,33 @@ export default function OrderTable({
   ) => {
     startTransition(() => {
       updateOrderStatus(orderId, newStatus, currentPath, reason)
-        .then(() => {
-          toast.success("Status updated")
+        .then((result) => {
+          if (result.warning) {
+            toast.error(result.warning)
+          } else {
+            toast.success("Status updated")
+          }
           setTableOrders((prev) =>
             prev.map((o) =>
               o.id === orderId
                 ? {
                     ...o,
                     status: newStatus,
-                    reason: newStatus === "Cancelled" ? (reason ?? "") : "",
+                    reason: isViewer
+                      ? o.reason
+                      : newStatus === "Cancelled"
+                        ? (reason ?? "")
+                        : "",
                   }
                 : o
             )
           )
           onSuccess?.()
-          //window.location.reload() // optional, not always needed if you're using SWR or revalidatePath
+          router.refresh()
         })
-        .catch(() => toast.error("Failed to update status"))
+        .catch((error: { message?: string }) =>
+          toast.error(error?.message || "Failed to update status")
+        )
     })
   }
 
@@ -106,7 +130,9 @@ export default function OrderTable({
             prev.map((o) => (o.id === orderId ? { ...o, payment_status: newPayment } : o))
           )
         })
-        .catch(() => toast.error("Failed to update payment"))
+        .catch((error: { message?: string }) =>
+          toast.error(error?.message || "Failed to update payment")
+        )
     })
   }
 
@@ -149,10 +175,10 @@ export default function OrderTable({
   }
 
   return (
-    <Paper sx={{ width: "100%", overflow: "hidden" }}>
+    <Paper sx={{ width: "100%", overflowX: "auto" }}>
       <Toaster />
-      <TableContainer sx={{ maxHeight: 440 }}>
-        <Table stickyHeader aria-label="orders table">
+      <TableContainer sx={{ maxHeight: 440, ...tableScrollContainerSx }}>
+        <Table stickyHeader aria-label="orders table" sx={{ minWidth: 1100 }}>
           <TableHead>
             <TableRow sx={{ "& th": { whiteSpace: "nowrap" } }}>
               <TableCell>Serial Number</TableCell>
@@ -168,7 +194,7 @@ export default function OrderTable({
               <TableCell>Order Status</TableCell>
               <TableCell>Payment Status</TableCell>
               <TableCell>Comments</TableCell>
-              <TableCell align="center">Actions</TableCell>
+              <TableCell align="center" sx={tableActionsHeaderSx}>Actions</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
@@ -188,7 +214,7 @@ export default function OrderTable({
                   <TableCell align="right">{quantity ?? "—"}</TableCell>
                   <TableCell sx={{ minWidth: 160 }}>{productDetail || "—"}</TableCell>
                   <TableCell>
-                    {editingStatusId === order.id ? (
+                    {canUpdateStatus && editingStatusId === order.id ? (
                       <Select
                         value={normalizeOrderStatus(order.status) ?? ""}
                         size="small"
@@ -222,15 +248,15 @@ export default function OrderTable({
                     ) : (
                       <Chip
                         label={getOrderStatusLabel(order.status)}
-                        onClick={() => handleStatusId(order.id)}
+                        onClick={canUpdateStatus ? () => handleStatusId(order.id) : undefined}
                         color={getOrderStatusColor(order.status)}
                         size="small"
-                        sx={{ cursor: "pointer" }}
+                        sx={{ cursor: canUpdateStatus ? "pointer" : "default" }}
                       />
                     )}
                   </TableCell>
                   <TableCell>
-                    {editingPaymentId === order.id ? (
+                    {canUpdatePayment && editingPaymentId === order.id ? (
                       <Select
                         value={normalizePaymentStatus(order.payment_status)}
                         size="small"
@@ -252,35 +278,37 @@ export default function OrderTable({
                       <Chip
                         label={normalizePaymentStatus(order.payment_status)}
                         color={getPaymentStatusColor(order.payment_status)}
-                        onClick={() => handlePaymentId(order.id)}
-                        sx={{ cursor: "pointer" }}
+                        onClick={canUpdatePayment ? () => handlePaymentId(order.id) : undefined}
+                        sx={{ cursor: canUpdatePayment ? "pointer" : "default" }}
                         size="small"
                       />
                     )}
                   </TableCell>
                   <TableCell>{order.reason || "N/A"}</TableCell>
-                  <TableCell align="center">
-                    <Tooltip title="View Details">
-                      <IconButton component={Link} href={`/orders/${order.id}`} size="small" sx={{ mr: 1 }}>
-                        <VisibilityIcon />
-                      </IconButton>
-                    </Tooltip>
-
-                    {onDownloadPDF && (
-                      <Tooltip title="Download PDF">
-                        <IconButton onClick={() => onDownloadPDF(order)} size="small" sx={{ mr: 1 }}>
-                          <DownloadIcon />
+                  <TableCell align="center" sx={tableActionsCellSx}>
+                    <Box sx={{ display: "inline-flex", alignItems: "center", justifyContent: "center" }}>
+                      <Tooltip title="View Details">
+                        <IconButton component={Link} href={`/orders/${order.id}`} size="small">
+                          <VisibilityIcon />
                         </IconButton>
                       </Tooltip>
-                    )}
 
-                    {onPrintShippingLabel && (
-                      <Tooltip title="Print Shipping Label">
-                        <IconButton onClick={() => onPrintShippingLabel(order)} size="small">
-                          <QrCodeIcon />
-                        </IconButton>
-                      </Tooltip>
-                    )}
+                      {onDownloadPDF && (
+                        <Tooltip title="Download PDF">
+                          <IconButton onClick={() => onDownloadPDF(order)} size="small">
+                            <DownloadIcon />
+                          </IconButton>
+                        </Tooltip>
+                      )}
+
+                      {onPrintShippingLabel && (
+                        <Tooltip title="Print Shipping Label">
+                          <IconButton onClick={() => onPrintShippingLabel(order)} size="small">
+                            <QrCodeIcon />
+                          </IconButton>
+                        </Tooltip>
+                      )}
+                    </Box>
                   </TableCell>
                 </TableRow>
               )

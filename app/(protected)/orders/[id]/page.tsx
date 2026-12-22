@@ -1,6 +1,7 @@
 import { notFound, redirect } from "next/navigation"
 
 import InvoicePage from "./client"
+import { canAccessCompanyId, getAuthorizedCompanyIds } from "@/lib/company-access"
 import { getServerUser } from "@/lib/server-auth"
 
 const Page = async ({ params }: { params: Promise<{ id?: string }> }) => {
@@ -58,6 +59,11 @@ const Page = async ({ params }: { params: Promise<{ id?: string }> }) => {
   }
 
   if (!orderData) {
+    notFound()
+  }
+
+  const authorizedCompanyIds = await getAuthorizedCompanyIds(supabase, user)
+  if (!canAccessCompanyId(authorizedCompanyIds, orderData.company_id)) {
     notFound()
   }
 

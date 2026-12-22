@@ -63,6 +63,7 @@ import { formatCurrency, formatDate, generatePDF, generateShippingLabelPDF } fro
 import OrderEditDialog from "./order-edit-dialog"
 import { useAuth } from "@/components/auth-provider"
 import { supabase } from "@/lib/supabase"
+import { canEditOrderDetails, canUpdateOrderStatus, canUpdatePaymentStatus } from "@/lib/order-permissions"
 interface OrderSummaryProps {
   order: Order
   statusHistory: StatusHistory[]
@@ -89,6 +90,9 @@ export default function OrderSummary({
 }: OrderSummaryProps) {
   const { user } = useAuth()
   const [status, setStatus] = useState<OrderStatus>(normalizeOrderStatus(order.status) ?? ORDER_STATUS.BOOKED)
+  const canUpdateStatus = canUpdateOrderStatus(user?.role)
+  const canUpdatePayment = canUpdatePaymentStatus(user?.role)
+  const canEditOrder = canEditOrderDetails(user?.role)
   const [paymentStatus, setPaymentStatus] = useState<PaymentStatus>(normalizePaymentStatus(order.payment_status))
   const [shipperAdvice, setShipperAdvice] = useState<ShipperAdvice | "">("")
   // Not editable on this page; the existing value is still sent with payment updates.
@@ -128,6 +132,11 @@ export default function OrderSummary({
 
     checkUserRole()
   }, [user])
+
+  useEffect(() => {
+    setStatus(normalizeOrderStatus(order.status) ?? ORDER_STATUS.BOOKED)
+    setPaymentStatus(normalizePaymentStatus(order.payment_status))
+  }, [order.status, order.payment_status])
 
   const handleStatusChange = async () => {
     if (status === order.status) return; // a legacy stored value (e.g. "Re Attempt") counts as a change and is saved as the new value
@@ -271,6 +280,7 @@ export default function OrderSummary({
           </Box>
           <Stack direction="row" spacing={2}>
 
+            {canEditOrder && (
             <Button
               variant="contained"
               startIcon={<EditIcon />}
@@ -279,6 +289,7 @@ export default function OrderSummary({
             >
               Edit Order
             </Button>
+            )}
             <Button
               variant="contained"
               color="secondary"
@@ -331,7 +342,7 @@ export default function OrderSummary({
                   <Typography variant="body2" color="text.secondary">
                     Status
                   </Typography>
-                  <Typography variant="body1">{getStatusIcon(order.status)}</Typography>
+                  <Box>{getStatusIcon(order.status)}</Box>
                 </Grid>
                 <Grid size={{ xs: 12, md: 6 }}>
                   <Typography variant="body2" color="text.secondary">
@@ -345,13 +356,13 @@ export default function OrderSummary({
                   <Typography variant="body2" color="text.secondary">
                     Payment Status
                   </Typography>
-                  <Typography variant="body1">
+                  <Box>
                     <Chip
                       label={normalizePaymentStatus(order.payment_status)}
                       color={getPaymentStatusColor(order.payment_status)}
                       size="small"
                     />
-                  </Typography>
+                  </Box>
                 </Grid>
                 <Grid size={{ xs: 12, md: 6 }}>
                   <Typography variant="body2" color="text.secondary">
@@ -531,7 +542,7 @@ export default function OrderSummary({
         </Grid>
 
         {/* Update Order Status */}
-        {user?.role !== "viewer" && <Grid size={{ xs: 12, md: 6, sm: 6 }}>
+        {canUpdateStatus && <Grid size={{ xs: 12, md: 6, sm: 6 }}>
           <Card elevation={2} sx={{ borderRadius: 2 }}>
             <CardHeader
               avatar={
@@ -579,7 +590,7 @@ export default function OrderSummary({
         </Grid>}
 
         {/* Update Payment Status */}
-        {user?.role !== "viewer" && <Grid size={{ xs: 12, md: 6, sm: 6 }}>
+        {canUpdatePayment && <Grid size={{ xs: 12, md: 6, sm: 6 }}>
           <Card elevation={2} sx={{ borderRadius: 2 }}>
             <CardHeader
               avatar={

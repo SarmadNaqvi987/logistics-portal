@@ -14,14 +14,56 @@ import {
   ORDER_STATUS_OPTIONS,
   PAYMENT_STATUS_OPTIONS,
 } from '@/lib/order-display'
+import { canAccessCompanyId, getAuthorizedCompanyIds } from '@/lib/company-access'
+import { canUpdateOrderStatus, canUpdatePaymentStatus } from '@/lib/order-permissions'
 import { getServerUser } from '@/lib/server-auth'
+
+export type OrderStatusUpdateResult = {
+  statusSaved: true
+  historySaved: boolean
+  warning?: string
+}
+
+async function assertCanAccessOrder(
+  supabase: Awaited<ReturnType<typeof getServerUser>>['supabase'],
+  user: NonNullable<Awaited<ReturnType<typeof getServerUser>>['user']>,
+  orderId: string
+) {
+  const { data: order, error } = await supabase
+    .from('orders')
+    .select('id, company_id, status')
+    .eq('id', orderId)
+    .maybeSingle()
+
+  if (error) throw error
+  if (!order) {
+    throw new Error('Order was not found.')
+  }
+
+  const authorizedCompanyIds = await getAuthorizedCompanyIds(supabase, user)
+  if (!canAccessCompanyId(authorizedCompanyIds, order.company_id)) {
+    throw new Error('You do not have access to this order.')
+  }
+
+  return order
+}
+
+function applyOrderCompanyScope<T extends { eq: (column: string, value: string) => T }>(
+  query: T,
+  companyId: string | null
+) {
+  if (companyId) {
+    return query.eq('company_id', companyId)
+  }
+  return query
+}
 
 export async function updateOrderStatus(
   orderId: string,
   status: OrderStatus,
   pagePath: string,
   reason?: string
-) {
+): Promise<OrderStatusUpdateResult> {
   const authData = await getServerUser()
   const user = authData?.user ?? null
   const supabase = authData?.supabase!
@@ -30,11 +72,19 @@ export async function updateOrderStatus(
     throw new Error('You must be signed in to update orders')
   }
 
+  if (!canUpdateOrderStatus(user.role)) {
+    throw new Error('You do not have permission to update order status')
+  }
+
   // Only the current statuses may be written (legacy values are read-only)
   if (!isValidOrderStatus(status)) {
     throw new Error(`Invalid order status "${status}". Allowed: ${ORDER_STATUS_OPTIONS.join(', ')}`)
   }
 
+  const existingOrder = await assertCanAccessOrder(supabase, user, orderId)
+
+  // Viewer may change only orders.status. Other roles keep the existing
+  // status + reason payload used for cancellations.
   const updates: {
     status: OrderStatus
     reason?: string | null
@@ -42,20 +92,28 @@ export async function updateOrderStatus(
     status,
   }
 
-  if (isCancelledStatus(status)) {
-    updates.reason = reason ?? null
-  } else {
-    updates.reason = null
+  if (user.role !== 'viewer') {
+    if (isCancelledStatus(status)) {
+      updates.reason = reason ?? null
+    } else {
+      updates.reason = null
+    }
   }
 
   let updateQuery = supabase.from('orders').update(updates).eq('id', orderId)
+  updateQuery = applyOrderCompanyScope(updateQuery, existingOrder.company_id)
 
-  if (user.role !== 'super_admin' && user.company_id) {
-    updateQuery = updateQuery.eq('company_id', user.company_id)
+  // PostgREST returns success with 0 rows when the UPDATE matches nothing.
+  const { data: updatedOrder, error } = await updateQuery.select('id, status, company_id').maybeSingle()
+  if (error) throw error
+
+  if (!updatedOrder) {
+    throw new Error('Order status was not saved. No matching order was updated.')
   }
 
-  const { error } = await updateQuery
-  if (error) throw error
+  if (updatedOrder.status !== status) {
+    throw new Error('Order status was not saved.')
+  }
 
   // Sync to Rider Assignments
   const { data: assignments } = await supabase
@@ -110,22 +168,38 @@ export async function updateOrderStatus(
     }
   }
 
-  await supabase.from('status_history').insert({
+  const { error: historyError } = await supabase.from('status_history').insert({
     id: crypto.randomUUID(),
     order_id: orderId,
     status,
     created_at: new Date().toISOString(),
     updated_by: user.id,
-    company_id: user.company_id ?? null,
+    company_id: updatedOrder.company_id ?? user.company_id ?? null,
   })
 
   revalidatePath(pagePath) // this could be: `/orders`, `/invoices/[id]`, etc.
+  revalidatePath('/orders')
+  revalidatePath(`/orders/${orderId}`)
+
+  if (historyError) {
+    return {
+      statusSaved: true,
+      historySaved: false,
+      warning: 'Order status was saved, but status history could not be recorded.',
+    }
+  }
+
+  return { statusSaved: true, historySaved: true }
 }
 
 export async function updatePaymentStatus(
   orderId: string,
   status: PaymentStatus,
-  pagePath: string
+  pagePath: string,
+  details?: {
+    invoiceNumber?: string | null
+    paymentId?: string | null
+  }
 ) {
   const authData = await getServerUser()
   const user = authData?.user ?? null
@@ -135,23 +209,49 @@ export async function updatePaymentStatus(
     throw new Error('You must be signed in to update payments')
   }
 
+  if (!canUpdatePaymentStatus(user.role)) {
+    throw new Error('You do not have permission to update payment status')
+  }
+
   // Only Received / Not Received may be written
   if (!isValidPaymentStatus(status)) {
     throw new Error(`Invalid payment status "${status}". Allowed: ${PAYMENT_STATUS_OPTIONS.join(', ')}`)
   }
 
-  let updateQuery = supabase
-    .from('orders')
-    .update({ payment_status: status })
-    .eq('id', orderId)
+  const existingOrder = await assertCanAccessOrder(supabase, user, orderId)
 
-  if (user.role !== 'super_admin' && user.company_id) {
-    updateQuery = updateQuery.eq('company_id', user.company_id)
+  const updates: {
+    payment_status: PaymentStatus
+    invoice_number?: string | null
+    payment_id?: string | null
+  } = {
+    payment_status: status,
   }
 
-  const { error } = await updateQuery
+  if (details) {
+    updates.invoice_number = details.invoiceNumber || null
+    updates.payment_id = details.paymentId || null
+  }
+
+  let updateQuery = supabase
+    .from('orders')
+    .update(updates)
+    .eq('id', orderId)
+
+  updateQuery = applyOrderCompanyScope(updateQuery, existingOrder.company_id)
+
+  const { data: updatedOrder, error } = await updateQuery.select('id, payment_status').maybeSingle()
 
   if (error) throw error
 
+  if (!updatedOrder) {
+    throw new Error('Payment status was not saved. No matching order was updated.')
+  }
+
+  if (updatedOrder.payment_status !== status) {
+    throw new Error('Payment status was not saved.')
+  }
+
   revalidatePath(pagePath)
+  revalidatePath(`/orders/${orderId}`)
 }
