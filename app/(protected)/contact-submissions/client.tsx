@@ -27,6 +27,7 @@ import { formatDate } from "@/lib/utils"
 import type { ContactSubmission, ContactSubmissionStatus } from "@/types"
 import { useAuth } from "@/components/auth-provider"
 import ContactSubmissionDetailDialog from "@/components/contact-submissions/contact-submission-detail-dialog"
+import { tableActionsCellSx, tableActionsHeaderSx, tableScrollContainerSx } from "@/lib/table-actions"
 
 export default function ContactSubmissionsPage({submissionsData}:{submissionsData: ContactSubmission[]}) {
   const { user } = useAuth()
@@ -155,8 +156,8 @@ export default function ContactSubmissionsPage({submissionsData}:{submissionsDat
             <CircularProgress />
           </Box>
         ) : (
-          <Paper sx={{ width: "100%", overflow: "hidden" }}>
-            <TableContainer sx={{ maxHeight: 440 }}>
+          <Paper sx={{ width: "100%", overflowX: "auto" }}>
+            <TableContainer sx={{ maxHeight: 440, ...tableScrollContainerSx }}>
               <Table stickyHeader aria-label="contact submissions table">
                 <TableHead>
                   <TableRow>
@@ -165,7 +166,7 @@ export default function ContactSubmissionsPage({submissionsData}:{submissionsDat
                     <TableCell>Message</TableCell>
                     <TableCell>Status</TableCell>
                     <TableCell>Submitted On</TableCell>
-                    <TableCell>Action</TableCell>
+                    <TableCell align="center" sx={tableActionsHeaderSx}>Action</TableCell>
                   </TableRow>
                 </TableHead>
                 <TableBody>
@@ -182,7 +183,7 @@ export default function ContactSubmissionsPage({submissionsData}:{submissionsDat
                         <Chip label={submission.status} color={getStatusColor(submission.status)} size="small" />
                       </TableCell>
                       <TableCell>{formatDate(submission.created_at)}</TableCell>
-                      <TableCell>
+                      <TableCell align="center" sx={tableActionsCellSx}>
                         <Tooltip title="View Details">
                           <IconButton size="small" onClick={() => handleViewSubmission(submission)} color="primary">
                             <VisibilityIcon fontSize="small" />

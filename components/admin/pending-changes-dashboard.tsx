@@ -36,6 +36,11 @@ import { formatDate } from "@/lib/utils"
 import { normalizePaymentStatus } from "@/lib/order-display"
 import { useAuth } from "@/components/auth-provider"
 import { useCompanySelection } from "@/components/company-selection/company-selection-context"
+import {
+  tableActionsWideCellSx,
+  tableActionsWideHeaderSx,
+  tableScrollContainerSx,
+} from "@/lib/table-actions"
 
 export default function PendingChangesDashboard() {
   const { user } = useAuth()
@@ -444,15 +449,15 @@ export default function PendingChangesDashboard() {
           <Typography variant="body1">No pending changes to review.</Typography>
         </Paper>
       ) : (
-        <TableContainer component={Paper}>
-          <Table>
+        <TableContainer component={Paper} sx={tableScrollContainerSx}>
+          <Table sx={{ minWidth: 860 }}>
             <TableHead>
               <TableRow>
                 <TableCell>Order ID</TableCell>
                 <TableCell>Requested By</TableCell>
                 <TableCell>Date</TableCell>
                 <TableCell>Status</TableCell>
-                <TableCell align="center">Actions</TableCell>
+                <TableCell align="center" sx={tableActionsWideHeaderSx}>Actions</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
@@ -479,7 +484,7 @@ export default function PendingChangesDashboard() {
                     <TableCell>
                       <Chip label={change.status} color="warning" size="small" />
                     </TableCell>
-                    <TableCell align="center">
+                    <TableCell align="center" sx={tableActionsWideCellSx}>
                       <Box sx={{ display: "flex", justifyContent: "center", gap: 1 }}>
                         <Button
                           size="small"

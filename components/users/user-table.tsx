@@ -19,6 +19,7 @@ import {
   Stack,
   Typography,
 } from "@mui/material"
+import { tableActionsWideCellSx, tableActionsWideHeaderSx, tableScrollContainerSx } from "@/lib/table-actions"
 import {
   Block as BlockIcon,
   Edit as EditIcon,
@@ -141,9 +142,9 @@ export default function UserTable({
 
   return (
     <>
-      <Paper sx={{ width: "100%", overflow: "hidden" }}>
-        <TableContainer sx={{ maxHeight: 440 }}>
-          <Table stickyHeader aria-label="users table">
+      <Paper sx={{ width: "100%", overflowX: "auto" }}>
+        <TableContainer sx={{ maxHeight: 440, ...tableScrollContainerSx }}>
+          <Table stickyHeader aria-label="users table" sx={{ minWidth: 860 }}>
             <TableHead>
               <TableRow>
                 <TableCell>Name</TableCell>
@@ -152,7 +153,7 @@ export default function UserTable({
                 <TableCell>Role</TableCell>
                 <TableCell>Status</TableCell>
                 <TableCell>Created At</TableCell>
-                {showActionsColumn && <TableCell>Actions</TableCell>}
+                {showActionsColumn && <TableCell align="center" sx={tableActionsWideHeaderSx}>Actions</TableCell>}
               </TableRow>
             </TableHead>
             <TableBody>
@@ -205,7 +206,7 @@ export default function UserTable({
                     </TableCell>
                     <TableCell>{formatDate(user.created_at)}</TableCell>
                     {showActionsColumn && (
-                      <TableCell>
+                      <TableCell align="center" sx={tableActionsWideCellSx}>
                         {canManageUsers && (
                           <>
                             <Tooltip title="Edit User">

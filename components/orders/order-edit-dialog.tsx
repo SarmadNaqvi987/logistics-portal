@@ -40,6 +40,7 @@ import {
     PAYMENT_STATUS_OPTIONS,
 } from "@/lib/order-display"
 import { useAuth } from "@/components/auth-provider"
+import { tableActionsCellSx, tableActionsHeaderSx, tableScrollContainerSx } from "@/lib/table-actions"
 
 interface OrderEditDialogProps {
     open: boolean
@@ -543,14 +544,14 @@ export default function OrderEditDialog({ open, onClose, order, onOrderUpdated }
                     Order Items
                 </Typography>
 
-                <TableContainer component={Paper} sx={{ mb: 3 }}>
+                <TableContainer component={Paper} sx={{ mb: 3, ...tableScrollContainerSx }}>
                     <Table>
                         <TableHead>
                             <TableRow>
                                 <TableCell>Product Description</TableCell>
                                 <TableCell align="right">Quantity</TableCell>
                                 <TableCell align="right">Weight (kg)</TableCell>
-                                <TableCell align="right">Actions</TableCell>
+                                <TableCell align="right" sx={tableActionsHeaderSx}>Actions</TableCell>
                             </TableRow>
                         </TableHead>
                         <TableBody>
@@ -559,7 +560,7 @@ export default function OrderEditDialog({ open, onClose, order, onOrderUpdated }
                                     <TableCell>{item.product_description}</TableCell>
                                     <TableCell align="right">{item.quantity}</TableCell>
                                     <TableCell align="right">{item.weight}</TableCell>
-                                    <TableCell align="right">
+                                    <TableCell align="right" sx={tableActionsCellSx}>
                                         <IconButton size="small" color="error" onClick={() => handleRemoveItem(item.id)}>
                                             <DeleteIcon />
                                         </IconButton>

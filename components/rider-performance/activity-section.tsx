@@ -31,6 +31,7 @@ import { Edit as EditIcon } from "@mui/icons-material"
 import { toast } from "react-hot-toast"
 
 import { updateAssignmentStatus } from "@/app/app/actions/rider-assignments"
+import { tableActionsCellSx, tableActionsHeaderSx, tableScrollContainerSx } from "@/lib/table-actions"
 
 type AssignmentRecord = {
   id: string
@@ -275,7 +276,7 @@ export default function ActivitySection({
           No assignments found in the selected date range.
         </Typography>
       ) : (
-        <Paper variant="outlined">
+        <Paper variant="outlined" sx={{ overflowX: "auto" }}>
           <Table size="small">
             <TableHead>
               <TableRow>
@@ -284,7 +285,7 @@ export default function ActivitySection({
                 <TableCell>Reattempt</TableCell>
                 <TableCell>Cancelled</TableCell>
                 <TableCell>Total</TableCell>
-                <TableCell align="right">Actions</TableCell>
+                <TableCell align="right" sx={tableActionsHeaderSx}>Actions</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
@@ -295,7 +296,7 @@ export default function ActivitySection({
                   <TableCell>{group.reattempt}</TableCell>
                   <TableCell>{group.cancelled}</TableCell>
                   <TableCell>{group.total}</TableCell>
-                  <TableCell align="right">
+                  <TableCell align="right" sx={tableActionsCellSx}>
                     <Button size="small" variant="text" href={buildDayLink(group.date)}>
                       View day
                     </Button>
@@ -319,7 +320,7 @@ export default function ActivitySection({
           <Typography variant="subtitle1" fontWeight={600}>
             Shipments for {dayjs(selectedDay).format("DD MMM YYYY")}
           </Typography>
-          <TableContainer>
+          <TableContainer sx={tableScrollContainerSx}>
             <Table size="small">
               <TableHead>
                 <TableRow>
@@ -328,7 +329,7 @@ export default function ActivitySection({
                   <TableCell>Tracking</TableCell>
                   <TableCell>Consignee</TableCell>
                   <TableCell>COD (PKR)</TableCell>
-                  {canEdit && <TableCell align="right">Action</TableCell>}
+                  {canEdit && <TableCell align="right" sx={tableActionsHeaderSx}>Action</TableCell>}
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -367,7 +368,7 @@ export default function ActivitySection({
                       <TableCell>{assignment.order?.consignee_name ?? "—"}</TableCell>
                       <TableCell>{(assignment.order?.cod_amount ?? 0).toLocaleString("en-PK")}</TableCell>
                       {canEdit && (
-                        <TableCell align="right">
+                        <TableCell align="right" sx={tableActionsCellSx}>
                           <IconButton size="small" onClick={() => handleEditClick(assignment)}>
                             <EditIcon fontSize="small" />
                           </IconButton>
