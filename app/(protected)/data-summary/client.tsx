@@ -1,35 +1,54 @@
 "use client"
 
-import { useEffect, useState } from "react"
-import { Container, Typography, Box, CircularProgress, Button, Grid, Stack, FormControl, InputLabel, Select, MenuItem, TextField } from "@mui/material"
+import { useState } from "react"
+import { Container, Typography, Box, Button, Grid, Stack, TextField } from "@mui/material"
 import { CloudUpload as CloudUploadIcon } from "@mui/icons-material"
 import { supabase } from "@/lib/supabase"
-import type { Invoice, Order, DashboardSummary } from "@/types"
+import type { Order, DashboardSummary } from "@/types"
 import SummaryCards from "@/components/dashboard/summary-cards"
-import InvoiceTable from "@/components/invoices/invoice-table"
-import UploadExcelDialog from "@/components/invoices/upload-invoice-dialog"
-import OrderTable from "@/components/orders/order-table" // Import OrderTable
+import OrderTable from "@/components/orders/order-table"
 import { useAuth } from "@/components/auth-provider"
 import CompanyDropdown from "@/components/company-selection/company-dropdown"
 import { useCompanySelection } from "@/components/company-selection/company-selection-context"
+import { getAuthorizedCompanyIds } from "@/lib/company-access"
 
 import * as XLSX from 'xlsx'
 import { saveAs } from 'file-saver'
 import { toast } from "react-hot-toast"
 
+function getErrorMessage(error: unknown, fallback: string) {
+  if (!error) return fallback
+  if (typeof error === "string" && error.trim()) return error
+  if (typeof error === "object" && "message" in error) {
+    const message = (error as { message?: unknown }).message
+    if (typeof message === "string" && message.trim()) return message
+  }
+  return fallback
+}
+
+function addOneCalendarDay(isoDate: string) {
+  const [year, month, day] = isoDate.split("-").map(Number)
+  const nextDay = new Date(Date.UTC(year, month - 1, day + 1))
+  return nextDay.toISOString().slice(0, 10)
+}
+
 export default function DashboardPage() {
   const { user } = useAuth()
   const { selectedCompanyId } = useCompanySelection()
-  const [invoices, setInvoices] = useState<Invoice[]>([])
+  const [orders, setOrders] = useState<Order[]>([])
   const [dataSummary, setDataSummary] = useState<DashboardSummary|null>(null)
-  const [uploadDialogOpen, setUploadDialogOpen] = useState(false)
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
-  const fetchInvoices = async () => {
+  const fetchSummary = async () => {
     const companyId = selectedCompanyId ?? user?.company_id ?? null
 
     if (!companyId && user?.role !== "super_admin") {
       toast.error("Select a company to view the summary.")
+      return
+    }
+
+    if (!startDate || !endDate) {
+      toast.error("Select a start date and end date.")
       return
     }
 
@@ -45,19 +64,43 @@ export default function DashboardPage() {
     const { data, error } = await supabase.rpc("get_summary_data_by_date_range", params)
 
     if (error) {
-      console.error("Error fetching filtered invoices:", error)
-      toast.error("Failed to fetch summary")
+      console.error("Error fetching summary:", error)
+      toast.error(getErrorMessage(error, "Failed to fetch summary"))
     } else {
       setDataSummary(data)
     }
 
-    const { data: invoice, error: invError } = await supabase.rpc("export_nested_invoices_with_users", params)
+    try {
+      let ordersQuery = supabase
+        .from("orders")
+        .select("*, items:order_items(*)")
+        .gte("created_at", startDate)
+        .lt("created_at", addOneCalendarDay(endDate))
+        .order("created_at", { ascending: false })
 
-    if (invError) {
-      console.error("Error fetching filtered invoices:", invError)
-      toast.error("Failed to fetch invoices")
-    } else {
-      setInvoices((invoice || []).sort((a: any, b: any) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()))
+      if (companyId) {
+        ordersQuery = ordersQuery.eq("company_id", companyId)
+      } else if (user && user.role !== "super_admin") {
+        const authorizedCompanyIds = await getAuthorizedCompanyIds(supabase, user)
+        if (authorizedCompanyIds !== "all") {
+          if (authorizedCompanyIds.length === 0) {
+            throw new Error("You are not assigned to a company.")
+          }
+          ordersQuery = ordersQuery.in("company_id", authorizedCompanyIds)
+        }
+      }
+
+      const { data: ordersData, error: ordersError } = await ordersQuery
+
+      if (ordersError) {
+        throw ordersError
+      }
+
+      setOrders((ordersData as Order[]) ?? [])
+    } catch (ordersError) {
+      console.error("Error fetching orders:", ordersError)
+      toast.error(getErrorMessage(ordersError, "Failed to fetch orders"))
+      setOrders([])
     }
   };
 
@@ -69,39 +112,23 @@ export default function DashboardPage() {
 
   const flatRows: any[] = [];
 
-  invoices.forEach((invoice: any) => {
-    const invoiceBase = {
-      invoice_date: new Date(invoice.created_at).toLocaleDateString(),
-      invoice_amount: invoice.total_amount,
-      created_by: invoice.created_by,
-    };
+  orders.forEach((order) => {
+    const items = order.items && order.items.length > 0 ? order.items : [null]
 
-    (invoice.orders || []).forEach((order: any) => {
-      const orderBase = {
+    items.forEach((item) => {
+      flatRows.push({
+        booking_date: order.booking_date ? new Date(order.booking_date).toLocaleDateString() : "",
         order_status: order.status,
-        comments:order.reason||"",
-        Tracking_Number:order.tracking_id||"",
-        consignee_name:order.consignee_name,
-        consignee_phone:order.consignee_phone,
-        consignee_address:order.consignee_address,
-        
-      };
-
-      (order.order_items || []).forEach((item: any) => {
-        const itemBase = {
-          product_detail: item.product_detail,
-          quantity: item.quantity,
-        };
-
-
-        flatRows.push({
-          ...invoiceBase,
-          ...orderBase,
-          ...itemBase,
-        });
-      });
-    });
-  });
+        comments: order.reason || "",
+        Tracking_Number: order.tracking_id || "",
+        consignee_name: order.consignee_name,
+        consignee_phone: order.consignee_phone,
+        consignee_address: order.consignee_address,
+        product_detail: item?.product_detail || "",
+        quantity: item?.quantity ?? "",
+      })
+    })
+  })
 
   XLSX.utils.book_append_sheet(workbook, XLSX.utils.json_to_sheet(flatRows), 'Logistics Report');
 
@@ -151,7 +178,7 @@ export default function DashboardPage() {
                   <Button
                     variant="contained"
                     startIcon={<CloudUploadIcon />}
-                    onClick={() => fetchInvoices()}
+                    onClick={() => fetchSummary()}
                     sx={{ mr: 2 }}
                   >
                     Fetch Summary
@@ -170,10 +197,14 @@ export default function DashboardPage() {
           </Grid>}
           <Grid size={{ xs: 12 }}>
             <Typography variant="h5" sx={{ mt: 4, mb: 2 }}>
-              Invoices
+              Orders
             </Typography>
 
-            <InvoiceTable invoices={invoices} />
+            {orders.length === 0 ? (
+              <Typography color="text.secondary">No orders found.</Typography>
+            ) : (
+              <OrderTable orders={orders} />
+            )}
           </Grid>
         </Grid>
       </Box>
