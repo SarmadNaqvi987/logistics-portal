@@ -187,7 +187,7 @@ export default function OrderTable({
               <TableCell>Product Detail</TableCell>
               <TableCell>Order Status</TableCell>
               <TableCell>Payment Status</TableCell>
-              <TableCell>Comments</TableCell>
+              <TableCell>Received by</TableCell>
               <TableCell align="center" sx={tableActionsHeaderSx}>Actions</TableCell>
             </TableRow>
           </TableHead>

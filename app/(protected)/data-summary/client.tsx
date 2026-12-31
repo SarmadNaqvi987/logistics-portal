@@ -119,7 +119,7 @@ export default function DashboardPage() {
       flatRows.push({
         booking_date: order.booking_date ? new Date(order.booking_date).toLocaleDateString() : "",
         order_status: order.status,
-        comments: order.reason || "",
+        "Received by": order.reason || "",
         Tracking_Number: order.tracking_id || "",
         consignee_name: order.consignee_name,
         consignee_phone: order.consignee_phone,

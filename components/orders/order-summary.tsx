@@ -57,6 +57,7 @@ import {
   isPaymentReceived,
   normalizePaymentStatus,
   PAYMENT_STATUS_OPTIONS,
+  getOrderStatusDescription,
 } from "@/lib/order-display"
 // import { formatCurrency, formatDate, generatePDF } from "@/lib/utils"
 import { formatCurrency, formatDate, generatePDF, generateShippingLabelPDF } from "@/lib/utils"
@@ -64,6 +65,19 @@ import OrderEditDialog from "./order-edit-dialog"
 import { useAuth } from "@/components/auth-provider"
 import { supabase } from "@/lib/supabase"
 import { canEditOrderComments, canEditOrderDetails, canUpdateOrderStatus, canUpdatePaymentStatus } from "@/lib/order-permissions"
+
+function formatStatusHistoryDateTime(date: string): string {
+  const parsed = new Date(date)
+  if (Number.isNaN(parsed.getTime())) return date
+  return parsed.toLocaleString("en-US", {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+  })
+}
+
 interface OrderSummaryProps {
   order: Order
   statusHistory: StatusHistory[]
@@ -351,14 +365,14 @@ export default function OrderSummary({
                   </Typography>
                   <Box>{getStatusIcon(order.status)}</Box>
                 </Grid>
-                <Grid size={{ xs: 12, md: 6 }}>
+                {/* <Grid size={{ xs: 12, md: 6 }}>
                   <Typography variant="body2" color="text.secondary">
                     COD Amount
                   </Typography>
                   <Typography variant="body1" fontWeight="medium">
                     {formatCurrency(order.cod_amount)}
                   </Typography>
-                </Grid>
+                </Grid> */}
                 <Grid size={{ xs: 12, md: 6 }}>
                   <Typography variant="body2" color="text.secondary">
                     Payment Status
@@ -465,27 +479,54 @@ export default function OrderSummary({
               titleTypographyProps={{ variant: "h6", fontWeight: "bold" }}
             />
             <Divider />
-            <CardContent sx={{ maxHeight: 300, overflow: "auto" }}>
+            <CardContent sx={{ maxHeight: 360, overflow: "auto" }}>
               {statusHistory.length > 0 ? (
-                <Stack spacing={2}>
-                  {statusHistory.map((history) => (
-                    <Box
-                      key={history.id}
-                      sx={{
-                        p: 2,
-                        borderRadius: 1,
-                        bgcolor: "#f5f5f5",
-                        display: "flex",
-                        justifyContent: "space-between",
-                        alignItems: "center",
-                      }}
-                    >
-                      <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>{getStatusIcon(history.status)}</Box>
-                      <Typography variant="caption" color="text.secondary">
-                        {formatDate(history.created_at)}
-                      </Typography>
-                    </Box>
-                  ))}
+                <Stack spacing={1.25}>
+                  {statusHistory.map((history, index) => {
+                    const description = getOrderStatusDescription(history.status)
+                    const isLatest = index === 0
+                    return (
+                      <Box
+                        key={history.id}
+                        sx={{
+                          px: 1.5,
+                          py: 1.25,
+                          borderRadius: 1.5,
+                          bgcolor: isLatest ? "#f3f8fc" : "#f7f7f7",
+                          border: "1px solid",
+                          borderColor: isLatest ? "#d6e6f2" : "#eeeeee",
+                        }}
+                      >
+                        <Box
+                          sx={{
+                            display: "flex",
+                            justifyContent: "space-between",
+                            alignItems: "center",
+                            gap: 1,
+                            flexWrap: "wrap",
+                          }}
+                        >
+                          {getStatusIcon(history.status)}
+                          <Typography
+                            variant="caption"
+                            color="text.secondary"
+                            sx={{ whiteSpace: "nowrap", ml: "auto" }}
+                          >
+                            {formatStatusHistoryDateTime(history.created_at)}
+                          </Typography>
+                        </Box>
+                        {description && (
+                          <Typography
+                            variant="body2"
+                            color="text.secondary"
+                            sx={{ mt: 0.75, lineHeight: 1.45 }}
+                          >
+                            {description}
+                          </Typography>
+                        )}
+                      </Box>
+                    )
+                  })}
                 </Stack>
               ) : (
                 <Box sx={{ p: 3, textAlign: "center" }}>
@@ -556,7 +597,7 @@ export default function OrderSummary({
                   <EditIcon />
                 </Avatar>
               }
-              title="Comments"
+              title="Received by"
               titleTypographyProps={{ variant: "h6", fontWeight: "bold" }}
             />
             <Divider />
@@ -565,7 +606,7 @@ export default function OrderSummary({
                 <Grid container spacing={2} alignItems="flex-start">
                   <Grid size={{ xs: 12, md: 9 }}>
                     <TextField
-                      label="Comments"
+                      label="Received by"
                       value={comments}
                       onChange={(e) => setComments(e.target.value)}
                       fullWidth
@@ -588,7 +629,7 @@ export default function OrderSummary({
                       }}
                       sx={{ height: "56px" }}
                     >
-                      {loading.comments ? "Saving..." : "Save Comments"}
+                      {loading.comments ? "Saving..." : "Save Received by"}
                     </Button>
                   </Grid>
                 </Grid>

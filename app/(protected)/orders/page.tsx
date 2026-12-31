@@ -193,7 +193,7 @@ export default function OrdersPage() {
       <Box sx={{ my: 4 }}>
         <Box sx={{ display: "flex", justifyContent: "space-between", alignItems: "center", mb: 4 }}>
           <Typography variant="h4" component="h1" gutterBottom>
-            Orders
+            Tracking ID
           </Typography>
           {canEditOrders && (
             <Box>

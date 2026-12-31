@@ -124,6 +124,25 @@ export function getOrderStatusLabel(value: string | null | undefined): string {
   return normalizeOrderStatus(value) ?? String(value ?? "")
 }
 
+const ORDER_STATUS_DESCRIPTIONS: Partial<Record<OrderStatus, string>> = {
+  Booked: "Shipment booking has been successfully created in the system.",
+  Picked: "Shipment has been collected from the customer.",
+  Arrived: "Shipment has arrived at the originating hub or facility.",
+  "In Transit": "Shipment is moving to concern Destination.",
+  "Arrived at Destination": "Shipment has arrived at the destination hub.",
+  "On Route": "Shipment has been assigned to a rider and is out for delivery.",
+  Delivered: "Shipment has either been successfully delivered.",
+  Undelivered: "Shipment has either been refused or customer not available.",
+  "Return In-transit": "Shipment has either been return to origin.",
+  "Return To Shipper": "Shipment has either been return to customer.",
+}
+
+/** Short public/status-history description for the 10 shipment statuses. */
+export function getOrderStatusDescription(value: string | null | undefined): string | null {
+  const status = normalizeOrderStatus(value)
+  return status ? ORDER_STATUS_DESCRIPTIONS[status] ?? null : null
+}
+
 export const isDeliveredStatus = (value: string | null | undefined) =>
   normalizeOrderStatus(value) === ORDER_STATUS.DELIVERED
 export const isCancelledStatus = (value: string | null | undefined) =>
