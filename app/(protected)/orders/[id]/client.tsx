@@ -135,11 +135,11 @@ export default function OrderDetailPage({orderData,OrderItemData,adviceData,stat
     try {
       await updateOrderComments(orderId, comments)
       setOrder((prev) => (prev ? { ...prev, reason: comments.trim() || null } : prev))
-      toast.success("Comments updated")
+      toast.success("Received by updated")
       router.refresh()
     } catch (error: any) {
       console.error("Error updating comments:", error)
-      toast.error(error.message || "Failed to update comments")
+      toast.error(error.message || "Failed to update received by")
       throw error
     }
   }

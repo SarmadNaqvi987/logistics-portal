@@ -137,7 +137,7 @@ export default function DashboardPage({ orders, sort, summary }: { orders: Order
           </Grid>}
           <Grid size={{ xs: 12 }}>
             <Typography variant="h5" sx={{ mt: 4, mb: 2 }}>
-              Orders
+              Tracking ID
             </Typography>
             <OrderTrackingSearch value={trackingSearch} onChange={setTrackingSearch} />
 

@@ -19,6 +19,7 @@ import {
 import { LocalShipping, Search } from "@mui/icons-material"
 import { supabase } from "@/lib/supabase"
 import { formatDate } from "@/lib/utils"
+import { getOrderStatusDescription } from "@/lib/order-display"
 import type { Order } from "@/types"
 
 export default function HeroSection() {
@@ -75,6 +76,8 @@ export default function HeroSection() {
         return "default"
     }
   }
+
+  const statusDescription = order ? getOrderStatusDescription(order.status) : null
 
   return (
     <Box
@@ -258,6 +261,18 @@ export default function HeroSection() {
                             Status
                           </Typography>
                           <Chip label={order.status} color={getStatusColor(order.status)} size="small" />
+                          {statusDescription && (
+                            <Typography
+                              sx={{
+                                mt: 0.5,
+                                fontSize: "10px",
+                                lineHeight: 1.35,
+                                color: "text.secondary",
+                              }}
+                            >
+                              {statusDescription}
+                            </Typography>
+                          )}
                         </Grid>
                         <Grid size={{ xs: 6 }}>
                           <Typography variant="body2" color="text.secondary">

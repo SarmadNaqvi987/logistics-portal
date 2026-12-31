@@ -497,11 +497,11 @@ export async function updateOrderComments(orderId: string, comments: string) {
   const supabase = authData?.supabase!
 
   if (!user) {
-    throw new Error('You must be signed in to update comments')
+    throw new Error('You must be signed in to update received by')
   }
 
   if (!canEditOrderComments(user.role)) {
-    throw new Error('You do not have permission to update comments')
+    throw new Error('You do not have permission to update received by')
   }
 
   const existingOrder = await assertCanAccessOrder(supabase, user, orderId)
@@ -521,11 +521,11 @@ export async function updateOrderComments(orderId: string, comments: string) {
   if (error) throw error
 
   if (!updatedOrder) {
-    throw new Error('Comments were not saved. No matching order was updated.')
+    throw new Error('Received by was not saved. No matching order was updated.')
   }
 
   if ((updatedOrder.reason ?? null) !== nextComments) {
-    throw new Error('Comments were not saved.')
+    throw new Error('Received by was not saved.')
   }
 
   revalidatePath('/orders')

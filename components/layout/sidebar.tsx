@@ -47,7 +47,7 @@ const SIDEBAR_MENU_ITEMS: MenuItemConfig[] = [
     allowedRoles: ["super_admin", "admin", "user", "viewer"],
   },
   {
-    text: "Orders",
+    text: "Tracking ID",
     icon: <InvoiceIcon />,
     href: "/orders",
     allowedRoles: ["super_admin", "admin", "user", "viewer"],
